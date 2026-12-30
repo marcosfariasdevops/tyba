@@ -112,10 +112,17 @@ golden_tasks() {
     if grep -q '"verifyScreenshots"' "$1/build.gradle.kts"; then echo " :$1:verifyScreenshots"; fi
 }
 
+# why: the light gate runs no check, so the static job holds the extension contract to its ABI dumps (#2397, ADR 0004), and the ios job
+# the klib dump, which only a -Pios build makes. The grep is for the benchmark's older commits (below)
+abi=
+if grep -q 'abiValidation(' extension-api/build.gradle.kts 2>/dev/null; then abi=:extension-api:checkKotlinAbi; fi
+
 # why: what the ios job runs, on Linux: iosApp is built from every shared module, so its compilation compiles them all for iOS; linking
 # needs macOS (.github/workflows/ios.yml). The other modules' formatting is in spotless= already (#1689). The tests that ios.yml runs compile
-# here too, for the device's target, whose main code is compiled already (#1934)
-ios_work="-Pios :iosApp:spotlessCheck detektIosChecks :iosApp:compileKotlinIosArm64 :extension-api:compileTestKotlinIosArm64 :sharedLogic:compileTestKotlinIosArm64"
+# here too, for the device's target, whose main code is compiled already (#1934); in the benchmark's older commits they only build on the JVM
+ios_tests=
+if [ -d sharedLogic/src/iosTest ]; then ios_tests=":extension-api:compileTestKotlinIosArm64 :sharedLogic:compileTestKotlinIosArm64"; fi
+ios_work="-Pios :iosApp:spotlessCheck detektIosChecks :iosApp:compileKotlinIosArm64${ios_tests:+ $ios_tests}${abi:+ $abi}"
 ios_detekt="-Pios detektIosChecks"
 # why: the benchmark runs this script on commits from before iosApp, where Gradle knows none of these tasks (scripts/ci/fixed-commit.sh)
 [ -f iosApp/build.gradle.kts ] || { ios_work=; ios_detekt=; }
@@ -147,11 +154,11 @@ case " $hit " in
     *" all "*)
         if [ $buildlogic = 1 ]; then
             echo "spotless=spotlessCheck :build-logic:convention:spotlessCheck"
-            echo "static=detektChecks :build-logic:convention:detektChecks"
+            echo "static=detektChecks :build-logic:convention:detektChecks${abi:+ $abi}"
             echo "check=check coverageRatchet :build-logic:convention:test"
         else
             echo "spotless=spotlessCheck"
-            echo "static=detektChecks"
+            echo "static=detektChecks${abi:+ $abi}"
             echo "check=check coverageRatchet"
         fi
         echo "lint=lint"
@@ -219,7 +226,10 @@ for m in $modules; do
     grep -qE 'id\("tyba\.(kmp\.library|ui\.library|android\.application)"\)' "$m/build.gradle.kts" && lint="$lint :$m:lint"
 done
 echo "spotless=${spotless# }"
-if [ $detekt = 1 ]; then echo "static=detektChecks :build-logic:convention:detektChecks"; else echo "static=${static# }"; fi
+case $affected in *" extension-api "*) ;; *) abi= ;; esac
+[ $detekt = 0 ] || static="detektChecks :build-logic:convention:detektChecks"
+static="${static# }${abi:+ $abi}"
+echo "static=$static"
 # why: Kover's merged report credits a module's classes with every module's tests, so coverageRatchet always reads them all; the
 # modules a change leaves alone take their test results from the build cache
 echo "check=${check# } coverageRatchet"

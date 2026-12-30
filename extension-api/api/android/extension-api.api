@@ -1,0 +1,2233 @@
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/ApiKt {
+	public static final field API_VERSION Ljava/lang/String;
+	public static final field SETTING_CHOICE Ljava/lang/String;
+	public static final field SETTING_REGION Ljava/lang/String;
+	public static final field SETTING_SECRET Ljava/lang/String;
+	public static final field SETTING_SERVER Ljava/lang/String;
+	public static final field SETTING_TEXT Ljava/lang/String;
+	public static final field SETTING_TOGGLE Ljava/lang/String;
+	public static final fun defaultEntryTerm (Lio/gitlab/marcosfariasdev/tyba/extensionapi/ContentType;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/EntryTerm;
+	public static final fun defaultSectionTerm (Lio/gitlab/marcosfariasdev/tyba/extensionapi/ContentType;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/SectionTerm;
+	public static final fun entryTerm (Lio/gitlab/marcosfariasdev/tyba/extensionapi/Series;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/EntryTerm;
+	public static final fun getSUBTITLE_FORMATS ()Ljava/util/List;
+	public static final fun normalizedExternalIds (Ljava/util/Map;)Ljava/util/Map;
+	public static final fun resolvedReadingMode (Lio/gitlab/marcosfariasdev/tyba/extensionapi/Series;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/ReadingMode;
+	public static final fun sectionTerm (Lio/gitlab/marcosfariasdev/tyba/extensionapi/Series;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/SectionTerm;
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/Audience : java/lang/Enum {
+	public static final field ADULT Lio/gitlab/marcosfariasdev/tyba/extensionapi/Audience;
+	public static final field Companion Lio/gitlab/marcosfariasdev/tyba/extensionapi/Audience$Companion;
+	public static final field GENERAL Lio/gitlab/marcosfariasdev/tyba/extensionapi/Audience;
+	public static final field MIXED Lio/gitlab/marcosfariasdev/tyba/extensionapi/Audience;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/Audience;
+	public static fun values ()[Lio/gitlab/marcosfariasdev/tyba/extensionapi/Audience;
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/Audience$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/AudienceSerializer : kotlinx/serialization/KSerializer {
+	public static final field INSTANCE Lio/gitlab/marcosfariasdev/tyba/extensionapi/AudienceSerializer;
+	public fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/Audience;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public fun serialize (Lkotlinx/serialization/encoding/Encoder;Lio/gitlab/marcosfariasdev/tyba/extensionapi/Audience;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/BookContent {
+	public static final field Companion Lio/gitlab/marcosfariasdev/tyba/extensionapi/BookContent$Companion;
+	public fun <init> ()V
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()Ljava/util/Map;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/BookContent;
+	public static synthetic fun copy$default (Lio/gitlab/marcosfariasdev/tyba/extensionapi/BookContent;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;ILjava/lang/Object;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/BookContent;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getBaseUrl ()Ljava/lang/String;
+	public final fun getEpub ()Ljava/lang/String;
+	public final fun getHeaders ()Ljava/util/Map;
+	public final fun getHtml ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class io/gitlab/marcosfariasdev/tyba/extensionapi/BookContent$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lio/gitlab/marcosfariasdev/tyba/extensionapi/BookContent$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/BookContent;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lio/gitlab/marcosfariasdev/tyba/extensionapi/BookContent;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/BookContent$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/Capability : java/lang/Enum {
+	public static final field CHAT Lio/gitlab/marcosfariasdev/tyba/extensionapi/Capability;
+	public static final field CREATOR Lio/gitlab/marcosfariasdev/tyba/extensionapi/Capability;
+	public static final field Companion Lio/gitlab/marcosfariasdev/tyba/extensionapi/Capability$Companion;
+	public static final field DETAIL Lio/gitlab/marcosfariasdev/tyba/extensionapi/Capability;
+	public static final field FEED Lio/gitlab/marcosfariasdev/tyba/extensionapi/Capability;
+	public static final field LIVE Lio/gitlab/marcosfariasdev/tyba/extensionapi/Capability;
+	public static final field PROGRESS Lio/gitlab/marcosfariasdev/tyba/extensionapi/Capability;
+	public static final field SEARCH Lio/gitlab/marcosfariasdev/tyba/extensionapi/Capability;
+	public static final field SEGMENTS Lio/gitlab/marcosfariasdev/tyba/extensionapi/Capability;
+	public static final field STREAMS Lio/gitlab/marcosfariasdev/tyba/extensionapi/Capability;
+	public static final field TIMED_COMMENTS Lio/gitlab/marcosfariasdev/tyba/extensionapi/Capability;
+	public static final field WEBVIEW Lio/gitlab/marcosfariasdev/tyba/extensionapi/Capability;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/Capability;
+	public static fun values ()[Lio/gitlab/marcosfariasdev/tyba/extensionapi/Capability;
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/Capability$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/Chapter {
+	public static final field Companion Lio/gitlab/marcosfariasdev/tyba/extensionapi/Chapter$Companion;
+	public fun <init> (Ljava/lang/String;DLjava/lang/String;)V
+	public synthetic fun <init> (Ljava/lang/String;DLjava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()D
+	public final fun component3 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;DLjava/lang/String;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/Chapter;
+	public static synthetic fun copy$default (Lio/gitlab/marcosfariasdev/tyba/extensionapi/Chapter;Ljava/lang/String;DLjava/lang/String;ILjava/lang/Object;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/Chapter;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getStartSeconds ()D
+	public final fun getThumbnail ()Ljava/lang/String;
+	public final fun getTitle ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class io/gitlab/marcosfariasdev/tyba/extensionapi/Chapter$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lio/gitlab/marcosfariasdev/tyba/extensionapi/Chapter$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/Chapter;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lio/gitlab/marcosfariasdev/tyba/extensionapi/Chapter;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/Chapter$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/ChatBadge {
+	public static final field Companion Lio/gitlab/marcosfariasdev/tyba/extensionapi/ChatBadge$Companion;
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/ChatBadge;
+	public static synthetic fun copy$default (Lio/gitlab/marcosfariasdev/tyba/extensionapi/ChatBadge;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/ChatBadge;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getImage ()Ljava/lang/String;
+	public final fun getName ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class io/gitlab/marcosfariasdev/tyba/extensionapi/ChatBadge$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lio/gitlab/marcosfariasdev/tyba/extensionapi/ChatBadge$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/ChatBadge;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lio/gitlab/marcosfariasdev/tyba/extensionapi/ChatBadge;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/ChatBadge$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/ChatBatch {
+	public static final field Companion Lio/gitlab/marcosfariasdev/tyba/extensionapi/ChatBatch$Companion;
+	public fun <init> ()V
+	public fun <init> (Ljava/util/List;Ljava/util/List;)V
+	public synthetic fun <init> (Ljava/util/List;Ljava/util/List;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/util/List;
+	public final fun component2 ()Ljava/util/List;
+	public final fun copy (Ljava/util/List;Ljava/util/List;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/ChatBatch;
+	public static synthetic fun copy$default (Lio/gitlab/marcosfariasdev/tyba/extensionapi/ChatBatch;Ljava/util/List;Ljava/util/List;ILjava/lang/Object;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/ChatBatch;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getMessages ()Ljava/util/List;
+	public final fun getReply ()Ljava/util/List;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class io/gitlab/marcosfariasdev/tyba/extensionapi/ChatBatch$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lio/gitlab/marcosfariasdev/tyba/extensionapi/ChatBatch$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/ChatBatch;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lio/gitlab/marcosfariasdev/tyba/extensionapi/ChatBatch;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/ChatBatch$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/ChatEmote {
+	public static final field Companion Lio/gitlab/marcosfariasdev/tyba/extensionapi/ChatEmote$Companion;
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/ChatEmote;
+	public static synthetic fun copy$default (Lio/gitlab/marcosfariasdev/tyba/extensionapi/ChatEmote;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/ChatEmote;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getImage ()Ljava/lang/String;
+	public final fun getName ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class io/gitlab/marcosfariasdev/tyba/extensionapi/ChatEmote$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lio/gitlab/marcosfariasdev/tyba/extensionapi/ChatEmote$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/ChatEmote;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lio/gitlab/marcosfariasdev/tyba/extensionapi/ChatEmote;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/ChatEmote$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/ChatEndpoint {
+	public static final field Companion Lio/gitlab/marcosfariasdev/tyba/extensionapi/ChatEndpoint$Companion;
+	public fun <init> ()V
+	public fun <init> (Ljava/lang/String;Ljava/util/List;Ljava/lang/String;Z)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/util/List;Ljava/lang/String;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/util/List;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()Z
+	public final fun copy (Ljava/lang/String;Ljava/util/List;Ljava/lang/String;Z)Lio/gitlab/marcosfariasdev/tyba/extensionapi/ChatEndpoint;
+	public static synthetic fun copy$default (Lio/gitlab/marcosfariasdev/tyba/extensionapi/ChatEndpoint;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;ZILjava/lang/Object;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/ChatEndpoint;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getBinary ()Z
+	public final fun getSend ()Ljava/util/List;
+	public final fun getUnavailable ()Ljava/lang/String;
+	public final fun getUrl ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class io/gitlab/marcosfariasdev/tyba/extensionapi/ChatEndpoint$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lio/gitlab/marcosfariasdev/tyba/extensionapi/ChatEndpoint$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/ChatEndpoint;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lio/gitlab/marcosfariasdev/tyba/extensionapi/ChatEndpoint;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/ChatEndpoint$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/ChatMessage {
+	public static final field Companion Lio/gitlab/marcosfariasdev/tyba/extensionapi/ChatMessage$Companion;
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/util/List;J)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/util/List;JILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()Ljava/util/List;
+	public final fun component5 ()Ljava/util/List;
+	public final fun component6 ()J
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/util/List;J)Lio/gitlab/marcosfariasdev/tyba/extensionapi/ChatMessage;
+	public static synthetic fun copy$default (Lio/gitlab/marcosfariasdev/tyba/extensionapi/ChatMessage;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/util/List;JILjava/lang/Object;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/ChatMessage;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAuthor ()Ljava/lang/String;
+	public final fun getBadges ()Ljava/util/List;
+	public final fun getColor ()Ljava/lang/String;
+	public final fun getId ()Ljava/lang/String;
+	public final fun getParts ()Ljava/util/List;
+	public final fun getTimeMillis ()J
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class io/gitlab/marcosfariasdev/tyba/extensionapi/ChatMessage$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lio/gitlab/marcosfariasdev/tyba/extensionapi/ChatMessage$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/ChatMessage;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lio/gitlab/marcosfariasdev/tyba/extensionapi/ChatMessage;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/ChatMessage$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/ChatPart {
+	public static final field Companion Lio/gitlab/marcosfariasdev/tyba/extensionapi/ChatPart$Companion;
+	public fun <init> ()V
+	public fun <init> (Ljava/lang/String;Lio/gitlab/marcosfariasdev/tyba/extensionapi/ChatEmote;)V
+	public synthetic fun <init> (Ljava/lang/String;Lio/gitlab/marcosfariasdev/tyba/extensionapi/ChatEmote;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Lio/gitlab/marcosfariasdev/tyba/extensionapi/ChatEmote;
+	public final fun copy (Ljava/lang/String;Lio/gitlab/marcosfariasdev/tyba/extensionapi/ChatEmote;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/ChatPart;
+	public static synthetic fun copy$default (Lio/gitlab/marcosfariasdev/tyba/extensionapi/ChatPart;Ljava/lang/String;Lio/gitlab/marcosfariasdev/tyba/extensionapi/ChatEmote;ILjava/lang/Object;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/ChatPart;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getEmote ()Lio/gitlab/marcosfariasdev/tyba/extensionapi/ChatEmote;
+	public final fun getText ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class io/gitlab/marcosfariasdev/tyba/extensionapi/ChatPart$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lio/gitlab/marcosfariasdev/tyba/extensionapi/ChatPart$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/ChatPart;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lio/gitlab/marcosfariasdev/tyba/extensionapi/ChatPart;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/ChatPart$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/Comment {
+	public static final field Companion Lio/gitlab/marcosfariasdev/tyba/extensionapi/Comment$Companion;
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Lio/gitlab/marcosfariasdev/tyba/extensionapi/CreatorRef;Ljava/lang/Long;Ljava/lang/Long;Ljava/lang/Long;Ljava/lang/String;ZZZ)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Lio/gitlab/marcosfariasdev/tyba/extensionapi/CreatorRef;Ljava/lang/Long;Ljava/lang/Long;Ljava/lang/Long;Ljava/lang/String;ZZZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component10 ()Z
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Lio/gitlab/marcosfariasdev/tyba/extensionapi/CreatorRef;
+	public final fun component4 ()Ljava/lang/Long;
+	public final fun component5 ()Ljava/lang/Long;
+	public final fun component6 ()Ljava/lang/Long;
+	public final fun component7 ()Ljava/lang/String;
+	public final fun component8 ()Z
+	public final fun component9 ()Z
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Lio/gitlab/marcosfariasdev/tyba/extensionapi/CreatorRef;Ljava/lang/Long;Ljava/lang/Long;Ljava/lang/Long;Ljava/lang/String;ZZZ)Lio/gitlab/marcosfariasdev/tyba/extensionapi/Comment;
+	public static synthetic fun copy$default (Lio/gitlab/marcosfariasdev/tyba/extensionapi/Comment;Ljava/lang/String;Ljava/lang/String;Lio/gitlab/marcosfariasdev/tyba/extensionapi/CreatorRef;Ljava/lang/Long;Ljava/lang/Long;Ljava/lang/Long;Ljava/lang/String;ZZZILjava/lang/Object;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/Comment;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAuthor ()Lio/gitlab/marcosfariasdev/tyba/extensionapi/CreatorRef;
+	public final fun getByCreator ()Z
+	public final fun getHearted ()Z
+	public final fun getId ()Ljava/lang/String;
+	public final fun getLikes ()Ljava/lang/Long;
+	public final fun getPinned ()Z
+	public final fun getPublishedAtMillis ()Ljava/lang/Long;
+	public final fun getReplies ()Ljava/lang/Long;
+	public final fun getRepliesCursor ()Ljava/lang/String;
+	public final fun getText ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class io/gitlab/marcosfariasdev/tyba/extensionapi/Comment$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lio/gitlab/marcosfariasdev/tyba/extensionapi/Comment$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/Comment;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lio/gitlab/marcosfariasdev/tyba/extensionapi/Comment;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/Comment$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/CommentPosition : java/lang/Enum {
+	public static final field BOTTOM Lio/gitlab/marcosfariasdev/tyba/extensionapi/CommentPosition;
+	public static final field Companion Lio/gitlab/marcosfariasdev/tyba/extensionapi/CommentPosition$Companion;
+	public static final field SCROLL Lio/gitlab/marcosfariasdev/tyba/extensionapi/CommentPosition;
+	public static final field TOP Lio/gitlab/marcosfariasdev/tyba/extensionapi/CommentPosition;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/CommentPosition;
+	public static fun values ()[Lio/gitlab/marcosfariasdev/tyba/extensionapi/CommentPosition;
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/CommentPosition$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/CommentPositionSerializer : kotlinx/serialization/KSerializer {
+	public static final field INSTANCE Lio/gitlab/marcosfariasdev/tyba/extensionapi/CommentPositionSerializer;
+	public fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/CommentPosition;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public fun serialize (Lkotlinx/serialization/encoding/Encoder;Lio/gitlab/marcosfariasdev/tyba/extensionapi/CommentPosition;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/CommentSort : java/lang/Enum {
+	public static final field Companion Lio/gitlab/marcosfariasdev/tyba/extensionapi/CommentSort$Companion;
+	public static final field NEWEST Lio/gitlab/marcosfariasdev/tyba/extensionapi/CommentSort;
+	public static final field TOP Lio/gitlab/marcosfariasdev/tyba/extensionapi/CommentSort;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun getId ()Ljava/lang/String;
+	public static fun valueOf (Ljava/lang/String;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/CommentSort;
+	public static fun values ()[Lio/gitlab/marcosfariasdev/tyba/extensionapi/CommentSort;
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/CommentSort$Companion {
+	public final fun of (Ljava/lang/String;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/CommentSort;
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/ContentRating : java/lang/Enum {
+	public static final field Companion Lio/gitlab/marcosfariasdev/tyba/extensionapi/ContentRating$Companion;
+	public static final field EROTICA Lio/gitlab/marcosfariasdev/tyba/extensionapi/ContentRating;
+	public static final field PORNOGRAPHIC Lio/gitlab/marcosfariasdev/tyba/extensionapi/ContentRating;
+	public static final field SAFE Lio/gitlab/marcosfariasdev/tyba/extensionapi/ContentRating;
+	public static final field SUGGESTIVE Lio/gitlab/marcosfariasdev/tyba/extensionapi/ContentRating;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/ContentRating;
+	public static fun values ()[Lio/gitlab/marcosfariasdev/tyba/extensionapi/ContentRating;
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/ContentRating$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/ContentRatingSerializer : kotlinx/serialization/KSerializer {
+	public static final field INSTANCE Lio/gitlab/marcosfariasdev/tyba/extensionapi/ContentRatingSerializer;
+	public fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/ContentRating;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public fun serialize (Lkotlinx/serialization/encoding/Encoder;Lio/gitlab/marcosfariasdev/tyba/extensionapi/ContentRating;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/ContentType : java/lang/Enum {
+	public static final field AUDIOBOOK Lio/gitlab/marcosfariasdev/tyba/extensionapi/ContentType;
+	public static final field BOOK Lio/gitlab/marcosfariasdev/tyba/extensionapi/ContentType;
+	public static final field COMIC Lio/gitlab/marcosfariasdev/tyba/extensionapi/ContentType;
+	public static final field Companion Lio/gitlab/marcosfariasdev/tyba/extensionapi/ContentType$Companion;
+	public static final field LIVE Lio/gitlab/marcosfariasdev/tyba/extensionapi/ContentType;
+	public static final field MUSIC Lio/gitlab/marcosfariasdev/tyba/extensionapi/ContentType;
+	public static final field PODCAST Lio/gitlab/marcosfariasdev/tyba/extensionapi/ContentType;
+	public static final field VIDEO Lio/gitlab/marcosfariasdev/tyba/extensionapi/ContentType;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/ContentType;
+	public static fun values ()[Lio/gitlab/marcosfariasdev/tyba/extensionapi/ContentType;
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/ContentType$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/ContentTypeSerializer : kotlinx/serialization/KSerializer {
+	public static final field INSTANCE Lio/gitlab/marcosfariasdev/tyba/extensionapi/ContentTypeSerializer;
+	public fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/ContentType;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public fun serialize (Lkotlinx/serialization/encoding/Encoder;Lio/gitlab/marcosfariasdev/tyba/extensionapi/ContentType;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/Creator {
+	public static final field Companion Lio/gitlab/marcosfariasdev/tyba/extensionapi/Creator$Companion;
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/Map;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/Map;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component10 ()Ljava/util/List;
+	public final fun component11 ()Ljava/util/List;
+	public final fun component12 ()Ljava/util/Map;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()Ljava/lang/String;
+	public final fun component5 ()Ljava/lang/String;
+	public final fun component6 ()Ljava/lang/String;
+	public final fun component7 ()Ljava/lang/Long;
+	public final fun component8 ()Ljava/util/List;
+	public final fun component9 ()Ljava/util/List;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/Map;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/Creator;
+	public static synthetic fun copy$default (Lio/gitlab/marcosfariasdev/tyba/extensionapi/Creator;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/Map;ILjava/lang/Object;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/Creator;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAvatar ()Ljava/lang/String;
+	public final fun getAvatars ()Ljava/util/List;
+	public final fun getBanner ()Ljava/lang/String;
+	public final fun getBanners ()Ljava/util/List;
+	public final fun getDescription ()Ljava/lang/String;
+	public final fun getExternalIds ()Ljava/util/Map;
+	public final fun getId ()Ljava/lang/String;
+	public final fun getName ()Ljava/lang/String;
+	public final fun getSubscribers ()Ljava/lang/Long;
+	public final fun getTabs ()Ljava/util/List;
+	public final fun getTags ()Ljava/util/List;
+	public final fun getUrl ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class io/gitlab/marcosfariasdev/tyba/extensionapi/Creator$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lio/gitlab/marcosfariasdev/tyba/extensionapi/Creator$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/Creator;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lio/gitlab/marcosfariasdev/tyba/extensionapi/Creator;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/Creator$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/CreatorRef {
+	public static final field Companion Lio/gitlab/marcosfariasdev/tyba/extensionapi/CreatorRef$Companion;
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()Ljava/util/List;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/CreatorRef;
+	public static synthetic fun copy$default (Lio/gitlab/marcosfariasdev/tyba/extensionapi/CreatorRef;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;ILjava/lang/Object;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/CreatorRef;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAvatar ()Ljava/lang/String;
+	public final fun getAvatars ()Ljava/util/List;
+	public final fun getId ()Ljava/lang/String;
+	public final fun getName ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class io/gitlab/marcosfariasdev/tyba/extensionapi/CreatorRef$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lio/gitlab/marcosfariasdev/tyba/extensionapi/CreatorRef$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/CreatorRef;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lio/gitlab/marcosfariasdev/tyba/extensionapi/CreatorRef;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/CreatorRef$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/CreatorTab : java/lang/Enum {
+	public static final field COMMUNITY Lio/gitlab/marcosfariasdev/tyba/extensionapi/CreatorTab;
+	public static final field Companion Lio/gitlab/marcosfariasdev/tyba/extensionapi/CreatorTab$Companion;
+	public static final field LIVE Lio/gitlab/marcosfariasdev/tyba/extensionapi/CreatorTab;
+	public static final field PLAYLISTS Lio/gitlab/marcosfariasdev/tyba/extensionapi/CreatorTab;
+	public static final field SHORTS Lio/gitlab/marcosfariasdev/tyba/extensionapi/CreatorTab;
+	public static final field VIDEOS Lio/gitlab/marcosfariasdev/tyba/extensionapi/CreatorTab;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/CreatorTab;
+	public static fun values ()[Lio/gitlab/marcosfariasdev/tyba/extensionapi/CreatorTab;
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/CreatorTab$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/DescrambleRect {
+	public static final field Companion Lio/gitlab/marcosfariasdev/tyba/extensionapi/DescrambleRect$Companion;
+	public fun <init> (IIIIII)V
+	public final fun component1 ()I
+	public final fun component2 ()I
+	public final fun component3 ()I
+	public final fun component4 ()I
+	public final fun component5 ()I
+	public final fun component6 ()I
+	public final fun copy (IIIIII)Lio/gitlab/marcosfariasdev/tyba/extensionapi/DescrambleRect;
+	public static synthetic fun copy$default (Lio/gitlab/marcosfariasdev/tyba/extensionapi/DescrambleRect;IIIIIIILjava/lang/Object;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/DescrambleRect;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getDx ()I
+	public final fun getDy ()I
+	public final fun getSh ()I
+	public final fun getSw ()I
+	public final fun getSx ()I
+	public final fun getSy ()I
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class io/gitlab/marcosfariasdev/tyba/extensionapi/DescrambleRect$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lio/gitlab/marcosfariasdev/tyba/extensionapi/DescrambleRect$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/DescrambleRect;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lio/gitlab/marcosfariasdev/tyba/extensionapi/DescrambleRect;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/DescrambleRect$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/Detail {
+	public static final field Companion Lio/gitlab/marcosfariasdev/tyba/extensionapi/Detail$Companion;
+	public fun <init> (Lio/gitlab/marcosfariasdev/tyba/extensionapi/Item;Ljava/lang/String;Ljava/lang/Long;Ljava/lang/Long;Ljava/lang/String;Ljava/util/List;Ljava/util/List;Ljava/util/List;Lio/gitlab/marcosfariasdev/tyba/extensionapi/PartsKind;Ljava/util/List;Ljava/lang/String;Ljava/util/List;)V
+	public synthetic fun <init> (Lio/gitlab/marcosfariasdev/tyba/extensionapi/Item;Ljava/lang/String;Ljava/lang/Long;Ljava/lang/Long;Ljava/lang/String;Ljava/util/List;Ljava/util/List;Ljava/util/List;Lio/gitlab/marcosfariasdev/tyba/extensionapi/PartsKind;Ljava/util/List;Ljava/lang/String;Ljava/util/List;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Lio/gitlab/marcosfariasdev/tyba/extensionapi/Item;
+	public final fun component10 ()Ljava/util/List;
+	public final fun component11 ()Ljava/lang/String;
+	public final fun component12 ()Ljava/util/List;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/Long;
+	public final fun component4 ()Ljava/lang/Long;
+	public final fun component5 ()Ljava/lang/String;
+	public final fun component6 ()Ljava/util/List;
+	public final fun component7 ()Ljava/util/List;
+	public final fun component8 ()Ljava/util/List;
+	public final fun component9 ()Lio/gitlab/marcosfariasdev/tyba/extensionapi/PartsKind;
+	public final fun copy (Lio/gitlab/marcosfariasdev/tyba/extensionapi/Item;Ljava/lang/String;Ljava/lang/Long;Ljava/lang/Long;Ljava/lang/String;Ljava/util/List;Ljava/util/List;Ljava/util/List;Lio/gitlab/marcosfariasdev/tyba/extensionapi/PartsKind;Ljava/util/List;Ljava/lang/String;Ljava/util/List;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/Detail;
+	public static synthetic fun copy$default (Lio/gitlab/marcosfariasdev/tyba/extensionapi/Detail;Lio/gitlab/marcosfariasdev/tyba/extensionapi/Item;Ljava/lang/String;Ljava/lang/Long;Ljava/lang/Long;Ljava/lang/String;Ljava/util/List;Ljava/util/List;Ljava/util/List;Lio/gitlab/marcosfariasdev/tyba/extensionapi/PartsKind;Ljava/util/List;Ljava/lang/String;Ljava/util/List;ILjava/lang/Object;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/Detail;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCategory ()Ljava/lang/String;
+	public final fun getChapters ()Ljava/util/List;
+	public final fun getDescription ()Ljava/lang/String;
+	public final fun getItem ()Lio/gitlab/marcosfariasdev/tyba/extensionapi/Item;
+	public final fun getLikes ()Ljava/lang/Long;
+	public final fun getNarrators ()Ljava/util/List;
+	public final fun getOriginalDescription ()Ljava/lang/String;
+	public final fun getParts ()Ljava/util/List;
+	public final fun getPartsKind ()Lio/gitlab/marcosfariasdev/tyba/extensionapi/PartsKind;
+	public final fun getRelated ()Ljava/util/List;
+	public final fun getTextLanguages ()Ljava/util/List;
+	public final fun getViews ()Ljava/lang/Long;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class io/gitlab/marcosfariasdev/tyba/extensionapi/Detail$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lio/gitlab/marcosfariasdev/tyba/extensionapi/Detail$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/Detail;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lio/gitlab/marcosfariasdev/tyba/extensionapi/Detail;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/Detail$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/EntryRef {
+	public static final field Companion Lio/gitlab/marcosfariasdev/tyba/extensionapi/EntryRef$Companion;
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/Double;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/Double;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()Ljava/lang/Integer;
+	public final fun component5 ()Ljava/lang/Double;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/Double;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/EntryRef;
+	public static synthetic fun copy$default (Lio/gitlab/marcosfariasdev/tyba/extensionapi/EntryRef;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/Double;ILjava/lang/Object;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/EntryRef;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getNumber ()Ljava/lang/Double;
+	public final fun getSection ()Ljava/lang/Integer;
+	public final fun getSectionId ()Ljava/lang/String;
+	public final fun getSeriesId ()Ljava/lang/String;
+	public final fun getSeriesTitle ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class io/gitlab/marcosfariasdev/tyba/extensionapi/EntryRef$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lio/gitlab/marcosfariasdev/tyba/extensionapi/EntryRef$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/EntryRef;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lio/gitlab/marcosfariasdev/tyba/extensionapi/EntryRef;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/EntryRef$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/EntryTerm : java/lang/Enum {
+	public static final field CHAPTER Lio/gitlab/marcosfariasdev/tyba/extensionapi/EntryTerm;
+	public static final field EPISODE Lio/gitlab/marcosfariasdev/tyba/extensionapi/EntryTerm;
+	public static final field ISSUE Lio/gitlab/marcosfariasdev/tyba/extensionapi/EntryTerm;
+	public static final field TRACK Lio/gitlab/marcosfariasdev/tyba/extensionapi/EntryTerm;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun getKey ()Ljava/lang/String;
+	public static fun valueOf (Ljava/lang/String;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/EntryTerm;
+	public static fun values ()[Lio/gitlab/marcosfariasdev/tyba/extensionapi/EntryTerm;
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/ExtensionOrigin {
+	public static final field Companion Lio/gitlab/marcosfariasdev/tyba/extensionapi/ExtensionOrigin$Companion;
+	public fun <init> ()V
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/ExtensionOrigin;
+	public static synthetic fun copy$default (Lio/gitlab/marcosfariasdev/tyba/extensionapi/ExtensionOrigin;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/ExtensionOrigin;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getName ()Ljava/lang/String;
+	public final fun getUrl ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class io/gitlab/marcosfariasdev/tyba/extensionapi/ExtensionOrigin$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lio/gitlab/marcosfariasdev/tyba/extensionapi/ExtensionOrigin$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/ExtensionOrigin;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lio/gitlab/marcosfariasdev/tyba/extensionapi/ExtensionOrigin;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/ExtensionOrigin$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/FeedSection {
+	public static final field Companion Lio/gitlab/marcosfariasdev/tyba/extensionapi/FeedSection$Companion;
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Lio/gitlab/marcosfariasdev/tyba/extensionapi/ContentType;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Lio/gitlab/marcosfariasdev/tyba/extensionapi/ContentType;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Lio/gitlab/marcosfariasdev/tyba/extensionapi/ContentType;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Lio/gitlab/marcosfariasdev/tyba/extensionapi/ContentType;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/FeedSection;
+	public static synthetic fun copy$default (Lio/gitlab/marcosfariasdev/tyba/extensionapi/FeedSection;Ljava/lang/String;Ljava/lang/String;Lio/gitlab/marcosfariasdev/tyba/extensionapi/ContentType;ILjava/lang/Object;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/FeedSection;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getId ()Ljava/lang/String;
+	public final fun getTitle ()Ljava/lang/String;
+	public final fun getType ()Lio/gitlab/marcosfariasdev/tyba/extensionapi/ContentType;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class io/gitlab/marcosfariasdev/tyba/extensionapi/FeedSection$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lio/gitlab/marcosfariasdev/tyba/extensionapi/FeedSection$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/FeedSection;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lio/gitlab/marcosfariasdev/tyba/extensionapi/FeedSection;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/FeedSection$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/InterceptedRequest {
+	public static final field Companion Lio/gitlab/marcosfariasdev/tyba/extensionapi/InterceptedRequest$Companion;
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;Ljava/lang/Integer;Ljava/lang/String;ZLjava/util/Map;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;Ljava/lang/Integer;Ljava/lang/String;ZLjava/util/Map;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/util/Map;
+	public final fun component4 ()Ljava/lang/Integer;
+	public final fun component5 ()Ljava/lang/String;
+	public final fun component6 ()Z
+	public final fun component7 ()Ljava/util/Map;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;Ljava/lang/Integer;Ljava/lang/String;ZLjava/util/Map;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/InterceptedRequest;
+	public static synthetic fun copy$default (Lio/gitlab/marcosfariasdev/tyba/extensionapi/InterceptedRequest;Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;Ljava/lang/Integer;Ljava/lang/String;ZLjava/util/Map;ILjava/lang/Object;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/InterceptedRequest;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getHeaders ()Ljava/util/Map;
+	public final fun getMethod ()Ljava/lang/String;
+	public final fun getResponseBody ()Ljava/lang/String;
+	public final fun getResponseBodyTruncated ()Z
+	public final fun getResponseHeaders ()Ljava/util/Map;
+	public final fun getResponseStatus ()Ljava/lang/Integer;
+	public final fun getUrl ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class io/gitlab/marcosfariasdev/tyba/extensionapi/InterceptedRequest$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lio/gitlab/marcosfariasdev/tyba/extensionapi/InterceptedRequest$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/InterceptedRequest;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lio/gitlab/marcosfariasdev/tyba/extensionapi/InterceptedRequest;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/InterceptedRequest$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/Item {
+	public static final field Companion Lio/gitlab/marcosfariasdev/tyba/extensionapi/Item$Companion;
+	public fun <init> (Ljava/lang/String;Lio/gitlab/marcosfariasdev/tyba/extensionapi/ContentType;Ljava/lang/String;Ljava/lang/String;Lio/gitlab/marcosfariasdev/tyba/extensionapi/CreatorRef;Ljava/util/List;Ljava/lang/String;Ljava/lang/Long;Ljava/lang/Long;ZLjava/util/List;ZLio/gitlab/marcosfariasdev/tyba/extensionapi/ItemKind;Lio/gitlab/marcosfariasdev/tyba/extensionapi/EntryRef;Ljava/lang/String;Ljava/lang/String;Lio/gitlab/marcosfariasdev/tyba/extensionapi/ContentRating;Lio/gitlab/marcosfariasdev/tyba/extensionapi/ItemStats;Ljava/lang/String;Ljava/util/List;Ljava/util/List;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lio/gitlab/marcosfariasdev/tyba/extensionapi/ReleaseKind;)V
+	public synthetic fun <init> (Ljava/lang/String;Lio/gitlab/marcosfariasdev/tyba/extensionapi/ContentType;Ljava/lang/String;Ljava/lang/String;Lio/gitlab/marcosfariasdev/tyba/extensionapi/CreatorRef;Ljava/util/List;Ljava/lang/String;Ljava/lang/Long;Ljava/lang/Long;ZLjava/util/List;ZLio/gitlab/marcosfariasdev/tyba/extensionapi/ItemKind;Lio/gitlab/marcosfariasdev/tyba/extensionapi/EntryRef;Ljava/lang/String;Ljava/lang/String;Lio/gitlab/marcosfariasdev/tyba/extensionapi/ContentRating;Lio/gitlab/marcosfariasdev/tyba/extensionapi/ItemStats;Ljava/lang/String;Ljava/util/List;Ljava/util/List;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lio/gitlab/marcosfariasdev/tyba/extensionapi/ReleaseKind;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component10 ()Z
+	public final fun component11 ()Ljava/util/List;
+	public final fun component12 ()Z
+	public final fun component13 ()Lio/gitlab/marcosfariasdev/tyba/extensionapi/ItemKind;
+	public final fun component14 ()Lio/gitlab/marcosfariasdev/tyba/extensionapi/EntryRef;
+	public final fun component15 ()Ljava/lang/String;
+	public final fun component16 ()Ljava/lang/String;
+	public final fun component17 ()Lio/gitlab/marcosfariasdev/tyba/extensionapi/ContentRating;
+	public final fun component18 ()Lio/gitlab/marcosfariasdev/tyba/extensionapi/ItemStats;
+	public final fun component19 ()Ljava/lang/String;
+	public final fun component2 ()Lio/gitlab/marcosfariasdev/tyba/extensionapi/ContentType;
+	public final fun component20 ()Ljava/util/List;
+	public final fun component21 ()Ljava/util/List;
+	public final fun component22 ()Ljava/lang/String;
+	public final fun component23 ()Ljava/lang/String;
+	public final fun component24 ()Ljava/lang/String;
+	public final fun component25 ()Lio/gitlab/marcosfariasdev/tyba/extensionapi/ReleaseKind;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()Ljava/lang/String;
+	public final fun component5 ()Lio/gitlab/marcosfariasdev/tyba/extensionapi/CreatorRef;
+	public final fun component6 ()Ljava/util/List;
+	public final fun component7 ()Ljava/lang/String;
+	public final fun component8 ()Ljava/lang/Long;
+	public final fun component9 ()Ljava/lang/Long;
+	public final fun copy (Ljava/lang/String;Lio/gitlab/marcosfariasdev/tyba/extensionapi/ContentType;Ljava/lang/String;Ljava/lang/String;Lio/gitlab/marcosfariasdev/tyba/extensionapi/CreatorRef;Ljava/util/List;Ljava/lang/String;Ljava/lang/Long;Ljava/lang/Long;ZLjava/util/List;ZLio/gitlab/marcosfariasdev/tyba/extensionapi/ItemKind;Lio/gitlab/marcosfariasdev/tyba/extensionapi/EntryRef;Ljava/lang/String;Ljava/lang/String;Lio/gitlab/marcosfariasdev/tyba/extensionapi/ContentRating;Lio/gitlab/marcosfariasdev/tyba/extensionapi/ItemStats;Ljava/lang/String;Ljava/util/List;Ljava/util/List;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lio/gitlab/marcosfariasdev/tyba/extensionapi/ReleaseKind;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/Item;
+	public static synthetic fun copy$default (Lio/gitlab/marcosfariasdev/tyba/extensionapi/Item;Ljava/lang/String;Lio/gitlab/marcosfariasdev/tyba/extensionapi/ContentType;Ljava/lang/String;Ljava/lang/String;Lio/gitlab/marcosfariasdev/tyba/extensionapi/CreatorRef;Ljava/util/List;Ljava/lang/String;Ljava/lang/Long;Ljava/lang/Long;ZLjava/util/List;ZLio/gitlab/marcosfariasdev/tyba/extensionapi/ItemKind;Lio/gitlab/marcosfariasdev/tyba/extensionapi/EntryRef;Ljava/lang/String;Ljava/lang/String;Lio/gitlab/marcosfariasdev/tyba/extensionapi/ContentRating;Lio/gitlab/marcosfariasdev/tyba/extensionapi/ItemStats;Ljava/lang/String;Ljava/util/List;Ljava/util/List;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lio/gitlab/marcosfariasdev/tyba/extensionapi/ReleaseKind;ILjava/lang/Object;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/Item;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getContentRating ()Lio/gitlab/marcosfariasdev/tyba/extensionapi/ContentRating;
+	public final fun getCreator ()Lio/gitlab/marcosfariasdev/tyba/extensionapi/CreatorRef;
+	public final fun getCreators ()Ljava/util/List;
+	public final fun getDurationSeconds ()Ljava/lang/Long;
+	public final fun getEntry ()Lio/gitlab/marcosfariasdev/tyba/extensionapi/EntryRef;
+	public final fun getGroup ()Ljava/lang/String;
+	public final fun getId ()Ljava/lang/String;
+	public final fun getKind ()Lio/gitlab/marcosfariasdev/tyba/extensionapi/ItemKind;
+	public final fun getLanguage ()Ljava/lang/String;
+	public final fun getMembersOnly ()Z
+	public final fun getNarrators ()Ljava/util/List;
+	public final fun getOriginalLanguage ()Ljava/lang/String;
+	public final fun getOriginalTitle ()Ljava/lang/String;
+	public final fun getPublishedAtMillis ()Ljava/lang/Long;
+	public final fun getReleaseKind ()Lio/gitlab/marcosfariasdev/tyba/extensionapi/ReleaseKind;
+	public final fun getShort ()Z
+	public final fun getStats ()Lio/gitlab/marcosfariasdev/tyba/extensionapi/ItemStats;
+	public final fun getTextLanguage ()Ljava/lang/String;
+	public final fun getThumbnail ()Ljava/lang/String;
+	public final fun getThumbnailVariants ()Ljava/util/List;
+	public final fun getThumbnails ()Ljava/util/List;
+	public final fun getTitle ()Ljava/lang/String;
+	public final fun getType ()Lio/gitlab/marcosfariasdev/tyba/extensionapi/ContentType;
+	public final fun getUnavailable ()Ljava/lang/String;
+	public final fun getUrl ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class io/gitlab/marcosfariasdev/tyba/extensionapi/Item$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lio/gitlab/marcosfariasdev/tyba/extensionapi/Item$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/Item;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lio/gitlab/marcosfariasdev/tyba/extensionapi/Item;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/Item$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/ItemKind : java/lang/Enum {
+	public static final field Companion Lio/gitlab/marcosfariasdev/tyba/extensionapi/ItemKind$Companion;
+	public static final field MEDIA Lio/gitlab/marcosfariasdev/tyba/extensionapi/ItemKind;
+	public static final field SERIES Lio/gitlab/marcosfariasdev/tyba/extensionapi/ItemKind;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/ItemKind;
+	public static fun values ()[Lio/gitlab/marcosfariasdev/tyba/extensionapi/ItemKind;
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/ItemKind$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/ItemKindSerializer : kotlinx/serialization/KSerializer {
+	public static final field INSTANCE Lio/gitlab/marcosfariasdev/tyba/extensionapi/ItemKindSerializer;
+	public fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/ItemKind;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public fun serialize (Lkotlinx/serialization/encoding/Encoder;Lio/gitlab/marcosfariasdev/tyba/extensionapi/ItemKind;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/ItemStats {
+	public static final field Companion Lio/gitlab/marcosfariasdev/tyba/extensionapi/ItemStats$Companion;
+	public fun <init> ()V
+	public fun <init> (Ljava/lang/Long;Ljava/lang/Long;Ljava/lang/Long;)V
+	public synthetic fun <init> (Ljava/lang/Long;Ljava/lang/Long;Ljava/lang/Long;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/Long;
+	public final fun component2 ()Ljava/lang/Long;
+	public final fun component3 ()Ljava/lang/Long;
+	public final fun copy (Ljava/lang/Long;Ljava/lang/Long;Ljava/lang/Long;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/ItemStats;
+	public static synthetic fun copy$default (Lio/gitlab/marcosfariasdev/tyba/extensionapi/ItemStats;Ljava/lang/Long;Ljava/lang/Long;Ljava/lang/Long;ILjava/lang/Object;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/ItemStats;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getComments ()Ljava/lang/Long;
+	public final fun getLikes ()Ljava/lang/Long;
+	public final fun getViews ()Ljava/lang/Long;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class io/gitlab/marcosfariasdev/tyba/extensionapi/ItemStats$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lio/gitlab/marcosfariasdev/tyba/extensionapi/ItemStats$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/ItemStats;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lio/gitlab/marcosfariasdev/tyba/extensionapi/ItemStats;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/ItemStats$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/LenientOriginSerializer : kotlinx/serialization/KSerializer {
+	public static final field INSTANCE Lio/gitlab/marcosfariasdev/tyba/extensionapi/LenientOriginSerializer;
+	public fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/ExtensionOrigin;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public fun serialize (Lkotlinx/serialization/encoding/Encoder;Lio/gitlab/marcosfariasdev/tyba/extensionapi/ExtensionOrigin;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/ListeningProgress {
+	public static final field Companion Lio/gitlab/marcosfariasdev/tyba/extensionapi/ListeningProgress$Companion;
+	public fun <init> ()V
+	public fun <init> (Ljava/lang/String;DJLjava/util/List;)V
+	public synthetic fun <init> (Ljava/lang/String;DJLjava/util/List;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()D
+	public final fun component3 ()J
+	public final fun component4 ()Ljava/util/List;
+	public final fun copy (Ljava/lang/String;DJLjava/util/List;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/ListeningProgress;
+	public static synthetic fun copy$default (Lio/gitlab/marcosfariasdev/tyba/extensionapi/ListeningProgress;Ljava/lang/String;DJLjava/util/List;ILjava/lang/Object;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/ListeningProgress;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getFinishedPartIds ()Ljava/util/List;
+	public final fun getPartId ()Ljava/lang/String;
+	public final fun getPositionSeconds ()D
+	public final fun getUpdatedAtMillis ()J
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class io/gitlab/marcosfariasdev/tyba/extensionapi/ListeningProgress$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lio/gitlab/marcosfariasdev/tyba/extensionapi/ListeningProgress$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/ListeningProgress;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lio/gitlab/marcosfariasdev/tyba/extensionapi/ListeningProgress;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/ListeningProgress$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/LocalizedText {
+	public static final field Companion Lio/gitlab/marcosfariasdev/tyba/extensionapi/LocalizedText$Companion;
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/LocalizedText;
+	public static synthetic fun copy$default (Lio/gitlab/marcosfariasdev/tyba/extensionapi/LocalizedText;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/LocalizedText;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getDescription ()Ljava/lang/String;
+	public final fun getTitle ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class io/gitlab/marcosfariasdev/tyba/extensionapi/LocalizedText$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lio/gitlab/marcosfariasdev/tyba/extensionapi/LocalizedText$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/LocalizedText;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lio/gitlab/marcosfariasdev/tyba/extensionapi/LocalizedText;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/LocalizedText$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/Manifest {
+	public static final field Companion Lio/gitlab/marcosfariasdev/tyba/extensionapi/Manifest$Companion;
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/util/Set;ZLjava/util/List;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/util/List;Ljava/util/Map;Ljava/util/List;Ljava/util/List;Ljava/util/List;Lio/gitlab/marcosfariasdev/tyba/extensionapi/ExtensionOrigin;Ljava/lang/String;Lio/gitlab/marcosfariasdev/tyba/extensionapi/Audience;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/util/Set;ZLjava/util/List;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/util/List;Ljava/util/Map;Ljava/util/List;Ljava/util/List;Ljava/util/List;Lio/gitlab/marcosfariasdev/tyba/extensionapi/ExtensionOrigin;Ljava/lang/String;Lio/gitlab/marcosfariasdev/tyba/extensionapi/Audience;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component10 ()Ljava/lang/String;
+	public final fun component11 ()Ljava/util/List;
+	public final fun component12 ()Ljava/util/List;
+	public final fun component13 ()Ljava/util/Map;
+	public final fun component14 ()Ljava/util/List;
+	public final fun component15 ()Ljava/util/List;
+	public final fun component16 ()Ljava/util/List;
+	public final fun component17 ()Lio/gitlab/marcosfariasdev/tyba/extensionapi/ExtensionOrigin;
+	public final fun component18 ()Ljava/lang/String;
+	public final fun component19 ()Lio/gitlab/marcosfariasdev/tyba/extensionapi/Audience;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()Ljava/lang/String;
+	public final fun component5 ()Ljava/util/List;
+	public final fun component6 ()Ljava/util/Set;
+	public final fun component7 ()Z
+	public final fun component8 ()Ljava/util/List;
+	public final fun component9 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/util/Set;ZLjava/util/List;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/util/List;Ljava/util/Map;Ljava/util/List;Ljava/util/List;Ljava/util/List;Lio/gitlab/marcosfariasdev/tyba/extensionapi/ExtensionOrigin;Ljava/lang/String;Lio/gitlab/marcosfariasdev/tyba/extensionapi/Audience;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/Manifest;
+	public static synthetic fun copy$default (Lio/gitlab/marcosfariasdev/tyba/extensionapi/Manifest;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/util/Set;ZLjava/util/List;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/util/List;Ljava/util/Map;Ljava/util/List;Ljava/util/List;Ljava/util/List;Lio/gitlab/marcosfariasdev/tyba/extensionapi/ExtensionOrigin;Ljava/lang/String;Lio/gitlab/marcosfariasdev/tyba/extensionapi/Audience;ILjava/lang/Object;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/Manifest;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAudience ()Lio/gitlab/marcosfariasdev/tyba/extensionapi/Audience;
+	public final fun getCapabilities ()Ljava/util/Set;
+	public final fun getCommentSorts ()Ljava/util/List;
+	public final fun getDomains ()Ljava/util/List;
+	public final fun getIcon ()Ljava/lang/String;
+	public final fun getId ()Ljava/lang/String;
+	public final fun getIdSpace ()Ljava/lang/String;
+	public final fun getLanguages ()Ljava/util/List;
+	public final fun getMinApi ()Ljava/lang/String;
+	public final fun getName ()Ljava/lang/String;
+	public final fun getOrigin ()Lio/gitlab/marcosfariasdev/tyba/extensionapi/ExtensionOrigin;
+	public final fun getSegmentSources ()Ljava/util/List;
+	public final fun getSettings ()Ljava/util/List;
+	public final fun getSources ()Ljava/util/List;
+	public final fun getStrings ()Ljava/util/Map;
+	public final fun getTypes ()Ljava/util/List;
+	public final fun getUserDomains ()Z
+	public final fun getVersion ()Ljava/lang/String;
+	public final fun getWebViewUrl ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class io/gitlab/marcosfariasdev/tyba/extensionapi/Manifest$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lio/gitlab/marcosfariasdev/tyba/extensionapi/Manifest$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/Manifest;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lio/gitlab/marcosfariasdev/tyba/extensionapi/Manifest;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/Manifest$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/OptionalContentTypeSerializer : kotlinx/serialization/KSerializer {
+	public static final field INSTANCE Lio/gitlab/marcosfariasdev/tyba/extensionapi/OptionalContentTypeSerializer;
+	public fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/ContentType;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public fun serialize (Lkotlinx/serialization/encoding/Encoder;Lio/gitlab/marcosfariasdev/tyba/extensionapi/ContentType;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/Page {
+	public static final field Companion Lio/gitlab/marcosfariasdev/tyba/extensionapi/Page$Companion;
+	public fun <init> (Ljava/util/List;Ljava/lang/String;)V
+	public synthetic fun <init> (Ljava/util/List;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/util/List;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun copy (Ljava/util/List;Ljava/lang/String;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/Page;
+	public static synthetic fun copy$default (Lio/gitlab/marcosfariasdev/tyba/extensionapi/Page;Ljava/util/List;Ljava/lang/String;ILjava/lang/Object;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/Page;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getItems ()Ljava/util/List;
+	public final fun getNextCursor ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class io/gitlab/marcosfariasdev/tyba/extensionapi/Page$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public fun <init> (Lkotlinx/serialization/KSerializer;)V
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/Page;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lio/gitlab/marcosfariasdev/tyba/extensionapi/Page;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public final fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/Page$Companion {
+	public final fun serializer (Lkotlinx/serialization/KSerializer;)Lkotlinx/serialization/KSerializer;
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/PageDescramble {
+	public static final field Companion Lio/gitlab/marcosfariasdev/tyba/extensionapi/PageDescramble$Companion;
+	public fun <init> (IILjava/util/List;Ljava/lang/String;)V
+	public synthetic fun <init> (IILjava/util/List;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()I
+	public final fun component2 ()I
+	public final fun component3 ()Ljava/util/List;
+	public final fun component4 ()Ljava/lang/String;
+	public final fun copy (IILjava/util/List;Ljava/lang/String;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/PageDescramble;
+	public static synthetic fun copy$default (Lio/gitlab/marcosfariasdev/tyba/extensionapi/PageDescramble;IILjava/util/List;Ljava/lang/String;ILjava/lang/Object;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/PageDescramble;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getHeight ()I
+	public final fun getRects ()Ljava/util/List;
+	public final fun getWidth ()I
+	public final fun getXorKey ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class io/gitlab/marcosfariasdev/tyba/extensionapi/PageDescramble$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lio/gitlab/marcosfariasdev/tyba/extensionapi/PageDescramble$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/PageDescramble;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lio/gitlab/marcosfariasdev/tyba/extensionapi/PageDescramble;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/PageDescramble$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/PageImage {
+	public static final field Companion Lio/gitlab/marcosfariasdev/tyba/extensionapi/PageImage$Companion;
+	public fun <init> (Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/Integer;Lio/gitlab/marcosfariasdev/tyba/extensionapi/PageDescramble;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/Integer;Lio/gitlab/marcosfariasdev/tyba/extensionapi/PageDescramble;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/Integer;
+	public final fun component3 ()Ljava/lang/Integer;
+	public final fun component4 ()Lio/gitlab/marcosfariasdev/tyba/extensionapi/PageDescramble;
+	public final fun copy (Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/Integer;Lio/gitlab/marcosfariasdev/tyba/extensionapi/PageDescramble;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/PageImage;
+	public static synthetic fun copy$default (Lio/gitlab/marcosfariasdev/tyba/extensionapi/PageImage;Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/Integer;Lio/gitlab/marcosfariasdev/tyba/extensionapi/PageDescramble;ILjava/lang/Object;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/PageImage;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getDescramble ()Lio/gitlab/marcosfariasdev/tyba/extensionapi/PageDescramble;
+	public final fun getHeight ()Ljava/lang/Integer;
+	public final fun getUrl ()Ljava/lang/String;
+	public final fun getWidth ()Ljava/lang/Integer;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class io/gitlab/marcosfariasdev/tyba/extensionapi/PageImage$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lio/gitlab/marcosfariasdev/tyba/extensionapi/PageImage$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/PageImage;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lio/gitlab/marcosfariasdev/tyba/extensionapi/PageImage;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/PageImage$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/Pages {
+	public static final field Companion Lio/gitlab/marcosfariasdev/tyba/extensionapi/Pages$Companion;
+	public fun <init> (Ljava/util/List;Ljava/util/Map;)V
+	public synthetic fun <init> (Ljava/util/List;Ljava/util/Map;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/util/List;
+	public final fun component2 ()Ljava/util/Map;
+	public final fun copy (Ljava/util/List;Ljava/util/Map;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/Pages;
+	public static synthetic fun copy$default (Lio/gitlab/marcosfariasdev/tyba/extensionapi/Pages;Ljava/util/List;Ljava/util/Map;ILjava/lang/Object;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/Pages;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getHeaders ()Ljava/util/Map;
+	public final fun getImages ()Ljava/util/List;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class io/gitlab/marcosfariasdev/tyba/extensionapi/Pages$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lio/gitlab/marcosfariasdev/tyba/extensionapi/Pages$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/Pages;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lio/gitlab/marcosfariasdev/tyba/extensionapi/Pages;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/Pages$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/Part {
+	public static final field Companion Lio/gitlab/marcosfariasdev/tyba/extensionapi/Part$Companion;
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;Ljava/lang/String;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/Long;
+	public final fun component4 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;Ljava/lang/String;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/Part;
+	public static synthetic fun copy$default (Lio/gitlab/marcosfariasdev/tyba/extensionapi/Part;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;Ljava/lang/String;ILjava/lang/Object;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/Part;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getDurationSeconds ()Ljava/lang/Long;
+	public final fun getId ()Ljava/lang/String;
+	public final fun getThumbnail ()Ljava/lang/String;
+	public final fun getTitle ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class io/gitlab/marcosfariasdev/tyba/extensionapi/Part$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lio/gitlab/marcosfariasdev/tyba/extensionapi/Part$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/Part;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lio/gitlab/marcosfariasdev/tyba/extensionapi/Part;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/Part$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/PartsKind : java/lang/Enum {
+	public static final field Companion Lio/gitlab/marcosfariasdev/tyba/extensionapi/PartsKind$Companion;
+	public static final field EPISODES Lio/gitlab/marcosfariasdev/tyba/extensionapi/PartsKind;
+	public static final field PARTS Lio/gitlab/marcosfariasdev/tyba/extensionapi/PartsKind;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/PartsKind;
+	public static fun values ()[Lio/gitlab/marcosfariasdev/tyba/extensionapi/PartsKind;
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/PartsKind$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/PartsKindSerializer : kotlinx/serialization/KSerializer {
+	public static final field INSTANCE Lio/gitlab/marcosfariasdev/tyba/extensionapi/PartsKindSerializer;
+	public fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/PartsKind;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public fun serialize (Lkotlinx/serialization/encoding/Encoder;Lio/gitlab/marcosfariasdev/tyba/extensionapi/PartsKind;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/PlaybackHint {
+	public static final field Companion Lio/gitlab/marcosfariasdev/tyba/extensionapi/PlaybackHint$Companion;
+	public fun <init> ()V
+	public fun <init> (Ljava/lang/Integer;Ljava/lang/String;Ljava/util/List;Ljava/util/List;)V
+	public synthetic fun <init> (Ljava/lang/Integer;Ljava/lang/String;Ljava/util/List;Ljava/util/List;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/Integer;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/util/List;
+	public final fun component4 ()Ljava/util/List;
+	public final fun copy (Ljava/lang/Integer;Ljava/lang/String;Ljava/util/List;Ljava/util/List;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/PlaybackHint;
+	public static synthetic fun copy$default (Lio/gitlab/marcosfariasdev/tyba/extensionapi/PlaybackHint;Ljava/lang/Integer;Ljava/lang/String;Ljava/util/List;Ljava/util/List;ILjava/lang/Object;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/PlaybackHint;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAudioLanguage ()Ljava/lang/String;
+	public final fun getFailedUrls ()Ljava/util/List;
+	public final fun getMaxHeight ()Ljava/lang/Integer;
+	public final fun getSubtitleLanguages ()Ljava/util/List;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class io/gitlab/marcosfariasdev/tyba/extensionapi/PlaybackHint$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lio/gitlab/marcosfariasdev/tyba/extensionapi/PlaybackHint$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/PlaybackHint;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lio/gitlab/marcosfariasdev/tyba/extensionapi/PlaybackHint;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/PlaybackHint$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/PlaylistRef {
+	public static final field Companion Lio/gitlab/marcosfariasdev/tyba/extensionapi/PlaylistRef$Companion;
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;Lio/gitlab/marcosfariasdev/tyba/extensionapi/CreatorRef;Ljava/util/List;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;Lio/gitlab/marcosfariasdev/tyba/extensionapi/CreatorRef;Ljava/util/List;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()Ljava/lang/String;
+	public final fun component5 ()Ljava/lang/Long;
+	public final fun component6 ()Lio/gitlab/marcosfariasdev/tyba/extensionapi/CreatorRef;
+	public final fun component7 ()Ljava/util/List;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;Lio/gitlab/marcosfariasdev/tyba/extensionapi/CreatorRef;Ljava/util/List;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/PlaylistRef;
+	public static synthetic fun copy$default (Lio/gitlab/marcosfariasdev/tyba/extensionapi/PlaylistRef;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;Lio/gitlab/marcosfariasdev/tyba/extensionapi/CreatorRef;Ljava/util/List;ILjava/lang/Object;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/PlaylistRef;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCreator ()Lio/gitlab/marcosfariasdev/tyba/extensionapi/CreatorRef;
+	public final fun getId ()Ljava/lang/String;
+	public final fun getItemCount ()Ljava/lang/Long;
+	public final fun getThumbnail ()Ljava/lang/String;
+	public final fun getThumbnails ()Ljava/util/List;
+	public final fun getTitle ()Ljava/lang/String;
+	public final fun getUrl ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class io/gitlab/marcosfariasdev/tyba/extensionapi/PlaylistRef$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lio/gitlab/marcosfariasdev/tyba/extensionapi/PlaylistRef$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/PlaylistRef;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lio/gitlab/marcosfariasdev/tyba/extensionapi/PlaylistRef;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/PlaylistRef$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/Poll {
+	public static final field Companion Lio/gitlab/marcosfariasdev/tyba/extensionapi/Poll$Companion;
+	public fun <init> (Ljava/util/List;Ljava/lang/Long;)V
+	public synthetic fun <init> (Ljava/util/List;Ljava/lang/Long;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/util/List;
+	public final fun component2 ()Ljava/lang/Long;
+	public final fun copy (Ljava/util/List;Ljava/lang/Long;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/Poll;
+	public static synthetic fun copy$default (Lio/gitlab/marcosfariasdev/tyba/extensionapi/Poll;Ljava/util/List;Ljava/lang/Long;ILjava/lang/Object;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/Poll;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getChoices ()Ljava/util/List;
+	public final fun getTotalVotes ()Ljava/lang/Long;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class io/gitlab/marcosfariasdev/tyba/extensionapi/Poll$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lio/gitlab/marcosfariasdev/tyba/extensionapi/Poll$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/Poll;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lio/gitlab/marcosfariasdev/tyba/extensionapi/Poll;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/Poll$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/PollChoice {
+	public static final field Companion Lio/gitlab/marcosfariasdev/tyba/extensionapi/PollChoice$Companion;
+	public fun <init> (Ljava/lang/String;Ljava/lang/Double;Ljava/lang/String;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/Double;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/Double;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Ljava/lang/Double;Ljava/lang/String;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/PollChoice;
+	public static synthetic fun copy$default (Lio/gitlab/marcosfariasdev/tyba/extensionapi/PollChoice;Ljava/lang/String;Ljava/lang/Double;Ljava/lang/String;ILjava/lang/Object;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/PollChoice;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getImage ()Ljava/lang/String;
+	public final fun getText ()Ljava/lang/String;
+	public final fun getVotePercent ()Ljava/lang/Double;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class io/gitlab/marcosfariasdev/tyba/extensionapi/PollChoice$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lio/gitlab/marcosfariasdev/tyba/extensionapi/PollChoice$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/PollChoice;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lio/gitlab/marcosfariasdev/tyba/extensionapi/PollChoice;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/PollChoice$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/Post {
+	public static final field Companion Lio/gitlab/marcosfariasdev/tyba/extensionapi/Post$Companion;
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Lio/gitlab/marcosfariasdev/tyba/extensionapi/CreatorRef;Ljava/util/List;Ljava/lang/String;Ljava/lang/Long;Ljava/util/List;Ljava/lang/Long;Ljava/lang/Long;Lio/gitlab/marcosfariasdev/tyba/extensionapi/Item;Lio/gitlab/marcosfariasdev/tyba/extensionapi/Poll;Z)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Lio/gitlab/marcosfariasdev/tyba/extensionapi/CreatorRef;Ljava/util/List;Ljava/lang/String;Ljava/lang/Long;Ljava/util/List;Ljava/lang/Long;Ljava/lang/Long;Lio/gitlab/marcosfariasdev/tyba/extensionapi/Item;Lio/gitlab/marcosfariasdev/tyba/extensionapi/Poll;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component10 ()Lio/gitlab/marcosfariasdev/tyba/extensionapi/Item;
+	public final fun component11 ()Lio/gitlab/marcosfariasdev/tyba/extensionapi/Poll;
+	public final fun component12 ()Z
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Lio/gitlab/marcosfariasdev/tyba/extensionapi/CreatorRef;
+	public final fun component4 ()Ljava/util/List;
+	public final fun component5 ()Ljava/lang/String;
+	public final fun component6 ()Ljava/lang/Long;
+	public final fun component7 ()Ljava/util/List;
+	public final fun component8 ()Ljava/lang/Long;
+	public final fun component9 ()Ljava/lang/Long;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Lio/gitlab/marcosfariasdev/tyba/extensionapi/CreatorRef;Ljava/util/List;Ljava/lang/String;Ljava/lang/Long;Ljava/util/List;Ljava/lang/Long;Ljava/lang/Long;Lio/gitlab/marcosfariasdev/tyba/extensionapi/Item;Lio/gitlab/marcosfariasdev/tyba/extensionapi/Poll;Z)Lio/gitlab/marcosfariasdev/tyba/extensionapi/Post;
+	public static synthetic fun copy$default (Lio/gitlab/marcosfariasdev/tyba/extensionapi/Post;Ljava/lang/String;Ljava/lang/String;Lio/gitlab/marcosfariasdev/tyba/extensionapi/CreatorRef;Ljava/util/List;Ljava/lang/String;Ljava/lang/Long;Ljava/util/List;Ljava/lang/Long;Ljava/lang/Long;Lio/gitlab/marcosfariasdev/tyba/extensionapi/Item;Lio/gitlab/marcosfariasdev/tyba/extensionapi/Poll;ZILjava/lang/Object;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/Post;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getComments ()Ljava/lang/Long;
+	public final fun getCreator ()Lio/gitlab/marcosfariasdev/tyba/extensionapi/CreatorRef;
+	public final fun getCreators ()Ljava/util/List;
+	public final fun getId ()Ljava/lang/String;
+	public final fun getImages ()Ljava/util/List;
+	public final fun getLikes ()Ljava/lang/Long;
+	public final fun getMembersOnly ()Z
+	public final fun getPoll ()Lio/gitlab/marcosfariasdev/tyba/extensionapi/Poll;
+	public final fun getPublishedAtMillis ()Ljava/lang/Long;
+	public final fun getText ()Ljava/lang/String;
+	public final fun getUrl ()Ljava/lang/String;
+	public final fun getVideo ()Lio/gitlab/marcosfariasdev/tyba/extensionapi/Item;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class io/gitlab/marcosfariasdev/tyba/extensionapi/Post$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lio/gitlab/marcosfariasdev/tyba/extensionapi/Post$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/Post;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lio/gitlab/marcosfariasdev/tyba/extensionapi/Post;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/Post$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/ReadingMode : java/lang/Enum {
+	public static final field Companion Lio/gitlab/marcosfariasdev/tyba/extensionapi/ReadingMode$Companion;
+	public static final field PAGED_LTR Lio/gitlab/marcosfariasdev/tyba/extensionapi/ReadingMode;
+	public static final field PAGED_RTL Lio/gitlab/marcosfariasdev/tyba/extensionapi/ReadingMode;
+	public static final field VERTICAL Lio/gitlab/marcosfariasdev/tyba/extensionapi/ReadingMode;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun getKey ()Ljava/lang/String;
+	public static fun valueOf (Ljava/lang/String;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/ReadingMode;
+	public static fun values ()[Lio/gitlab/marcosfariasdev/tyba/extensionapi/ReadingMode;
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/ReadingMode$Companion {
+	public final fun of (Ljava/lang/String;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/ReadingMode;
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/ReleaseKind : java/lang/Enum {
+	public static final field ALBUM Lio/gitlab/marcosfariasdev/tyba/extensionapi/ReleaseKind;
+	public static final field Companion Lio/gitlab/marcosfariasdev/tyba/extensionapi/ReleaseKind$Companion;
+	public static final field EP Lio/gitlab/marcosfariasdev/tyba/extensionapi/ReleaseKind;
+	public static final field SINGLE Lio/gitlab/marcosfariasdev/tyba/extensionapi/ReleaseKind;
+	public static final field TRACK Lio/gitlab/marcosfariasdev/tyba/extensionapi/ReleaseKind;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/ReleaseKind;
+	public static fun values ()[Lio/gitlab/marcosfariasdev/tyba/extensionapi/ReleaseKind;
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/ReleaseKind$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/ReleaseKindSerializer : kotlinx/serialization/KSerializer {
+	public static final field INSTANCE Lio/gitlab/marcosfariasdev/tyba/extensionapi/ReleaseKindSerializer;
+	public fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/ReleaseKind;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public fun serialize (Lkotlinx/serialization/encoding/Encoder;Lio/gitlab/marcosfariasdev/tyba/extensionapi/ReleaseKind;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/Section {
+	public static final field Companion Lio/gitlab/marcosfariasdev/tyba/extensionapi/Section$Companion;
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/String;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/Integer;
+	public final fun component4 ()Ljava/lang/Integer;
+	public final fun component5 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/String;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/Section;
+	public static synthetic fun copy$default (Lio/gitlab/marcosfariasdev/tyba/extensionapi/Section;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/String;ILjava/lang/Object;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/Section;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getEntryCount ()Ljava/lang/Integer;
+	public final fun getId ()Ljava/lang/String;
+	public final fun getNumber ()Ljava/lang/Integer;
+	public final fun getThumbnail ()Ljava/lang/String;
+	public final fun getTitle ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class io/gitlab/marcosfariasdev/tyba/extensionapi/Section$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lio/gitlab/marcosfariasdev/tyba/extensionapi/Section$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/Section;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lio/gitlab/marcosfariasdev/tyba/extensionapi/Section;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/Section$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/SectionTerm : java/lang/Enum {
+	public static final field ARC Lio/gitlab/marcosfariasdev/tyba/extensionapi/SectionTerm;
+	public static final field PART Lio/gitlab/marcosfariasdev/tyba/extensionapi/SectionTerm;
+	public static final field SEASON Lio/gitlab/marcosfariasdev/tyba/extensionapi/SectionTerm;
+	public static final field VOLUME Lio/gitlab/marcosfariasdev/tyba/extensionapi/SectionTerm;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun getKey ()Ljava/lang/String;
+	public static fun valueOf (Ljava/lang/String;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/SectionTerm;
+	public static fun values ()[Lio/gitlab/marcosfariasdev/tyba/extensionapi/SectionTerm;
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/Segment {
+	public static final field Companion Lio/gitlab/marcosfariasdev/tyba/extensionapi/Segment$Companion;
+	public fun <init> (DDLio/gitlab/marcosfariasdev/tyba/extensionapi/SegmentCategory;)V
+	public final fun component1 ()D
+	public final fun component2 ()D
+	public final fun component3 ()Lio/gitlab/marcosfariasdev/tyba/extensionapi/SegmentCategory;
+	public final fun copy (DDLio/gitlab/marcosfariasdev/tyba/extensionapi/SegmentCategory;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/Segment;
+	public static synthetic fun copy$default (Lio/gitlab/marcosfariasdev/tyba/extensionapi/Segment;DDLio/gitlab/marcosfariasdev/tyba/extensionapi/SegmentCategory;ILjava/lang/Object;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/Segment;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCategory ()Lio/gitlab/marcosfariasdev/tyba/extensionapi/SegmentCategory;
+	public final fun getEndSeconds ()D
+	public final fun getStartSeconds ()D
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class io/gitlab/marcosfariasdev/tyba/extensionapi/Segment$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lio/gitlab/marcosfariasdev/tyba/extensionapi/Segment$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/Segment;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lio/gitlab/marcosfariasdev/tyba/extensionapi/Segment;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/Segment$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/SegmentCategory : java/lang/Enum {
+	public static final field Companion Lio/gitlab/marcosfariasdev/tyba/extensionapi/SegmentCategory$Companion;
+	public static final field FILLER Lio/gitlab/marcosfariasdev/tyba/extensionapi/SegmentCategory;
+	public static final field INTERACTION Lio/gitlab/marcosfariasdev/tyba/extensionapi/SegmentCategory;
+	public static final field INTRO Lio/gitlab/marcosfariasdev/tyba/extensionapi/SegmentCategory;
+	public static final field OUTRO Lio/gitlab/marcosfariasdev/tyba/extensionapi/SegmentCategory;
+	public static final field PREVIEW Lio/gitlab/marcosfariasdev/tyba/extensionapi/SegmentCategory;
+	public static final field RECAP Lio/gitlab/marcosfariasdev/tyba/extensionapi/SegmentCategory;
+	public static final field SELFPROMO Lio/gitlab/marcosfariasdev/tyba/extensionapi/SegmentCategory;
+	public static final field SPONSOR Lio/gitlab/marcosfariasdev/tyba/extensionapi/SegmentCategory;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/SegmentCategory;
+	public static fun values ()[Lio/gitlab/marcosfariasdev/tyba/extensionapi/SegmentCategory;
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/SegmentCategory$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/Series {
+	public static final field Companion Lio/gitlab/marcosfariasdev/tyba/extensionapi/Series$Companion;
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/Integer;Ljava/lang/Boolean;Lio/gitlab/marcosfariasdev/tyba/extensionapi/CreatorRef;Lio/gitlab/marcosfariasdev/tyba/extensionapi/ContentType;Ljava/util/List;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;Ljava/util/List;Lio/gitlab/marcosfariasdev/tyba/extensionapi/ContentRating;Ljava/util/List;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/Integer;Ljava/lang/Boolean;Lio/gitlab/marcosfariasdev/tyba/extensionapi/CreatorRef;Lio/gitlab/marcosfariasdev/tyba/extensionapi/ContentType;Ljava/util/List;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;Ljava/util/List;Lio/gitlab/marcosfariasdev/tyba/extensionapi/ContentRating;Ljava/util/List;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component10 ()Lio/gitlab/marcosfariasdev/tyba/extensionapi/CreatorRef;
+	public final fun component11 ()Lio/gitlab/marcosfariasdev/tyba/extensionapi/ContentType;
+	public final fun component12 ()Ljava/util/List;
+	public final fun component13 ()Ljava/lang/String;
+	public final fun component14 ()Ljava/lang/String;
+	public final fun component15 ()Ljava/lang/String;
+	public final fun component16 ()Ljava/util/Map;
+	public final fun component17 ()Ljava/util/List;
+	public final fun component18 ()Lio/gitlab/marcosfariasdev/tyba/extensionapi/ContentRating;
+	public final fun component19 ()Ljava/util/List;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component20 ()Ljava/lang/String;
+	public final fun component21 ()Ljava/lang/String;
+	public final fun component22 ()Ljava/lang/String;
+	public final fun component23 ()Ljava/lang/String;
+	public final fun component24 ()Ljava/util/List;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()Ljava/lang/String;
+	public final fun component5 ()Ljava/lang/String;
+	public final fun component6 ()Ljava/lang/String;
+	public final fun component7 ()Ljava/util/List;
+	public final fun component8 ()Ljava/lang/Integer;
+	public final fun component9 ()Ljava/lang/Boolean;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/Integer;Ljava/lang/Boolean;Lio/gitlab/marcosfariasdev/tyba/extensionapi/CreatorRef;Lio/gitlab/marcosfariasdev/tyba/extensionapi/ContentType;Ljava/util/List;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;Ljava/util/List;Lio/gitlab/marcosfariasdev/tyba/extensionapi/ContentRating;Ljava/util/List;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/Series;
+	public static synthetic fun copy$default (Lio/gitlab/marcosfariasdev/tyba/extensionapi/Series;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/Integer;Ljava/lang/Boolean;Lio/gitlab/marcosfariasdev/tyba/extensionapi/CreatorRef;Lio/gitlab/marcosfariasdev/tyba/extensionapi/ContentType;Ljava/util/List;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;Ljava/util/List;Lio/gitlab/marcosfariasdev/tyba/extensionapi/ContentRating;Ljava/util/List;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;ILjava/lang/Object;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/Series;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getBanner ()Ljava/lang/String;
+	public final fun getContentRating ()Lio/gitlab/marcosfariasdev/tyba/extensionapi/ContentRating;
+	public final fun getCreator ()Lio/gitlab/marcosfariasdev/tyba/extensionapi/CreatorRef;
+	public final fun getDescription ()Ljava/lang/String;
+	public final fun getEntryLabel ()Ljava/lang/String;
+	public final fun getExternalIds ()Ljava/util/Map;
+	public final fun getGenres ()Ljava/util/List;
+	public final fun getId ()Ljava/lang/String;
+	public final fun getLanguages ()Ljava/util/List;
+	public final fun getOngoing ()Ljava/lang/Boolean;
+	public final fun getOriginalDescription ()Ljava/lang/String;
+	public final fun getOriginalLanguage ()Ljava/lang/String;
+	public final fun getOriginalTitle ()Ljava/lang/String;
+	public final fun getPoster ()Ljava/lang/String;
+	public final fun getReadingMode ()Ljava/lang/String;
+	public final fun getSectionLabel ()Ljava/lang/String;
+	public final fun getSections ()Ljava/util/List;
+	public final fun getTags ()Ljava/util/List;
+	public final fun getTextLanguage ()Ljava/lang/String;
+	public final fun getTextLanguages ()Ljava/util/List;
+	public final fun getTitle ()Ljava/lang/String;
+	public final fun getType ()Lio/gitlab/marcosfariasdev/tyba/extensionapi/ContentType;
+	public final fun getUrl ()Ljava/lang/String;
+	public final fun getYear ()Ljava/lang/Integer;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class io/gitlab/marcosfariasdev/tyba/extensionapi/Series$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lio/gitlab/marcosfariasdev/tyba/extensionapi/Series$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/Series;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lio/gitlab/marcosfariasdev/tyba/extensionapi/Series;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/Series$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/SettingOption {
+	public static final field Companion Lio/gitlab/marcosfariasdev/tyba/extensionapi/SettingOption$Companion;
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/SettingOption;
+	public static synthetic fun copy$default (Lio/gitlab/marcosfariasdev/tyba/extensionapi/SettingOption;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/SettingOption;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getTitle ()Ljava/lang/String;
+	public final fun getValue ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class io/gitlab/marcosfariasdev/tyba/extensionapi/SettingOption$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lio/gitlab/marcosfariasdev/tyba/extensionapi/SettingOption$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/SettingOption;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lio/gitlab/marcosfariasdev/tyba/extensionapi/SettingOption;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/SettingOption$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/SettingSpec {
+	public static final field Companion Lio/gitlab/marcosfariasdev/tyba/extensionapi/SettingSpec$Companion;
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()Ljava/lang/String;
+	public final fun component5 ()Ljava/util/List;
+	public final fun component6 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/SettingSpec;
+	public static synthetic fun copy$default (Lio/gitlab/marcosfariasdev/tyba/extensionapi/SettingSpec;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;ILjava/lang/Object;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/SettingSpec;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getDefault ()Ljava/lang/String;
+	public final fun getHint ()Ljava/lang/String;
+	public final fun getKey ()Ljava/lang/String;
+	public final fun getOptions ()Ljava/util/List;
+	public final fun getTitle ()Ljava/lang/String;
+	public final fun getType ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class io/gitlab/marcosfariasdev/tyba/extensionapi/SettingSpec$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lio/gitlab/marcosfariasdev/tyba/extensionapi/SettingSpec$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/SettingSpec;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lio/gitlab/marcosfariasdev/tyba/extensionapi/SettingSpec;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/SettingSpec$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/SizedImage {
+	public static final field Companion Lio/gitlab/marcosfariasdev/tyba/extensionapi/SizedImage$Companion;
+	public fun <init> (Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/Integer;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/Integer;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/Integer;
+	public final fun component3 ()Ljava/lang/Integer;
+	public final fun copy (Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/Integer;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/SizedImage;
+	public static synthetic fun copy$default (Lio/gitlab/marcosfariasdev/tyba/extensionapi/SizedImage;Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/Integer;ILjava/lang/Object;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/SizedImage;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getHeight ()Ljava/lang/Integer;
+	public final fun getUrl ()Ljava/lang/String;
+	public final fun getWidth ()Ljava/lang/Integer;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class io/gitlab/marcosfariasdev/tyba/extensionapi/SizedImage$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lio/gitlab/marcosfariasdev/tyba/extensionapi/SizedImage$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/SizedImage;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lio/gitlab/marcosfariasdev/tyba/extensionapi/SizedImage;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/SizedImage$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/SourceSpec {
+	public static final field Companion Lio/gitlab/marcosfariasdev/tyba/extensionapi/SourceSpec$Companion;
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/Set;Ljava/util/List;Ljava/util/List;Ljava/util/List;Lio/gitlab/marcosfariasdev/tyba/extensionapi/Audience;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/Set;Ljava/util/List;Ljava/util/List;Ljava/util/List;Lio/gitlab/marcosfariasdev/tyba/extensionapi/Audience;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()Ljava/util/Set;
+	public final fun component5 ()Ljava/util/List;
+	public final fun component6 ()Ljava/util/List;
+	public final fun component7 ()Ljava/util/List;
+	public final fun component8 ()Lio/gitlab/marcosfariasdev/tyba/extensionapi/Audience;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/Set;Ljava/util/List;Ljava/util/List;Ljava/util/List;Lio/gitlab/marcosfariasdev/tyba/extensionapi/Audience;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/SourceSpec;
+	public static synthetic fun copy$default (Lio/gitlab/marcosfariasdev/tyba/extensionapi/SourceSpec;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/Set;Ljava/util/List;Ljava/util/List;Ljava/util/List;Lio/gitlab/marcosfariasdev/tyba/extensionapi/Audience;ILjava/lang/Object;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/SourceSpec;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAudience ()Lio/gitlab/marcosfariasdev/tyba/extensionapi/Audience;
+	public final fun getCapabilities ()Ljava/util/Set;
+	public final fun getCommentSorts ()Ljava/util/List;
+	public final fun getIcon ()Ljava/lang/String;
+	public final fun getId ()Ljava/lang/String;
+	public final fun getLanguages ()Ljava/util/List;
+	public final fun getName ()Ljava/lang/String;
+	public final fun getTypes ()Ljava/util/List;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class io/gitlab/marcosfariasdev/tyba/extensionapi/SourceSpec$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lio/gitlab/marcosfariasdev/tyba/extensionapi/SourceSpec$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/SourceSpec;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lio/gitlab/marcosfariasdev/tyba/extensionapi/SourceSpec;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/SourceSpec$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/Stream {
+	public static final field Companion Lio/gitlab/marcosfariasdev/tyba/extensionapi/Stream$Companion;
+	public fun <init> (Ljava/lang/String;Lio/gitlab/marcosfariasdev/tyba/extensionapi/StreamKind;Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/Long;Ljava/lang/String;Ljava/lang/String;Z)V
+	public synthetic fun <init> (Ljava/lang/String;Lio/gitlab/marcosfariasdev/tyba/extensionapi/StreamKind;Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/Long;Ljava/lang/String;Ljava/lang/String;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Lio/gitlab/marcosfariasdev/tyba/extensionapi/StreamKind;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()Ljava/lang/Integer;
+	public final fun component5 ()Ljava/lang/Long;
+	public final fun component6 ()Ljava/lang/String;
+	public final fun component7 ()Ljava/lang/String;
+	public final fun component8 ()Z
+	public final fun copy (Ljava/lang/String;Lio/gitlab/marcosfariasdev/tyba/extensionapi/StreamKind;Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/Long;Ljava/lang/String;Ljava/lang/String;Z)Lio/gitlab/marcosfariasdev/tyba/extensionapi/Stream;
+	public static synthetic fun copy$default (Lio/gitlab/marcosfariasdev/tyba/extensionapi/Stream;Ljava/lang/String;Lio/gitlab/marcosfariasdev/tyba/extensionapi/StreamKind;Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/Long;Ljava/lang/String;Ljava/lang/String;ZILjava/lang/Object;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/Stream;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getBitrate ()Ljava/lang/Long;
+	public final fun getHeight ()Ljava/lang/Integer;
+	public final fun getKind ()Lio/gitlab/marcosfariasdev/tyba/extensionapi/StreamKind;
+	public final fun getLabel ()Ljava/lang/String;
+	public final fun getLanguage ()Ljava/lang/String;
+	public final fun getMimeType ()Ljava/lang/String;
+	public final fun getOriginal ()Z
+	public final fun getUrl ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class io/gitlab/marcosfariasdev/tyba/extensionapi/Stream$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lio/gitlab/marcosfariasdev/tyba/extensionapi/Stream$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/Stream;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lio/gitlab/marcosfariasdev/tyba/extensionapi/Stream;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/Stream$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/StreamKind : java/lang/Enum {
+	public static final field AUDIO_ONLY Lio/gitlab/marcosfariasdev/tyba/extensionapi/StreamKind;
+	public static final field Companion Lio/gitlab/marcosfariasdev/tyba/extensionapi/StreamKind$Companion;
+	public static final field DASH Lio/gitlab/marcosfariasdev/tyba/extensionapi/StreamKind;
+	public static final field HLS Lio/gitlab/marcosfariasdev/tyba/extensionapi/StreamKind;
+	public static final field PROGRESSIVE Lio/gitlab/marcosfariasdev/tyba/extensionapi/StreamKind;
+	public static final field VIDEO_ONLY Lio/gitlab/marcosfariasdev/tyba/extensionapi/StreamKind;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/StreamKind;
+	public static fun values ()[Lio/gitlab/marcosfariasdev/tyba/extensionapi/StreamKind;
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/StreamKind$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/Streams {
+	public static final field Companion Lio/gitlab/marcosfariasdev/tyba/extensionapi/Streams$Companion;
+	public fun <init> (Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/Map;Z)V
+	public synthetic fun <init> (Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/Map;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/util/List;
+	public final fun component2 ()Ljava/util/List;
+	public final fun component3 ()Ljava/util/List;
+	public final fun component4 ()Ljava/util/Map;
+	public final fun component5 ()Z
+	public final fun copy (Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/Map;Z)Lio/gitlab/marcosfariasdev/tyba/extensionapi/Streams;
+	public static synthetic fun copy$default (Lio/gitlab/marcosfariasdev/tyba/extensionapi/Streams;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/Map;ZILjava/lang/Object;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/Streams;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getLive ()Z
+	public final fun getPlayerHeaders ()Ljava/util/Map;
+	public final fun getStreams ()Ljava/util/List;
+	public final fun getSubtitles ()Ljava/util/List;
+	public final fun getTranslations ()Ljava/util/List;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class io/gitlab/marcosfariasdev/tyba/extensionapi/Streams$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lio/gitlab/marcosfariasdev/tyba/extensionapi/Streams$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/Streams;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lio/gitlab/marcosfariasdev/tyba/extensionapi/Streams;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/Streams$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/Subtitle {
+	public static final field Companion Lio/gitlab/marcosfariasdev/tyba/extensionapi/Subtitle$Companion;
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZLjava/lang/String;Ljava/lang/String;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZLjava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()Z
+	public final fun component5 ()Ljava/lang/String;
+	public final fun component6 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZLjava/lang/String;Ljava/lang/String;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/Subtitle;
+	public static synthetic fun copy$default (Lio/gitlab/marcosfariasdev/tyba/extensionapi/Subtitle;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZLjava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/Subtitle;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAuto ()Z
+	public final fun getFormat ()Ljava/lang/String;
+	public final fun getLabel ()Ljava/lang/String;
+	public final fun getLanguage ()Ljava/lang/String;
+	public final fun getTranslateUrl ()Ljava/lang/String;
+	public final fun getUrl ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class io/gitlab/marcosfariasdev/tyba/extensionapi/Subtitle$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lio/gitlab/marcosfariasdev/tyba/extensionapi/Subtitle$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/Subtitle;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lio/gitlab/marcosfariasdev/tyba/extensionapi/Subtitle;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/Subtitle$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/Tag {
+	public static final field Companion Lio/gitlab/marcosfariasdev/tyba/extensionapi/Tag$Companion;
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/Tag;
+	public static synthetic fun copy$default (Lio/gitlab/marcosfariasdev/tyba/extensionapi/Tag;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/Tag;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getId ()Ljava/lang/String;
+	public final fun getName ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class io/gitlab/marcosfariasdev/tyba/extensionapi/Tag$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lio/gitlab/marcosfariasdev/tyba/extensionapi/Tag$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/Tag;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lio/gitlab/marcosfariasdev/tyba/extensionapi/Tag;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/Tag$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/ThumbnailVariant {
+	public static final field Companion Lio/gitlab/marcosfariasdev/tyba/extensionapi/ThumbnailVariant$Companion;
+	public fun <init> (Ljava/lang/String;Ljava/util/List;Ljava/lang/String;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/util/List;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/util/List;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Ljava/util/List;Ljava/lang/String;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/ThumbnailVariant;
+	public static synthetic fun copy$default (Lio/gitlab/marcosfariasdev/tyba/extensionapi/ThumbnailVariant;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;ILjava/lang/Object;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/ThumbnailVariant;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getId ()Ljava/lang/String;
+	public final fun getImages ()Ljava/util/List;
+	public final fun getLabel ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class io/gitlab/marcosfariasdev/tyba/extensionapi/ThumbnailVariant$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lio/gitlab/marcosfariasdev/tyba/extensionapi/ThumbnailVariant$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/ThumbnailVariant;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lio/gitlab/marcosfariasdev/tyba/extensionapi/ThumbnailVariant;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/ThumbnailVariant$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/TimedComment {
+	public static final field Companion Lio/gitlab/marcosfariasdev/tyba/extensionapi/TimedComment$Companion;
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;DLjava/lang/String;Ljava/lang/String;Lio/gitlab/marcosfariasdev/tyba/extensionapi/CommentPosition;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;DLjava/lang/String;Ljava/lang/String;Lio/gitlab/marcosfariasdev/tyba/extensionapi/CommentPosition;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()D
+	public final fun component4 ()Ljava/lang/String;
+	public final fun component5 ()Ljava/lang/String;
+	public final fun component6 ()Lio/gitlab/marcosfariasdev/tyba/extensionapi/CommentPosition;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;DLjava/lang/String;Ljava/lang/String;Lio/gitlab/marcosfariasdev/tyba/extensionapi/CommentPosition;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/TimedComment;
+	public static synthetic fun copy$default (Lio/gitlab/marcosfariasdev/tyba/extensionapi/TimedComment;Ljava/lang/String;Ljava/lang/String;DLjava/lang/String;Ljava/lang/String;Lio/gitlab/marcosfariasdev/tyba/extensionapi/CommentPosition;ILjava/lang/Object;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/TimedComment;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAtSeconds ()D
+	public final fun getAuthor ()Ljava/lang/String;
+	public final fun getColor ()Ljava/lang/String;
+	public final fun getId ()Ljava/lang/String;
+	public final fun getPosition ()Lio/gitlab/marcosfariasdev/tyba/extensionapi/CommentPosition;
+	public final fun getText ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class io/gitlab/marcosfariasdev/tyba/extensionapi/TimedComment$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lio/gitlab/marcosfariasdev/tyba/extensionapi/TimedComment$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/TimedComment;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lio/gitlab/marcosfariasdev/tyba/extensionapi/TimedComment;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/TimedComment$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/TimedComments {
+	public static final field Companion Lio/gitlab/marcosfariasdev/tyba/extensionapi/TimedComments$Companion;
+	public fun <init> ()V
+	public fun <init> (Ljava/util/List;Ljava/lang/Double;)V
+	public synthetic fun <init> (Ljava/util/List;Ljava/lang/Double;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/util/List;
+	public final fun component2 ()Ljava/lang/Double;
+	public final fun copy (Ljava/util/List;Ljava/lang/Double;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/TimedComments;
+	public static synthetic fun copy$default (Lio/gitlab/marcosfariasdev/tyba/extensionapi/TimedComments;Ljava/util/List;Ljava/lang/Double;ILjava/lang/Object;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/TimedComments;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getComments ()Ljava/util/List;
+	public final fun getUntilSeconds ()Ljava/lang/Double;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class io/gitlab/marcosfariasdev/tyba/extensionapi/TimedComments$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lio/gitlab/marcosfariasdev/tyba/extensionapi/TimedComments$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/TimedComments;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lio/gitlab/marcosfariasdev/tyba/extensionapi/TimedComments;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/TimedComments$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/UrlKind : java/lang/Enum {
+	public static final field CREATOR Lio/gitlab/marcosfariasdev/tyba/extensionapi/UrlKind;
+	public static final field Companion Lio/gitlab/marcosfariasdev/tyba/extensionapi/UrlKind$Companion;
+	public static final field ITEM Lio/gitlab/marcosfariasdev/tyba/extensionapi/UrlKind;
+	public static final field OTHER Lio/gitlab/marcosfariasdev/tyba/extensionapi/UrlKind;
+	public static final field PLAYLIST Lio/gitlab/marcosfariasdev/tyba/extensionapi/UrlKind;
+	public static final field SERIES Lio/gitlab/marcosfariasdev/tyba/extensionapi/UrlKind;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/UrlKind;
+	public static fun values ()[Lio/gitlab/marcosfariasdev/tyba/extensionapi/UrlKind;
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/UrlKind$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/UrlKindSerializer : kotlinx/serialization/KSerializer {
+	public static final field INSTANCE Lio/gitlab/marcosfariasdev/tyba/extensionapi/UrlKindSerializer;
+	public fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/UrlKind;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public fun serialize (Lkotlinx/serialization/encoding/Encoder;Lio/gitlab/marcosfariasdev/tyba/extensionapi/UrlKind;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/UrlTarget {
+	public static final field Companion Lio/gitlab/marcosfariasdev/tyba/extensionapi/UrlTarget$Companion;
+	public fun <init> (Lio/gitlab/marcosfariasdev/tyba/extensionapi/UrlKind;Ljava/lang/String;Ljava/lang/Double;)V
+	public synthetic fun <init> (Lio/gitlab/marcosfariasdev/tyba/extensionapi/UrlKind;Ljava/lang/String;Ljava/lang/Double;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Lio/gitlab/marcosfariasdev/tyba/extensionapi/UrlKind;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/Double;
+	public final fun copy (Lio/gitlab/marcosfariasdev/tyba/extensionapi/UrlKind;Ljava/lang/String;Ljava/lang/Double;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/UrlTarget;
+	public static synthetic fun copy$default (Lio/gitlab/marcosfariasdev/tyba/extensionapi/UrlTarget;Lio/gitlab/marcosfariasdev/tyba/extensionapi/UrlKind;Ljava/lang/String;Ljava/lang/Double;ILjava/lang/Object;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/UrlTarget;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getId ()Ljava/lang/String;
+	public final fun getKind ()Lio/gitlab/marcosfariasdev/tyba/extensionapi/UrlKind;
+	public final fun getTimeSeconds ()Ljava/lang/Double;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class io/gitlab/marcosfariasdev/tyba/extensionapi/UrlTarget$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lio/gitlab/marcosfariasdev/tyba/extensionapi/UrlTarget$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/UrlTarget;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lio/gitlab/marcosfariasdev/tyba/extensionapi/UrlTarget;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/UrlTarget$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/WebViewCookie {
+	public static final field Companion Lio/gitlab/marcosfariasdev/tyba/extensionapi/WebViewCookie$Companion;
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;ZZ)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;ZZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()Ljava/lang/String;
+	public final fun component5 ()Ljava/lang/Long;
+	public final fun component6 ()Z
+	public final fun component7 ()Z
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;ZZ)Lio/gitlab/marcosfariasdev/tyba/extensionapi/WebViewCookie;
+	public static synthetic fun copy$default (Lio/gitlab/marcosfariasdev/tyba/extensionapi/WebViewCookie;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;ZZILjava/lang/Object;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/WebViewCookie;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getDomain ()Ljava/lang/String;
+	public final fun getExpiresAtMillis ()Ljava/lang/Long;
+	public final fun getHttpOnly ()Z
+	public final fun getName ()Ljava/lang/String;
+	public final fun getPath ()Ljava/lang/String;
+	public final fun getSecure ()Z
+	public final fun getValue ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class io/gitlab/marcosfariasdev/tyba/extensionapi/WebViewCookie$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lio/gitlab/marcosfariasdev/tyba/extensionapi/WebViewCookie$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/WebViewCookie;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lio/gitlab/marcosfariasdev/tyba/extensionapi/WebViewCookie;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/WebViewCookie$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/WebViewRequest {
+	public static final field Companion Lio/gitlab/marcosfariasdev/tyba/extensionapi/WebViewRequest$Companion;
+	public fun <init> (Ljava/lang/String;Ljava/util/Map;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/Long;ZLjava/lang/String;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/util/Map;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/Long;ZLjava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/util/Map;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()Ljava/lang/String;
+	public final fun component5 ()Ljava/util/List;
+	public final fun component6 ()Ljava/lang/Long;
+	public final fun component7 ()Z
+	public final fun component8 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Ljava/util/Map;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/Long;ZLjava/lang/String;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/WebViewRequest;
+	public static synthetic fun copy$default (Lio/gitlab/marcosfariasdev/tyba/extensionapi/WebViewRequest;Ljava/lang/String;Ljava/util/Map;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/Long;ZLjava/lang/String;ILjava/lang/Object;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/WebViewRequest;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCaptureResponseBody ()Z
+	public final fun getHeaders ()Ljava/util/Map;
+	public final fun getInitScript ()Ljava/lang/String;
+	public final fun getIntercept ()Ljava/util/List;
+	public final fun getScript ()Ljava/lang/String;
+	public final fun getTimeoutMillis ()Ljava/lang/Long;
+	public final fun getUrl ()Ljava/lang/String;
+	public final fun getWaitForSelector ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class io/gitlab/marcosfariasdev/tyba/extensionapi/WebViewRequest$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lio/gitlab/marcosfariasdev/tyba/extensionapi/WebViewRequest$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/WebViewRequest;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lio/gitlab/marcosfariasdev/tyba/extensionapi/WebViewRequest;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/WebViewRequest$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/WebViewResult {
+	public static final field Companion Lio/gitlab/marcosfariasdev/tyba/extensionapi/WebViewResult$Companion;
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;Ljava/lang/String;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()Ljava/util/List;
+	public final fun component5 ()Ljava/lang/String;
+	public final fun component6 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;Ljava/lang/String;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/WebViewResult;
+	public static synthetic fun copy$default (Lio/gitlab/marcosfariasdev/tyba/extensionapi/WebViewResult;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/WebViewResult;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getHtml ()Ljava/lang/String;
+	public final fun getIntercepted ()Ljava/util/List;
+	public final fun getScriptError ()Ljava/lang/String;
+	public final fun getScriptResult ()Ljava/lang/String;
+	public final fun getUrl ()Ljava/lang/String;
+	public final fun getUserAgent ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class io/gitlab/marcosfariasdev/tyba/extensionapi/WebViewResult$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lio/gitlab/marcosfariasdev/tyba/extensionapi/WebViewResult$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lio/gitlab/marcosfariasdev/tyba/extensionapi/WebViewResult;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lio/gitlab/marcosfariasdev/tyba/extensionapi/WebViewResult;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class io/gitlab/marcosfariasdev/tyba/extensionapi/WebViewResult$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
