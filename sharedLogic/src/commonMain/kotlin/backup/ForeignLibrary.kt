@@ -1,0 +1,87 @@
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.backup
+
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.UrlKind
+import io.gitlab.marcosfariasdev.tyba.extensionapi.UrlTarget
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.BuiltinPlaylist
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.LinkClaim
+
+/**
+ * The address of something in another app. [claim]: what it is here, when the file alone says so (a feed's address, a YouTube channel id);
+ * null leaves it to the installed extension that knows the address ([LinkMapper]).
+ */
+internal data class ForeignLink(val url: String, val claim: LinkClaim? = null) {
+    /** Equal for two links that surely name the same thing. */
+    val identity: Any get() = claim?.let { SubKey(it.source, it.target.id) } ?: url
+}
+
+/** The link of [key], a channel that needs no extension to be told. */
+internal fun channelLink(key: SubKey, url: String? = null): ForeignLink = ForeignLink(url ?: key.creatorId, LinkClaim(key.source, null, UrlTarget(UrlKind.CREATOR, key.creatorId)))
+
+/** A channel or series the user followed there. [page]: its address for people, when that is not [link]. */
+internal data class ForeignChannel(val link: ForeignLink, val name: String, val avatar: String? = null, val page: String? = link.url)
+
+internal data class ForeignGroup(val name: String, val members: List<ForeignLink>)
+
+internal data class ForeignItem(
+    val link: ForeignLink,
+    val title: String,
+    val type: ContentType = ContentType.VIDEO,
+    val creator: ForeignChannel? = null,
+    val thumbnail: String? = null,
+    val durationSeconds: Long? = null,
+)
+
+/** [addedAtMillis] null when the file does not say. */
+internal data class ForeignListed(val item: ForeignItem, val addedAtMillis: Long? = null)
+
+/** [builtin]: the list of the app it stands for, whatever its [name]. */
+internal data class ForeignPlaylist(val name: String, val items: List<ForeignListed>, val builtin: BuiltinPlaylist? = null)
+
+/** [item] was last opened at [atMillis]. */
+internal data class ForeignWatch(val item: ForeignItem, val atMillis: Long)
+
+/**
+ * How far [item] was watched. [finished] null: told by the position and the length. [atMillis] null: the file does not say when, and the
+ * time of the item's [ForeignWatch] counts.
+ */
+internal data class ForeignProgress(val item: ForeignItem, val positionMillis: Long, val durationMillis: Long? = null, val finished: Boolean? = null, val atMillis: Long? = null)
+
+/** One thing the user can have imported or left out, of any [ForeignKind]. */
+internal class ForeignEntry(val link: ForeignLink, val title: String)
+
+/**
+ * What an [ImportFormat] read from a file, in the app's words and before anything is mapped or written. A repeated subscription counts once,
+ * and an item opened several times once, by its last time. [unreadable]: rows of the file with no link to go by.
+ */
+internal class ForeignLibrary(
+    subscriptions: List<ForeignChannel> = emptyList(),
+    val groups: List<ForeignGroup> = emptyList(),
+    val playlists: List<ForeignPlaylist> = emptyList(),
+    history: List<ForeignWatch> = emptyList(),
+    progress: List<ForeignProgress> = emptyList(),
+    val unreadable: Int = 0,
+) {
+    val subscriptions: List<ForeignChannel> = subscriptions.distinctBy { it.link.identity }
+    val history: List<ForeignWatch> = history.sortedByDescending { it.atMillis }.distinctBy { it.item.link.identity }
+    val progress: List<ForeignProgress> = progress.sortedByDescending { it.atMillis ?: Long.MIN_VALUE }.distinctBy { it.item.link.identity }
+
+    private fun items(kind: ForeignKind): List<ForeignItem> = when (kind) {
+        ForeignKind.SUBSCRIPTIONS -> emptyList()
+        ForeignKind.PLAYLISTS -> playlists.flatMap { list -> list.items.map { it.item } }
+        ForeignKind.HISTORY -> history.map { it.item }
+        ForeignKind.PROGRESS -> progress.map { it.item }
+    }
+
+    fun entries(kind: ForeignKind): List<ForeignEntry> = if (kind == ForeignKind.SUBSCRIPTIONS) {
+        subscriptions.map { ForeignEntry(it.link, it.name) }
+    } else {
+        items(kind).map { ForeignEntry(it.link, it.title) }
+    }
+
+    /** Every link that importing [kinds] uses: of the entries, of the members of groups and of the channels of items. */
+    fun links(kinds: Set<ForeignKind>): List<ForeignLink> = kinds.flatMap { kind ->
+        entries(kind).map { it.link } + items(kind).mapNotNull { it.creator?.link } + if (kind == ForeignKind.SUBSCRIPTIONS) groups.flatMap { it.members } else emptyList()
+    }
+}
