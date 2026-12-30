@@ -230,3 +230,11 @@ _Avoid_: server cache
 **Server rotation**:
 Moving the tunnel to another server inside the location filter on purpose: for each new video, every N minutes once no video is open, or at app start (ADR 0009). Not block switching, which moves after 3 refusals.
 _Avoid_: hop, shuffle
+
+**Hidden browser**:
+The device's web engine loading a page for an extension with no window (`webview.load`), within the extension's allowed hosts. Not the browser window, where the person passes a browser check or signs in (docs/extensions.md).
+_Avoid_: headless WebView, background browser
+
+**Extension usage**:
+What an extension asked of the hidden browser and which browser checks the person finished for it, counted by host and day on this device for 30 days. Not its health, which is how its requests went.
+_Avoid_: permissions, activity log

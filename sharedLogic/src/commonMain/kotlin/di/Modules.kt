@@ -28,9 +28,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.BuiltInSourceRegistr
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.BuiltInSources
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGatekeeper
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionUsageRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.LinkResolver
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.RoomExtensionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceCalls
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.StoredExtensionUsage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedChecks
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedHighlights
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedReads
@@ -154,6 +156,7 @@ public val repositoryModule: Module get() = module {
             clock = get(Clock),
         )
     }
+    single<ExtensionUsageRepository> { StoredExtensionUsage(get(), get(), get(), get(Clock)) }
     single<ExtensionRepository> {
         RoomExtensionRepository(
             db = get(),
@@ -169,6 +172,8 @@ public val repositoryModule: Module get() = module {
             cacheDir = get(CacheDir),
             clock = get(Clock),
             webViewProxies = get(),
+            usage = get<ExtensionUsageRepository>(),
+            backgroundScope = get(BackgroundScope),
         )
     }
     single<BookmarkRepository> { RoomBookmarkRepository(get(), get(), get(), get(Clock)) }

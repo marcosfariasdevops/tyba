@@ -26,6 +26,26 @@ class WebViewSessionStoreTest {
         assertEquals(cookies, graph.prefs.prefValue(webViewCookiesPref("a.ext")))
     }
 
+    // why: a load that ran through the first clear puts what it had back in memory
+    @Test fun eachClearIsForgottenAndNothingIsSavedAfterTheFirst() = runTest {
+        val graph = testGraph()
+        var clears = 0
+        val store = DbWebViewSessionStore("a.ext", cookies, "Agent/1.0", graph.db.settings(), graph.prefs, graph.storeWrites) { clears }
+        assertEquals(cookies, store.snapshot().cookies)
+
+        clears = 1
+        // The load that ends now had its cookies from before the clear.
+        store.replace(cookies, "Agent/1.0")
+        assertEquals(WebViewSessionSnapshot(), store.snapshot())
+        store.replace(cookies, "Agent/1.0")
+        assertEquals(cookies, store.snapshot().cookies)
+        clears = 2
+        assertEquals(WebViewSessionSnapshot(), store.snapshot())
+
+        graph.storeWrites.await()
+        assertEquals(emptyList(), graph.prefs.prefValue(webViewCookiesPref("a.ext")))
+    }
+
     @Test fun aFailedCookieSealStillWritesTheUserAgent() = runTest {
         val vault = FakeSecretVault()
         val graph = testGraph(secretVault = vault)

@@ -164,6 +164,7 @@ flowchart TD
 | Queue | `SyncType.QUEUE` | Playlists and bookmarks |
 | Repos, extensions, grants | `SyncType.EXTENSIONS` | Extensions (never code) |
 | `extension_store` | no | Secrets, encrypted file only |
+| What extensions used on this device (`extension_usage`, `device.extensionUsage.since`) | no | no |
 | Feed and channel caches, `item_categories` | `SyncType.FEED` | no |
 
 ## Decisions

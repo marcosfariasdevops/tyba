@@ -11,6 +11,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DeviceState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Grant
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Repo
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ChallengeKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.IndexEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.InstallResult
@@ -276,7 +277,7 @@ internal class ExtensionsViewModel(
     }
 
     /** Opens [id]'s sign-in WebView and waits for it to close; true when the session was kept, false when it was cancelled. */
-    suspend fun openWebView(id: String, url: String? = null): Boolean = !extensions.openInteractiveWebView(id, url).cancelled
+    suspend fun openWebView(id: String, url: String? = null, challenge: ChallengeKind? = null): Boolean = !extensions.openInteractiveWebView(id, url, challenge).cancelled
 
     suspend fun clearWebView(id: String) = extensions.clearWebViewSession(id)
 
