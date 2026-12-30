@@ -11,6 +11,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ExternalId
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ExternalIdOrigin
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PendingProgress
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackStatus
@@ -20,12 +21,14 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.key
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.row
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.tagList
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGatekeeper
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceCalls
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.compareRepos
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parsedManifest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.failed
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupedSubscriptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.groupModel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.rule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.progress
@@ -39,6 +42,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.ImportResult
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.SubscriptionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.systemTimeZone
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.LocalKeys
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.withTags
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.finishedEntries
@@ -48,6 +52,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.movedTo
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 
 /**
@@ -99,7 +104,14 @@ public interface BackupRepository {
 
     public suspend fun importOpml(xml: String): ImportResult
 
-    public suspend fun exportOpml(): String
+    /** The subscriptions as OPML, with the groups as folders; only those of [group] when one is given. */
+    public suspend fun exportOpml(group: Long? = null): String
+
+    /** The YouTube channels among the subscriptions, or among those of [group], as the `subscriptions.csv` of YouTube Takeout. */
+    public suspend fun exportYouTubeCsv(group: Long? = null): SubscriptionsExport
+
+    /** The YouTube channels among the subscriptions, or among those of [group], as NewPipe's subscription file. */
+    public suspend fun exportNewPipeJson(group: Long? = null): SubscriptionsExport
 
     /**
      * Opens a file the user picked, whatever its kind: a Mihon backup by its name (.tachibk, .proto.gz) or content, an encrypted Tyba backup by its header,
@@ -122,6 +134,12 @@ public interface BackupRepository {
 
     /** Merges the library of [preview] into the tracked works as [mapping] says, without loading any chapter list (docs/backup.md). */
     public suspend fun importMihon(preview: MihonPreview, mapping: MihonMapping): MihonImportResult
+
+    /**
+     * The saved comics as a Mihon backup (docs/backup.md), those of each status in the category that [listNames] names. The content gate leaves
+     * none out of the file; one that did not fit it is told of as the gate shows it now.
+     */
+    public suspend fun exportMihon(listNames: Map<TrackStatus, String>): MihonExport
 }
 
 /**
@@ -144,6 +162,9 @@ internal class RoomBackupRepository(
     private val copies: Copies,
     /** What a subscription file goes through. */
     private val imports: ForeignImports,
+    /** The age ratings known of the saved works, and what the gate does with them. */
+    private val tracking: TrackingRepository,
+    private val gatekeeper: ContentGatekeeper,
 ) : BackupRepository {
     private val tables = BackupStores(db, prefs, extensions, lockCheck)
 
@@ -242,7 +263,31 @@ internal class RoomBackupRepository(
 
     override suspend fun importOpml(xml: String): ImportResult = parseOpmlImport(xml).let { subscriptions.importAll(it.subs, it.groups, it.skipped) }
 
-    override suspend fun exportOpml(): String = groupModel(db).let { m -> writeOpml(m.subscriptions, m.groups, m::membersOf) }
+    override suspend fun exportOpml(group: Long?): String = groupModel(db).let { m -> writeOpml(m.of(group), m.groups.filter { group == null || it.id == group }, m::membersOf) }
+
+    override suspend fun exportYouTubeCsv(group: Long?): SubscriptionsExport = youtubeCsv(groupModel(db).of(group))
+
+    override suspend fun exportNewPipeJson(group: Long?): SubscriptionsExport = newPipeJson(groupModel(db).of(group))
+
+    private fun GroupedSubscriptions.of(group: Long?): List<Subscription> = if (group == null) subscriptions else membersOf(group)
+
+    override suspend fun exportMihon(listNames: Map<TrackStatus, String>): MihonExport {
+        val known = prefs.prefValue(MihonSourcesPref)
+        val gate = gatekeeper.contentGateNow()
+        val ratings = tracking.savedWorks().first().ratings
+        return withContext(defaultDispatcher) {
+            // why: one read transaction, so a sync batch between the table reads cannot mix states
+            db.useReaderConnection { tx ->
+                tx.deferredTransaction {
+                    mihonExport(db, known, listNames, systemTimeZone()) { work ->
+                        // why: as the collection does, a work nobody has a rating of is what its channel is
+                        val rating = ratings[SubKey(work.source, work.seriesId)] ?: gate.creatorRating(work.source, work.seriesId)
+                        gate.visibility(work.source, rating, work.seriesId, stored = true)
+                    }
+                }
+            }
+        }
+    }
 
     override suspend fun openFile(name: String, bytes: ByteArray): ImportOutcome = runCatchingExceptions {
         val works = withContext(defaultDispatcher) { readWorksBackup(name, bytes) }
@@ -400,6 +445,10 @@ internal class RoomBackupRepository(
                 }
             }
         }
+
+        // why: the ids of Kotatsu's sources are made here, so they name nothing in Mihon
+        val learned = if (preview.app == ForeignApp.KOTATSU) emptyList() else mihonSourcesOf(resolved, sourceNames)
+        if (learned.isNotEmpty()) prefs.set(MihonSourcesPref, prefs.prefValue(MihonSourcesPref).learned(learned))
 
         // why: only the rows are written; the next refresh round loads each followed series, so the import never waits on a source
         val followed = if (mapping.follow && resolved.isNotEmpty()) {

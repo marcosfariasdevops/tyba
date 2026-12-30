@@ -13,6 +13,14 @@
     <string name="data_section_subscriptions">Inscrições</string>
     <string name="data_section_backup">Backup</string>
     <string name="data_export_hint">Como arquivo OPML que outros apps podem ler</string>
+    <string name="data_export_group">Inscrições a exportar</string>
+    <string name="data_export_group_hint">Todas, ou só as de um grupo</string>
+    <string name="data_export_csv">Exportar inscrições como CSV do YouTube</string>
+    <string name="data_export_csv_hint">Só canais do YouTube, para FreeTube, Grayjay, LibreTube e outros</string>
+    <string name="data_export_newpipe">Exportar inscrições como JSON do NewPipe</string>
+    <string name="data_export_newpipe_hint">Só canais do YouTube, para o NewPipe e apps que leem o arquivo dele</string>
+    <string name="data_export_comics">Exportar quadrinhos para o Mihon</string>
+    <string name="data_export_comics_hint">Um backup do Mihon com seus quadrinhos salvos, as listas, os capítulos lidos e os links dos rastreadores</string>
     <string name="data_backup_hint">Escolha o que vai no arquivo: títulos, histórico, playlists, extensões e configurações</string>
     <string name="data_auto_hint">Desativado. Escolha uma pasta para guardar os backups recentes.</string>
     <string name="data_category_mode">Categorizar automaticamente</string>

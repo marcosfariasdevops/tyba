@@ -25,6 +25,8 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -75,6 +77,7 @@ import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.data_clear_categ
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.data_clear_categories_body
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.data_clear_categories_title
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.data_export_action
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.data_export_all
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.data_exported
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.data_folder_set
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.data_last_backup
@@ -90,8 +93,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.AutoBackupKeepPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.AutoBackupLastPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.AutoBackupSectionsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.DEFAULT_BACKUP_SECTIONS
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.NotExported
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.backupFileName
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingContained
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.CategoryMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.TextLength
@@ -135,7 +140,7 @@ private suspend fun folder(prefs: PrefStore): PlatformFile? = prefs.prefValue(Au
 @NonRestartableComposable
 fun SubscriptionsSection(model: SettingsModel, shown: SettingsSection?, slots: SettingsSlots) = DataSettings(model, SettingsSection.SUBSCRIPTIONS, shown, slots)
 
-/** Devices, sync & backup › Import and export, a page of its own: subscriptions from and to a file. */
+/** Devices, sync & backup › Import and export, a page of its own: subscriptions from and to a file, and comics to Mihon. */
 @Composable
 @NonRestartableComposable
 fun TransferSection(model: SettingsModel, shown: SettingsSection?, slots: SettingsSlots) = DataSettings(model, SettingsSection.TRANSFER, shown, slots)
@@ -151,6 +156,12 @@ private fun DataSettings(model: SettingsModel, section: SettingsSection, shown: 
     val scope = rememberCoroutineScope()
     val notices = LocalNotices.current
     val imports = rememberFileImports(model) { if (!it.read) notices.show(it.words) }
+    // why: saved, since the picker of the file can outlast the page on Android
+    var pickedGroup by rememberSaveable { mutableStateOf<Long?>(null) }
+    val userGroups by remember { model.userGroups() }.collectAsStateWithLifecycle(null)
+    // why: a group deleted since it was picked stands for all of them; the picker's answer reads the one of now
+    val exportGroup by rememberUpdatedState(pickedGroup?.takeIf { id -> userGroups?.any { it.id == id } ?: true })
+    var notExported by remember { mutableStateOf(emptyList<NotExported>()) }
     var pickingBackup by remember { mutableStateOf(false) }
     var backupSections by remember { mutableStateOf(DEFAULT_BACKUP_SECTIONS) }
     var backupPassword by remember { mutableStateOf<String?>(null) }
@@ -174,8 +185,36 @@ private fun DataSettings(model: SettingsModel, section: SettingsSection, shown: 
     val opmlSaver = rememberFileSaverLauncher(FileKitDialogSettings.createDefault()) { file ->
         if (file != null) {
             launchOp {
-                file.writeString(model.exportOpml())
+                file.writeString(model.exportOpml(exportGroup))
                 getString(SettingsRes.string.data_exported)
+            }
+        }
+    }
+    val csvSaver = rememberFileSaverLauncher(FileKitDialogSettings.createDefault()) { file ->
+        if (file != null) {
+            launchOp {
+                val export = model.exportYouTubeCsv(exportGroup)
+                file.writeString(export.text)
+                export.words()
+            }
+        }
+    }
+    val newPipeSaver = rememberFileSaverLauncher(FileKitDialogSettings.createDefault()) { file ->
+        if (file != null) {
+            launchOp {
+                val export = model.exportNewPipeJson(exportGroup)
+                file.writeString(export.text)
+                export.words()
+            }
+        }
+    }
+    val comicsSaver = rememberFileSaverLauncher(FileKitDialogSettings.createDefault()) { file ->
+        if (file != null) {
+            launchOp {
+                val export = model.exportMihon(TrackStatus.entries.associateWith { slots.comicListName(it) })
+                file.write(export.bytes)
+                notExported = export.notExported
+                export.words()
             }
         }
     }
@@ -199,6 +238,7 @@ private fun DataSettings(model: SettingsModel, section: SettingsSection, shown: 
     }
 
     FileImportDialogs(imports, model, slots.mihonImport, slots.mihonNotImported)
+    if (notExported.isNotEmpty()) MihonNotExportedDialog(notExported) { notExported = emptyList() }
     if (pickingBackup) {
         BackupSectionsDialog({ pickingBackup = false }) { picked, password ->
             backupSections = picked
@@ -263,7 +303,12 @@ private fun DataSettings(model: SettingsModel, section: SettingsSection, shown: 
     if (section == SettingsSection.TRANSFER) {
         Section(SettingsSection.TRANSFER, shown) {
             ActionRow(Setting.dataImport, stringResource(SettingsRes.string.data_choose_file), !imports.busy) { importer.launch() }
+            val groupChoices = listOf<Pair<Long?, String>>(null to stringResource(SettingsRes.string.data_export_all)) + userGroups.orEmpty().map { it.id to it.name }
+            ChoiceRow(Setting.dataExportGroup, groupChoices, exportGroup, !imports.busy) { pickedGroup = it }
             ActionRow(Setting.dataExport, stringResource(SettingsRes.string.data_export_action), !imports.busy) { opmlSaver.launch("tyba-subscriptions", defaultExtension = "opml") }
+            ActionRow(Setting.dataExportCsv, stringResource(SettingsRes.string.data_export_action), !imports.busy) { csvSaver.launch("tyba-subscriptions", defaultExtension = "csv") }
+            ActionRow(Setting.dataExportNewPipe, stringResource(SettingsRes.string.data_export_action), !imports.busy) { newPipeSaver.launch("tyba-subscriptions", defaultExtension = "json") }
+            ActionRow(Setting.dataExportComics, stringResource(SettingsRes.string.data_export_action), !imports.busy) { comicsSaver.launch("tyba-comics", defaultExtension = "tachibk") }
         }
     }
 

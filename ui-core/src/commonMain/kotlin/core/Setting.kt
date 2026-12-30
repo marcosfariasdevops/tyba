@@ -261,7 +261,15 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.data_category_off_hint
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.data_clear_categories
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.data_clear_categories_hint
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.data_export
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.data_export_comics
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.data_export_comics_hint
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.data_export_csv
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.data_export_csv_hint
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.data_export_group
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.data_export_group_hint
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.data_export_hint
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.data_export_newpipe
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.data_export_newpipe_hint
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.data_import
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.data_import_app
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.data_import_app_hint
@@ -834,7 +842,11 @@ class Setting private constructor(
         val failedTitle = add(SettingsSection.SUBSCRIPTIONS, CoreRes.string.failed_title)
         val dataAddFeed = add(SettingsSection.SUBSCRIPTIONS, CoreRes.string.data_add_feed, CoreRes.string.data_add_feed_hint)
         val dataImport = add(SettingsSection.TRANSFER, CoreRes.string.data_import, CoreRes.string.data_import_hint)
+        val dataExportGroup = add(SettingsSection.TRANSFER, CoreRes.string.data_export_group, CoreRes.string.data_export_group_hint)
         val dataExport = add(SettingsSection.TRANSFER, CoreRes.string.data_export, CoreRes.string.data_export_hint)
+        val dataExportCsv = add(SettingsSection.TRANSFER, CoreRes.string.data_export_csv, CoreRes.string.data_export_csv_hint)
+        val dataExportNewPipe = add(SettingsSection.TRANSFER, CoreRes.string.data_export_newpipe, CoreRes.string.data_export_newpipe_hint)
+        val dataExportComics = add(SettingsSection.TRANSFER, CoreRes.string.data_export_comics, CoreRes.string.data_export_comics_hint)
         val dataCategoryMode = add(SettingsSection.SUBSCRIPTIONS, CoreRes.string.data_category_mode, searchOnly = CoreRes.string.data_category_off_hint, scope = AutoCategoryPref.scope)
         val dataClearCategories = add(SettingsSection.SUBSCRIPTIONS, CoreRes.string.data_clear_categories, CoreRes.string.data_clear_categories_hint)
         val dataBackup = add(SettingsSection.BACKUP, CoreRes.string.data_backup, CoreRes.string.data_backup_hint)

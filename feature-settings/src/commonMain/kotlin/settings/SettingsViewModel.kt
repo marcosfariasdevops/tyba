@@ -5,17 +5,21 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.BackupRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.BackupSection
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.ForeignImports
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.ImportOutcome
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.MihonExport
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.OpenedImport
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.RestoreMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.RestorePreview
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.RestoreResult
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.SubscriptionsExport
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LocalBookRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.BrowseRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DeviceState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Group
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.HiddenWord
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadLocation
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadManager
@@ -140,7 +144,15 @@ class SettingsViewModel(
 
     override suspend fun openFile(name: String, bytes: ByteArray): ImportOutcome = backup.openFile(name, bytes)
 
-    override suspend fun exportOpml(): String = backup.exportOpml()
+    override fun userGroups(): Flow<List<Group>> = groups.userGroups()
+
+    override suspend fun exportOpml(group: Long?): String = backup.exportOpml(group)
+
+    override suspend fun exportYouTubeCsv(group: Long?): SubscriptionsExport = backup.exportYouTubeCsv(group)
+
+    override suspend fun exportNewPipeJson(group: Long?): SubscriptionsExport = backup.exportNewPipeJson(group)
+
+    override suspend fun exportMihon(listNames: Map<TrackStatus, String>): MihonExport = backup.exportMihon(listNames)
 
     override suspend fun export(sections: Set<BackupSection>, password: String?): ByteArray = backup.export(sections, password)
 

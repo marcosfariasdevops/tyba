@@ -44,6 +44,13 @@ internal fun youtubeWatchUrl(url: String): String? = youtubeVideoId(url)?.let { 
 /** [url], a value of an untrusted file, when it is an address a source could have. */
 internal fun webAddress(url: String?): String? = url?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
 
+/** [url] without the login it may carry (`https://name:password@host`), for a file that leaves the app. */
+internal fun withoutUserInfo(url: String): String {
+    val start = url.indexOf("://").takeIf { it >= 0 }?.plus("://".length) ?: return url
+    val end = url.indexOfAny(charArrayOf('/', '?', '#'), start).takeIf { it >= 0 } ?: url.length
+    return url.substring(0, start) + url.substring(start, end).substringAfterLast('@') + url.substring(end)
+}
+
 /** A length in [seconds] from an untrusted file; null for one that is not known (0 or -1) or no length at all. */
 internal fun importedSeconds(seconds: Long): Long? = seconds.takeIf { it in 1..MAX_ITEM_SECONDS }
 

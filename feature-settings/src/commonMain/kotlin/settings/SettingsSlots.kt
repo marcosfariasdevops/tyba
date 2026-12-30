@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.MihonImportResult
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.MihonPreview
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackStatus
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
 
@@ -31,6 +32,8 @@ class SettingsSlots(
     val mihonImport: @Composable (preview: MihonPreview, onDismiss: () -> Unit, onDone: (result: MihonImportResult, reposAdded: Int) -> Unit) -> Unit,
     /** The works a Mihon import left out, with why (the mihon feature's). */
     val mihonNotImported: @Composable (result: MihonImportResult, onDismiss: () -> Unit) -> Unit,
+    /** The name the user's list of comics with a status has, for a category of the same name in Mihon (the tracking feature's). */
+    val comicListName: suspend (TrackStatus) -> String,
     /** Feed & library › History: how long history is kept and the Per source tile, which calls `onOpenSources` (the history feature's). */
     val historyRows: @Composable (model: SettingsModel, onOpenSources: () -> Unit) -> Unit,
     /**
