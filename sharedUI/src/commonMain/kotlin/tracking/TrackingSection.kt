@@ -130,6 +130,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_completed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_count_audiobooks
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_count_books
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_count_comics
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_count_films
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_count_podcasts
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_count_series
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_count_works
@@ -256,6 +257,7 @@ private fun CollectionList.title(type: ContentType?): String = tag ?: status?.le
 @Composable
 private fun worksCount(family: FeedKind?, count: Int): String = pluralStringResource(
     when (family) {
+        FeedKind.FILMS -> Res.plurals.tracking_count_films
         FeedKind.SERIES -> Res.plurals.tracking_count_series
         FeedKind.COMICS -> Res.plurals.tracking_count_comics
         FeedKind.PODCASTS -> Res.plurals.tracking_count_podcasts

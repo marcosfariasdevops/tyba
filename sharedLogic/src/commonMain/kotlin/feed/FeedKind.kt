@@ -18,12 +18,14 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.enumPref
  * What the Feed shows: [AUTOMATIC], which shows the kind it resolves to (the family holding at least [AUTOMATIC_CONSUMED_SHARE] of the history
  * opened in the last [AUTOMATIC_WINDOW_MILLIS], else the family that holds at least [AUTOMATIC_SHARE] of the subscriptions, else [DYNAMIC]);
  * [DYNAMIC] (shown as All), every type with the feed's highlights; or one media family: [VIDEOS] for standalone videos and lives, [SERIES] for
- * the videos and lives of a series, and one for each other content type. Every item is in exactly one family ([feedKind]).
+ * the videos and lives of a series, and one for each other content type. Every item is in exactly one family ([feedKind]). [FILMS] is a family
+ * of the lists that hold films as works, Library above all ([listFamily]): the Feed keeps a film among the videos and never offers it.
  */
 public enum class FeedKind {
     AUTOMATIC,
     DYNAMIC,
     VIDEOS,
+    FILMS,
     SERIES,
     COMICS,
     MUSIC,
@@ -38,10 +40,10 @@ public enum class FeedKind {
     /** Whether this kind keeps the series of videos and lives, which [types] cannot say. */
     public val series: Boolean get() = this == SERIES
 
-    /** The content types this kind keeps, the videos and lives of a series aside ([series]); empty for the mixed kinds and for [SERIES]. */
+    /** The content types this kind keeps, the videos and lives of a series aside ([series]); empty for the mixed kinds, for [SERIES] and for [FILMS]. */
     public val types: Set<ContentType>
         get() = when (this) {
-            AUTOMATIC, DYNAMIC, SERIES -> emptySet()
+            AUTOMATIC, DYNAMIC, FILMS, SERIES -> emptySet()
             VIDEOS -> setOf(ContentType.VIDEO, ContentType.LIVE)
             COMICS -> setOf(ContentType.COMIC)
             MUSIC -> setOf(ContentType.MUSIC)
@@ -69,6 +71,15 @@ public fun ContentType.feedKind(series: Boolean = false): FeedKind = when (this)
  */
 public fun ItemRow.isSeriesMedia(follow: SubscriptionKind?): Boolean = (type == ContentType.VIDEO || type == ContentType.LIVE) &&
     (entry != null || itemKind == ItemKind.SERIES || follow == SubscriptionKind.SERIES)
+
+/**
+ * The family this item is in among the filters of a list, [follow] being the kind of the follow it came from: the one of the Feed, but for a film its source marks
+ * as a whole work, which is in [FeedKind.FILMS].
+ */
+public fun ItemRow.listFamily(follow: SubscriptionKind? = null): FeedKind = type.listFamily(isSeriesMedia(follow), itemKind)
+
+/** The family among a list's filters of an item of this type and [kind]; [series] says that it belongs to a series. */
+public fun ContentType.listFamily(series: Boolean, kind: ItemKind): FeedKind = if (this == ContentType.VIDEO && kind == ItemKind.WORK && !series) FeedKind.FILMS else feedKind(series)
 
 /** The family this subscription is in when nothing but its follow and the [type] most of its items have says so. */
 internal fun Subscription.feedKind(type: ContentType): FeedKind = type.feedKind(series = kind == SubscriptionKind.SERIES)

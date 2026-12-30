@@ -108,8 +108,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.LinkContext
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.feedKind
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.isSeriesMedia
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.listFamily
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemOrigin
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.readable
@@ -546,7 +545,7 @@ private fun MediaLinkContent(state: MediaLinkUiState, items: MediaLinkItems, fil
 }
 
 /** The values the filters of Recent know this row by: a copy on another member counts for that member's source too. */
-private fun RecentItem.facets(): List<FacetValue> = listOf(familyFacet(item.type.feedKind(item.isSeriesMedia(member.kind)))) + (listOf(item) + otherCopies).map { FacetValue(FacetKind.SOURCE, it.source) }.distinct()
+private fun RecentItem.facets(): List<FacetValue> = listOf(familyFacet(item.listFamily(member.kind))) + (listOf(item) + otherCopies).map { FacetValue(FacetKind.SOURCE, it.source) }.distinct()
 
 /** Whose something is and which source gave it: "Alpha · RSS". */
 @Composable

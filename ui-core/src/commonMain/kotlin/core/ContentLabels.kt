@@ -3,6 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.core
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedKind
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.film_badge
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_badge
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.type_audiobook
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.type_book
@@ -26,7 +27,7 @@ fun typeLabel(t: ContentType): StringResource = when (t) {
 }
 
 /** What one item of this media family is called, on a badge beside its [itemIcon]. */
-val FeedKind.itemLabel: StringResource get() = types.firstOrNull()?.let(::typeLabel) ?: CoreRes.string.series_badge
+val FeedKind.itemLabel: StringResource get() = if (this == FeedKind.FILMS) CoreRes.string.film_badge else types.firstOrNull()?.let(::typeLabel) ?: CoreRes.string.series_badge
 
 /** A badge's number, capped so it stays a badge. */
 fun badgeText(count: Int): String = if (count > 99) "99+" else "$count"
