@@ -115,7 +115,7 @@ class TranslationProviderScreenTest : UiTest() {
         pages(providers) {
             onNodeWithText(getString(SettingsRes.string.ai_provider_state_connected), useUnmergedTree = true).assertIsDisplayed()
             onNodeWithText(getString(SettingsRes.string.ai_provider_state_silent_yesterday), useUnmergedTree = true).assertIsDisplayed()
-            onNode(hasText("Home server") and hasText("Titles, Descriptions")).assertIsDisplayed()
+            onNode(hasText("Home server") and hasText("Titles, Descriptions, Comments, Subtitles")).assertIsDisplayed()
             listOf("OpenRouter", "Work laptop").forEach { onNode(hasText(it) and hasText(getString(SettingsRes.string.ai_provider_unused))).assertIsDisplayed() }
         }
     }
