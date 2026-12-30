@@ -69,6 +69,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.searchBook
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.IconAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ListScrollbar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalVoiceTyping
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SearchHint
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SearchVoicePanel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
@@ -122,7 +123,7 @@ fun BookSearch(doc: BookDocument, onDismiss: () -> Unit, onPick: (Int) -> Unit, 
             },
             placeholder = { SearchHint(hint) },
             leadingIcon = { IconAction(Icons.AutoMirrored.Filled.ArrowBack, stringResource(CoreRes.string.search_close), onDismiss) },
-            trailingIcon = searchTrailing(voice, query, { query = "" }),
+            trailingIcon = searchTrailing(voice, LocalVoiceTyping.current != null, query, { query = "" }),
         )
     }
     val panel: @Composable ColumnScope.() -> Unit = {

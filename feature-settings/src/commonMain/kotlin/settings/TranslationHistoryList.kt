@@ -102,6 +102,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.LoadingBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalGridMargin
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalSfwSwitch
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalVoiceTyping
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SkeletonBlock
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Thumbnail
@@ -208,7 +209,7 @@ private fun SearchField(query: String, onQuery: (String) -> Unit, modifier: Modi
             Modifier.fillMaxWidth().testTag("history-search"),
             placeholder = { Text(stringResource(SettingsRes.string.ai_history_search), maxLines = 1, overflow = TextOverflow.Ellipsis) },
             leadingIcon = { Icon(Icons.Default.Search, null) },
-            trailingIcon = searchTrailing(input.voice, query, { onQuery("") }),
+            trailingIcon = searchTrailing(input.voice, LocalVoiceTyping.current != null, query, { onQuery("") }),
             singleLine = true,
             shape = CircleShape,
             colors = TextFieldDefaults.colors(

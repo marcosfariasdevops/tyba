@@ -51,6 +51,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.ExtensionIcon
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.IconAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalDesktop
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalVoiceTyping
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.OfferIcon
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.OfferRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SearchHint
@@ -164,7 +165,7 @@ internal fun BrowseSearchBar(
                     Icon(Icons.Default.Search, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             },
-            trailingIcon = searchTrailing(voice, session.query, { session.clear(keepOffers = expanded) }, onSpeak = expand),
+            trailingIcon = searchTrailing(voice, LocalVoiceTyping.current != null, session.query, { session.clear(keepOffers = expanded) }, onSpeak = expand),
         )
     }
     val panel: @Composable ColumnScope.() -> Unit = {

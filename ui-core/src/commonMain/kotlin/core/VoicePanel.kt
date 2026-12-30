@@ -331,8 +331,7 @@ private fun NotAllowedDialog(voice: VoiceTyping) = AlertDialog(
 )
 
 /** The languages of [model], the app's own first. */
-@Composable
-fun voiceLanguages(model: VoiceModel): List<String> {
+private fun voiceLanguages(model: VoiceModel): List<String> {
     val own = Locale.current.language
     return model.languages.sortedBy { it != own }
 }
@@ -342,11 +341,7 @@ fun voiceLanguages(model: VoiceModel): List<String> {
 fun voiceTitle(model: VoiceModel): String = plainList(voiceLanguages(model).map(::languageName))
 
 @Composable
-private fun plainList(names: List<String>): String {
-    var list = names.first()
-    for (name in names.drop(1)) list = stringResource(CoreRes.string.voice_list_more, list, name)
-    return list
-}
+private fun plainList(names: List<String>): String = names.drop(1).fold(names.first()) { list, name -> stringResource(CoreRes.string.voice_list_more, list, name) }
 
 /** [names] as a sentence lists them, "and" before the last. */
 @Composable

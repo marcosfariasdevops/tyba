@@ -66,6 +66,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.IconAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.InstalledSources
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LoadingBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalExtensionTexts
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalVoiceTyping
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SearchHint
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Thumbnail
@@ -174,7 +175,7 @@ private fun SourceSearchField(query: String, onQuery: (String) -> Unit, onSearch
                 modifier = Modifier.fillMaxWidth().testTag("add-source-search"),
                 placeholder = { SearchHint(stringResource(Res.string.work_add_search)) },
                 leadingIcon = { Icon(Icons.Default.Search, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
-                trailingIcon = searchTrailing(voice, query, { onQuery("") }),
+                trailingIcon = searchTrailing(voice, LocalVoiceTyping.current != null, query, { onQuery("") }),
             )
         }
         VoicePanel(voice, Modifier.padding(top = Spacing.sm))

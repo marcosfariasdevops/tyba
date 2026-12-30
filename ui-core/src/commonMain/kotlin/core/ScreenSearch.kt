@@ -292,7 +292,7 @@ fun ScreenSearchBar(
                 }
             },
             // why: what is said while the view is closed would filter results that nobody sees
-            trailingIcon = searchTrailing(voice, spec.query, { spec.onQuery("") }, spec.trailing) { if (!inline && !expanded) scope.launch { state.animateToExpanded() } },
+            trailingIcon = searchTrailing(voice, LocalVoiceTyping.current != null, spec.query, { spec.onQuery("") }, spec.trailing) { if (!inline && !expanded) scope.launch { state.animateToExpanded() } },
         )
     }
     val panel: @Composable ColumnScope.() -> Unit = {
@@ -308,10 +308,9 @@ fun ScreenSearchBar(
     }
 }
 
-/** What a search field has at its end: the page's [own] control, the way to clear a [query], and the microphone of [voice], whose press also does [onSpeak]; null when there is none of them. */
-@Composable
-fun searchTrailing(voice: SpokenField, query: String, onClear: () -> Unit, own: (@Composable () -> Unit)? = null, onSpeak: () -> Unit = {}): (@Composable () -> Unit)? {
-    if (query.isEmpty() && own == null && LocalVoiceTyping.current == null) return null
+/** What a search field has at its end: the page's [own] control, the way to clear a [query], and, while voice typing is [offered], the microphone of [voice], whose press also does [onSpeak]; null when there is none of them. */
+fun searchTrailing(voice: SpokenField, offered: Boolean, query: String, onClear: () -> Unit, own: (@Composable () -> Unit)? = null, onSpeak: () -> Unit = {}): (@Composable () -> Unit)? {
+    if (query.isEmpty() && own == null && !offered) return null
     return {
         Row(verticalAlignment = Alignment.CenterVertically) {
             own?.invoke()
