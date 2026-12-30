@@ -11,6 +11,7 @@ wait 1000
 shot opml-preview
 tag foreign-import-go
 wait 1000
+expect OPML import
 shot opml-report
 tag foreign-import-done
 
@@ -20,6 +21,7 @@ wait 1000
 shot youtube-preview
 tag foreign-import-go
 wait 1000
+expect YouTube Takeout import
 shot youtube-report
 tag foreign-import-done
 
@@ -29,6 +31,7 @@ wait 1000
 shot newpipe-preview
 tag foreign-import-go
 wait 1000
+expect NewPipe import
 shot newpipe-report
 tag foreign-import-done
 
@@ -38,6 +41,7 @@ wait 1000
 shot freetube-preview
 tag foreign-import-go
 wait 1000
+expect FreeTube import
 shot freetube-report
 tag foreign-import-done
 
@@ -47,6 +51,7 @@ wait 1000
 shot libretube-preview
 tag foreign-import-go
 wait 1000
+expect LibreTube import
 shot libretube-report
 tag foreign-import-done
 
@@ -56,6 +61,7 @@ wait 1000
 shot antennapod-preview
 tag foreign-import-go
 wait 1000
+expect AntennaPod import
 shot antennapod-report
 tag foreign-import-done
 
@@ -65,6 +71,7 @@ wait 1000
 shot myanimelist-preview
 tag foreign-import-go
 wait 1000
+expect MyAnimeList import
 shot myanimelist-report
 tag foreign-import-done
 
@@ -74,7 +81,9 @@ wait 1000
 shot mihon-mapping
 tag mihon-import
 wait 1000
+expect Works without a source
 shot mihon-result
+click OK
 
 pick kotatsu
 nth 2 Choose file
@@ -83,3 +92,16 @@ shot kotatsu-mapping
 tag mihon-import
 wait 1000
 shot kotatsu-result
+
+# what each file brought: the works of a list and of the two comic backups wait in To link, and the feeds and the channel are followed
+tag mihon-open-to-link
+expect Harbor & Pier
+expect Alpha
+expect Tidewater
+shot to-link
+click Feed
+subscriptions
+expect-card Harbour tales
+expect-card Night ferry
+expect-card Tide Tables
+shot subscriptions

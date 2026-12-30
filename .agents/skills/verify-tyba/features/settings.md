@@ -8,6 +8,7 @@ Settings is a list of thirteen categories in four titled groups: Appearance & ac
 - `set-language`: the app language (System default, English, Português (Brasil), 简体中文). It applies at once.
 - `set-devices`: device sync and pairing, plus "Devices can't find each other?".
 - `set-shortcuts`: key bindings with recording and conflict replacement (desktop only).
+- `set-import`: a file of another app from `Backup`: the preview, the report, and what waits in Library's `To link`.
 - `set-about`: "See the introduction again", version, "What's new", "Open source projects".
 
 ## How to get to it (user POV)
@@ -24,6 +25,7 @@ Preconditions:
 - **Switch language.** Commands: `settings Appearance & accessibility`, `click System default`, `tag language-zh-cn`, `expect 应用语言`, `shot language-zh`. The whole UI is now in Chinese, with the top bar reading 动态 · 媒体库 · 浏览.
 - **Stored.** `sql.py build/verify/<run> "SELECT value FROM settings WHERE key='device.language'"` returns `zh-CN`.
 - **Shortcuts (desktop).** Commands: `settings Appearance & accessibility`, `click Keyboard shortcuts`, `expect Reset all shortcuts`, `tag key-add-ToggleMute`, `expect Press keys…`.
+- **Import another app's file.** Commands: `settings Devices, sync & backup`, `click Backup`, `pick newpipe.json`, `nth 2 Choose file` (the first one restores a backup), `tag foreign-import-go`, `shot report`, `tag foreign-import-done`. Mihon and Kotatsu show the mapping step instead: `tag mihon-import`. `journeys/import-other-apps.journey` does one file of each app on an empty library.
 - **Proof.** `journeys/settings-language.journey` and `journeys/settings-shortcuts.journey`.
 
 ## Gotchas
