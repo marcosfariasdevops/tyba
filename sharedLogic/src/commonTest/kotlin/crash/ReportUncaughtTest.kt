@@ -45,6 +45,13 @@ class ReportUncaughtTest {
         assertEquals(emptyList(), store.reports())
     }
 
+    @Test fun anExceptionThatWrapsAnErrorGoesOnToThePlatform() {
+        val store = open()
+        val wrapped = IllegalStateException("wrapped", RuntimeException(AssertionError("fatal")))
+        assertSame<Throwable>(wrapped, assertFailsWith<IllegalStateException> { reportUncaught.handleException(EmptyCoroutineContext, wrapped) })
+        assertEquals(emptyList(), store.reports())
+    }
+
     @Test fun aFailureNobodyCanRecordGoesOnToThePlatform() {
         val early = IllegalStateException("early")
         assertSame<Throwable>(early, assertFailsWith<IllegalStateException> { reportUncaught.handleException(EmptyCoroutineContext, early) })
