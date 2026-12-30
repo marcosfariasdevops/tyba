@@ -51,7 +51,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.SettingsRes
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_history_both
-import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_history_description_translation
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_history_key
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_history_key_removed
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_history_key_version
@@ -63,7 +62,6 @@ import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_history_provi
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_history_saved_text
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_history_source
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_history_stop
-import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_history_title_translation
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_history_translating
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_history_translating_body
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_history_translation
@@ -73,7 +71,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.TextLength
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localizedDateTime
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.systemTimeZone
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.SavedProvider
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslatedField
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslationFailure
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalGridMargin
@@ -107,7 +104,7 @@ private enum class Compared { BOTH, ORIGINAL, TRANSLATION }
 internal fun HistoryDetails(entry: TranslationHistory, state: TranslationHistoryState, events: TranslationHistoryEvents, links: HistoryLinks) = key(entry.id) {
     val blurred = LocalContentGate.current.visibilityOf(entry) != ContentVisibility.SHOW
     val again = state.again?.takeIf { it.id == entry.id }
-    val translator = TranslatedField.entries.firstOrNull { it.id == entry.field }?.let { state.providers?.translatorOf(it) }
+    val translator = entry.kind?.let { state.providers?.translatorOf(it) }
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = LocalGridMargin.current.coerceAtMost(Spacing.lg), top = Spacing.sm, end = Spacing.lg, bottom = Spacing.xl).testTag("history-details"),
         Arrangement.spacedBy(Spacing.lg),
@@ -144,7 +141,7 @@ private fun Heading(entry: TranslationHistory, blurred: Boolean) = Row(horizonta
     Column(Modifier.weight(1f), Arrangement.spacedBy(Spacing.xs)) {
         Text(if (blurred) entry.shownTitle.masked() else entry.shownTitle, Modifier.sfwBlur(blurred).semantics { heading() }, style = MaterialTheme.typography.titleMedium, maxLines = 3, overflow = TextOverflow.Ellipsis)
         val muted = MaterialTheme.colorScheme.onSurfaceVariant
-        Text(stringResource(if (entry.isTitle) SettingsRes.string.ai_history_title_translation else SettingsRes.string.ai_history_description_translation), style = MaterialTheme.typography.bodyMedium, color = muted)
+        Text(stringResource(entry.words.translation), style = MaterialTheme.typography.bodyMedium, color = muted)
         Text(localizedDateTime(Instant.fromEpochMilliseconds(entry.createdAtMillis), systemTimeZone(), TextLength.MEDIUM, TextLength.SHORT), style = MaterialTheme.typography.bodySmall, color = muted)
     }
 }

@@ -385,7 +385,7 @@ private suspend fun Notices.switchSource(field: AiField, translator: MetadataTra
 
 /** Why texts of the kinds in [fields] were not translated, in words. */
 @Composable
-private fun failureText(failure: TranslationFailure, fields: List<TranslatedField>, translator: MetadataTranslator): String {
+fun failureText(failure: TranslationFailure, fields: List<TranslatedField>, translator: MetadataTranslator): String {
     var providers by remember { mutableStateOf<List<Pair<String?, String>>>(emptyList()) }
     LaunchedEffect(translator, fields) { providers = fields.map { translator.providerId(it) to translator.providerName(it) }.filter { (_, name) -> name.isNotEmpty() }.distinct() }
     val names = providers.map { (id, name) -> translatorName(id, name) }.joinToString()

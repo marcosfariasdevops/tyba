@@ -42,7 +42,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.ai_text_done
 import kotlinx.coroutines.flow.flowOf
 import org.jetbrains.compose.resources.stringResource
 
-/** What translates titles and descriptions (docs/library.md); null while AI is off or has no provider, and then nothing here does any work. */
+/** What translates titles, descriptions and comments (docs/library.md); null while AI is off or has no provider, and then nothing here does any work. */
 val LocalMetadataTranslator = staticCompositionLocalOf<MetadataTranslator?> { null }
 
 /** What the page of a work says of the titles in its list: all [original], or [asked] for by the person who translated the work's own, [from] the language they named where the source does not. */
@@ -56,7 +56,7 @@ val LocalPageTitles = compositionLocalOf { PageTitles() }
 @Immutable
 data class CardText(val title: String, val translated: Boolean = false)
 
-/** One title or description of a page as its menu needs it: how its translation stands, the [title] and [sourceName] its work goes by, and the [work] as history keeps it. */
+/** One title, description or comment of a page as its controls need it: how its translation stands, the [title] and [sourceName] its work goes by, and the [work] as history keeps it. */
 @Immutable
 class AiField(val key: FieldKey, val state: FieldTranslation, val title: String, val sourceName: String, val work: WorkInfo? = null) {
     val shown: String? get() = state.shown
@@ -78,7 +78,7 @@ private fun rememberTranslation(key: FieldKey?, text: Any?, asked: Boolean, from
 
 /** The [text] of a page's field, whose language the page knows; null while nothing can be translated. */
 @Composable
-private fun rememberAiField(key: FieldKey?, text: FieldText?, sourceName: String): AiField? {
+fun rememberAiField(key: FieldKey?, text: FieldText?, sourceName: String): AiField? {
     val state = rememberTranslation(key.takeIf { text != null }, text, asked = false) { text }
     return if (key == null || text == null || state == null) null else AiField(key, state, text.title, sourceName, text.work)
 }

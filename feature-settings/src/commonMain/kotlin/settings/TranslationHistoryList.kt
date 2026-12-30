@@ -69,7 +69,6 @@ import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_history_any_d
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_history_clear_filters
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_history_count
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_history_count_of
-import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_history_description
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_history_empty
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_history_empty_body
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_history_error
@@ -84,7 +83,6 @@ import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_history_none_
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_history_pair
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_history_provider
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_history_search
-import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_history_title
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_history_type
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TranslationHistory
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
@@ -353,7 +351,7 @@ private fun EntryRow(entry: TranslationHistory, zone: TimeZone, index: Int, coun
     val scheme = MaterialTheme.colorScheme
     val blurred = LocalContentGate.current.visibilityOf(entry) != ContentVisibility.SHOW
     val time = localizedTime(Instant.fromEpochMilliseconds(entry.createdAtMillis).toLocalDateTime(zone).time, TextLength.SHORT)
-    val field = stringResource(if (entry.isTitle) SettingsRes.string.ai_history_title else SettingsRes.string.ai_history_description)
+    val field = stringResource(entry.words.name)
     val line = "$field · ${stringResource(SettingsRes.string.ai_history_pair, sourceLanguageName(entry.sourceLanguage), languageName(entry.targetLanguage))}"
     SegmentedListItem(
         onClick = onOpen,

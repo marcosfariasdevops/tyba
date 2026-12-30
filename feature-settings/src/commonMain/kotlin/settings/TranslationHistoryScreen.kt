@@ -38,8 +38,6 @@ import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_history_clear
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_history_clear_confirm
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_history_delete
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_history_delete_confirm
-import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_history_delete_description_body
-import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_history_delete_title_body
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_history_details
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_history_select
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TranslationHistory
@@ -62,7 +60,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.SidePaneBeside
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SidePaneScaffold
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastExpanded
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.languageName
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.paneAdaptiveInfo
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.paneDirective
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.paneSizeClass
@@ -200,14 +197,12 @@ private fun ClearDialog(total: Int, onClear: () -> Unit, onDismiss: () -> Unit) 
 @Composable
 private fun DeleteDialog(entry: TranslationHistory, onDelete: () -> Unit, onDismiss: () -> Unit) = ConfirmDialog(
     title = stringResource(SettingsRes.string.ai_history_delete_confirm),
-    text = stringResource(if (entry.isTitle) SettingsRes.string.ai_history_delete_title_body else SettingsRes.string.ai_history_delete_description_body, sourceLanguageName(entry.sourceLanguage)),
+    text = stringResource(entry.words.deletion, sourceLanguageName(entry.sourceLanguage)),
     confirmLabel = stringResource(SettingsRes.string.ai_history_delete),
     onConfirm = onDelete,
     onDismiss = onDismiss,
     destructive = true,
 )
-
-internal val TranslationHistory.isTitle: Boolean get() = field == "title"
 
 /** The name an entry goes by: the title it translated, else the one its work had. */
 internal val TranslationHistory.shownTitle: String get() = if (isTitle) result else titleReference

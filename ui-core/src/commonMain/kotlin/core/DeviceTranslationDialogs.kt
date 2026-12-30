@@ -88,19 +88,25 @@ private sealed interface Asking {
     class Download(val language: DeviceLanguage) : Asking
 }
 
-/**
- * Asks the person what this device lacks to translate [fields], one thing after the other: the language of a text whose source names none, then its download. [onReady] gets the
- * language they named, or null where the source did, once nothing is left to ask; a download that runs is waited for by the text itself.
- */
+/** Asks the person what this device lacks to translate [fields], as for one text. */
 @Composable
 internal fun DeviceNeeds(fields: List<AiField>, languages: DeviceLanguages, onDismiss: () -> Unit, onReady: (from: String?) -> Unit) {
-    val target = fields.first().state.target
-    val stated = fields.firstOrNull { it.state.need == DeviceNeed.FILES }?.state?.language?.takeIf { it != UNKNOWN_LANGUAGE && fields.none { f -> f.state.need == DeviceNeed.LANGUAGE } }
+    val stated = fields.firstOrNull { it.state.need == DeviceNeed.FILES }?.state?.language?.takeIf { fields.none { f -> f.state.need == DeviceNeed.LANGUAGE } }
+    DeviceNeeds(stated, fields.first().state.target, languages, onDismiss, onReady)
+}
+
+/**
+ * Asks the person what this device lacks to translate a text to [target], one thing after the other: its language where nothing [stated] it, then the download of that. [onReady]
+ * gets the language they named, or null where the source did, once nothing is left to ask; a download that runs is waited for by the text itself.
+ */
+@Composable
+fun DeviceNeeds(stated: String?, target: String, languages: DeviceLanguages, onDismiss: () -> Unit, onReady: (from: String?) -> Unit) {
     val state by remember(languages, target) { languages.state(target) }.collectAsStateWithLifecycle(null)
     var asking by remember { mutableStateOf<Asking?>(null) }
     val goOn by rememberUpdatedState(onReady)
     val now = state ?: return
-    val named = stated?.let { now[it] }
+    val said = stated?.takeIf { it != UNKNOWN_LANGUAGE }
+    val named = said?.let { now[it] }
 
     fun take(language: DeviceLanguage, from: String?) {
         if (language.ready || language.download is ModelDownload.Running) onReady(from) else asking = Asking.Download(language)
@@ -116,7 +122,7 @@ internal fun DeviceNeeds(fields: List<AiField>, languages: DeviceLanguages, onDi
 
         is Asking.Download -> DownloadLanguageDialog(now, step.language, onDismiss) {
             languages.download(step.language.code, target, overMetered = now.metered)
-            onReady(if (stated == null) step.language.code else null)
+            onReady(if (said == null) step.language.code else null)
         }
     }
 }

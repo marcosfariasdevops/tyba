@@ -46,4 +46,10 @@
     <plurals name="ai_device_more">
         <item quantity="other">%1$s、%2$s等，另有 %3$d 种</item>
     </plurals>
+    <string name="ai_device_untested">尚未在此设备上测试</string>
+    <string name="ai_device_test">测试此设备</string>
+    <string name="ai_device_testing">正在测试此设备</string>
+    <string name="ai_device_test_failed">测试未完成，请重试。</string>
+    <string name="ai_device_tested">已测试：一集约需 %1$d 秒</string>
+    <string name="ai_device_tested_minutes">已测试：一集约需 %1$d 分钟</string>
 </resources>

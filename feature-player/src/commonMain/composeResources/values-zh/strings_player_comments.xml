@@ -17,6 +17,7 @@
     <string name="comments_pinned">置顶</string>
     <string name="comments_hearted">创作者已点赞</string>
     <string name="comments_read_more">展开</string>
+    <string name="comments_show_translation">显示译文</string>
     <string name="comments_order_liked">最多赞</string>
     <string name="comments_order_recent">最新</string>
     <string name="comments_order_hearted">创作者点赞</string>

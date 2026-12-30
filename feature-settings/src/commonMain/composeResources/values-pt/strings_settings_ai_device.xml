@@ -47,4 +47,10 @@
         <item quantity="one">%1$s, %2$s e mais %3$d</item>
         <item quantity="other">%1$s, %2$s e mais %3$d</item>
     </plurals>
+    <string name="ai_device_untested">Ainda não testado neste aparelho</string>
+    <string name="ai_device_test">Testar este aparelho</string>
+    <string name="ai_device_testing">Testando este aparelho</string>
+    <string name="ai_device_test_failed">O teste não terminou. Tente de novo.</string>
+    <string name="ai_device_tested">Testado: um episódio leva cerca de %1$d s</string>
+    <string name="ai_device_tested_minutes">Testado: um episódio leva cerca de %1$d min</string>
 </resources>
