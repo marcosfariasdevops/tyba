@@ -14,11 +14,18 @@ import androidx.compose.ui.platform.testTag
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.SettingsRes
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.data_exported_channels
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.data_exported_left_out
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.mal_exported_anime
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.mal_exported_manga
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.mal_not_exported_anilist_only
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.mal_not_exported_no_id
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.mal_not_exported_same_id
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.mal_not_exported_title
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.mihon_exported
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.mihon_exported_not
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.mihon_not_exported_no_link
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.mihon_not_exported_no_source
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.mihon_not_exported_title
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.MalExport
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.MihonExport
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.NotExported
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.NotExportedReason
@@ -26,6 +33,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.SubscriptionsExport
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MaskedText
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_close
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getPluralString
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
@@ -42,22 +50,32 @@ suspend fun MihonExport.words(): String = listOfNotNull(
     notExported.size.takeIf { it > 0 }?.let { getString(SettingsRes.string.mihon_exported_not, it) },
 ).joinToString(". ")
 
-/** The comics a Mihon export left out, with why; the title of a blurred one is masked. */
+/** What the export tells once its file is written; [MalNotExportedDialog] lists the works that are not in it. */
+suspend fun MalExport.words(): String = listOfNotNull(
+    getPluralString(if (comics) SettingsRes.plurals.mal_exported_manga else SettingsRes.plurals.mal_exported_anime, works, works),
+    notExported.size.takeIf { it > 0 }?.let { getString(SettingsRes.string.mihon_exported_not, it) },
+).joinToString(". ")
+
+/** The comics a Mihon export left out, with why. */
 @Composable
-fun MihonNotExportedDialog(notExported: List<NotExported>, onDismiss: () -> Unit) {
+fun MihonNotExportedDialog(notExported: List<NotExported>, onDismiss: () -> Unit) = NotExportedDialog(SettingsRes.string.mihon_not_exported_title, "mihon-export-list", notExported, onDismiss)
+
+/** The works a MyAnimeList export left out, with why. */
+@Composable
+fun MalNotExportedDialog(notExported: List<NotExported>, onDismiss: () -> Unit) = NotExportedDialog(SettingsRes.string.mal_not_exported_title, "mal-export-list", notExported, onDismiss)
+
+// why: the title of a work the content gate blurs is masked
+@Composable
+private fun NotExportedDialog(title: StringResource, tag: String, notExported: List<NotExported>, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(SettingsRes.string.mihon_not_exported_title)) },
+        title = { Text(stringResource(title)) },
         text = {
-            LazyColumn(Modifier.testTag("mihon-export-list")) {
+            LazyColumn(Modifier.testTag(tag)) {
                 items(notExported) { n ->
-                    val reason = when (n.reason) {
-                        NotExportedReason.NO_SOURCE -> SettingsRes.string.mihon_not_exported_no_source
-                        NotExportedReason.NO_LINK -> SettingsRes.string.mihon_not_exported_no_link
-                    }
                     ListItem(
                         { MaskedText(n.title, n.blurred) },
-                        supportingContent = { Text(n.source + " · " + stringResource(reason)) },
+                        supportingContent = { Text(n.source + " · " + stringResource(n.reason.words)) },
                         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                     )
                 }
@@ -65,4 +83,12 @@ fun MihonNotExportedDialog(notExported: List<NotExported>, onDismiss: () -> Unit
         },
         confirmButton = { TextButton(onDismiss) { Text(stringResource(CoreRes.string.common_close)) } },
     )
+}
+
+private val NotExportedReason.words: StringResource get() = when (this) {
+    NotExportedReason.NO_SOURCE -> SettingsRes.string.mihon_not_exported_no_source
+    NotExportedReason.NO_LINK -> SettingsRes.string.mihon_not_exported_no_link
+    NotExportedReason.NO_MAL_ID -> SettingsRes.string.mal_not_exported_no_id
+    NotExportedReason.ANILIST_ONLY -> SettingsRes.string.mal_not_exported_anilist_only
+    NotExportedReason.SAME_MAL_ID -> SettingsRes.string.mal_not_exported_same_id
 }

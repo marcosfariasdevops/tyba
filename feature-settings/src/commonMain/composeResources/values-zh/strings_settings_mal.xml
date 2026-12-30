@@ -1,0 +1,14 @@
+<resources>
+    <plurals name="mal_exported_anime">
+        <item quantity="one">已导出 %1$d 部动画</item>
+        <item quantity="other">已导出 %1$d 部动画</item>
+    </plurals>
+    <plurals name="mal_exported_manga">
+        <item quantity="one">已导出 %1$d 部漫画</item>
+        <item quantity="other">已导出 %1$d 部漫画</item>
+    </plurals>
+    <string name="mal_not_exported_title">未导出</string>
+    <string name="mal_not_exported_no_id">未关联任何 MyAnimeList 条目</string>
+    <string name="mal_not_exported_anilist_only">仅关联了 AniList，而此文件使用 MyAnimeList ID</string>
+    <string name="mal_not_exported_same_id">文件中另一部作品使用相同的 MyAnimeList ID</string>
+</resources>

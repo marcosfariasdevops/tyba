@@ -3,6 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.core
 import androidx.compose.runtime.Composable
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.BackupSection
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.ImportOutcome
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.MalExport
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.MihonExport
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.OpenedImport
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.RestoreMode
@@ -135,6 +136,9 @@ interface SettingsModel {
 
     /** The saved comics as a Mihon backup, those of each status in the category that [listNames] names. */
     suspend fun exportMihon(listNames: Map<TrackStatus, String>): MihonExport
+
+    /** The saved manga when [comics], else the anime, as a MyAnimeList XML list. */
+    suspend fun exportMal(comics: Boolean): MalExport
 
     suspend fun export(sections: Set<BackupSection>, password: String?): ByteArray
 

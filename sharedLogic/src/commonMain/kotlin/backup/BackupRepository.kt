@@ -22,6 +22,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.key
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.row
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.tagList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGatekeeper
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceCalls
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.compareRepos
@@ -140,6 +141,12 @@ public interface BackupRepository {
      * none out of the file; one that did not fit it is told of as the gate shows it now.
      */
     public suspend fun exportMihon(listNames: Map<TrackStatus, String>): MihonExport
+
+    /**
+     * The saved manga when [comics], else the anime, as a MyAnimeList XML list (docs/backup.md). The content gate leaves none out of the
+     * file; one that did not fit it is told of as the gate shows it now.
+     */
+    public suspend fun exportMal(comics: Boolean): MalExport
 }
 
 /**
@@ -273,21 +280,28 @@ internal class RoomBackupRepository(
 
     override suspend fun exportMihon(listNames: Map<TrackStatus, String>): MihonExport {
         val known = prefs.prefValue(MihonSourcesPref)
+        val visibility = workVisibility()
+        return inOneRead { mihonExport(db, known, listNames, systemTimeZone(), visibility) }
+    }
+
+    override suspend fun exportMal(comics: Boolean): MalExport {
+        val visibility = workVisibility()
+        return inOneRead { malExport(db, comics, visibility) }
+    }
+
+    /** What the content gate does with a saved work now. */
+    private suspend fun workVisibility(): (TrackedWork) -> ContentVisibility {
         val gate = gatekeeper.contentGateNow()
         val ratings = tracking.savedWorks().first().ratings
-        return withContext(defaultDispatcher) {
-            // why: one read transaction, so a sync batch between the table reads cannot mix states
-            db.useReaderConnection { tx ->
-                tx.deferredTransaction {
-                    mihonExport(db, known, listNames, systemTimeZone()) { work ->
-                        // why: as the collection does, a work nobody has a rating of is what its channel is
-                        val rating = ratings[SubKey(work.source, work.seriesId)] ?: gate.creatorRating(work.source, work.seriesId)
-                        gate.visibility(work.source, rating, work.seriesId, stored = true)
-                    }
-                }
-            }
+        return { work ->
+            // why: as the collection does, a work nobody has a rating of is what its channel is
+            val rating = ratings[SubKey(work.source, work.seriesId)] ?: gate.creatorRating(work.source, work.seriesId)
+            gate.visibility(work.source, rating, work.seriesId, stored = true)
         }
     }
+
+    // why: one read transaction, so a sync batch between the table reads cannot mix states
+    private suspend fun <T> inOneRead(block: suspend () -> T): T = withContext(defaultDispatcher) { db.useReaderConnection { tx -> tx.deferredTransaction { block() } } }
 
     override suspend fun openFile(name: String, bytes: ByteArray): ImportOutcome = runCatchingExceptions {
         val works = withContext(defaultDispatcher) { readWorksBackup(name, bytes) }

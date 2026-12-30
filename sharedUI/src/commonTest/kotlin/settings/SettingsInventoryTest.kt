@@ -88,7 +88,7 @@ class SettingsInventoryTest : UiTest() {
         SettingsSection.FEED to listOf("feed_start", "feed_recent_window", "feed_hide_finished", "feed_also_new"),
         SettingsSection.LIBRARY to listOf("library_start", "series_season_per_group"),
         SettingsSection.SUBSCRIPTIONS to listOf("failed_title", "data_add_feed", "data_category_mode", "data_clear_categories"),
-        SettingsSection.TRACKING to listOf("tracking_auto", "tracking_scale_video", "tracking_scale_podcast", "tracking_scale_music", "tracking_scale_comic", "tracking_scale_book"),
+        SettingsSection.TRACKING to listOf("tracking_auto", "tracking_scale_video", "tracking_scale_podcast", "tracking_scale_music", "tracking_scale_comic", "tracking_scale_book", "tracking_export_anime", "tracking_export_manga"),
         SettingsSection.HISTORY to listOf("playback_pause_history", "history_keep", "history_per_source", "history_source_record", "history_source_keep", "history_source_clear"),
         SettingsSection.RATING to listOf("rating_max", "sfw_mode", "sfw_style"),
         SettingsSection.READING to listOf("lang_reading"),
