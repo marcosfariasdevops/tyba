@@ -138,6 +138,8 @@ class TinyAsrAdapterTest {
             "sr-Latn-RS" to "sr-Latn",
             "ar-EG" to "ar-EG",
             "ar-SA" to "ar",
+            "ar-LB" to "ar-Levantine",
+            "ar-AE" to "ar-Gulf",
             "nb-NO" to "no-Bokmål",
             "ckb-IQ" to "ku-Sorani",
             "iw" to "he",
