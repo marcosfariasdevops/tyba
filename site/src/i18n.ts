@@ -80,7 +80,7 @@ export const texts: Record<Lang, Texts> = {
       cards: [
         ["translate", "On-device translation", "Titles, descriptions and subtitles. The text stays on the device."],
         ["together", "Watch together", "Same network or VPN. Everyone opens it on their own device."],
-        ["sources", "One work, several sources", "You can join the same series from two sources into one work."],
+        ["sources", "One work, several sources", "Join the same series from two sources into one work."],
         ["calendar", "Release calendar", "Past and expected releases of what you follow, by day."],
         ["torrents", "Torrents", "Starts playing while the file is still downloading. Not on iPhone or iPad."],
         ["voice", "Voice typing", "Speak into a text box. Speech is recognised on the device."],
@@ -168,7 +168,7 @@ export const texts: Record<Lang, Texts> = {
       cards: [
         ["translate", "Tradução no aparelho", "Títulos, descrições e legendas. O texto fica no aparelho."],
         ["together", "Assistir junto", "Na mesma rede ou VPN. Cada um abre no próprio aparelho."],
-        ["sources", "Uma obra, várias fontes", "Dá para juntar a mesma série de duas fontes numa obra só."],
+        ["sources", "Uma obra, várias fontes", "Junte a mesma série de duas fontes numa obra só."],
         ["calendar", "Calendário de lançamentos", "O que já saiu e o que deve sair do que você segue, por dia."],
         ["torrents", "Torrents", "Começa a tocar enquanto o arquivo ainda baixa. Não tem no iPhone nem no iPad."],
         ["voice", "Ditado por voz", "Fale numa caixa de texto. A voz é reconhecida no aparelho."],
@@ -225,7 +225,7 @@ export const texts: Record<Lang, Texts> = {
   },
   zh: {
     title: "Tyba：视频、播客、漫画和图书，放在一个动态里",
-    description: "开源应用，用来看、听、读视频、直播、播客、漫画、图书和有声书。支持 Android、iOS、Linux、Windows 和 macOS。不用账号。",
+    description: "开源应用，汇集视频、直播、播客、漫画、图书和有声书。支持 Android、iOS、Linux、Windows 和 macOS。不用账号。",
     nav: { features: "功能", sources: "来源", download: "下载" },
     language: "语言",
     headline: "视频、播客、漫画和图书，放在一个动态里",
@@ -256,7 +256,7 @@ export const texts: Record<Lang, Texts> = {
       cards: [
         ["translate", "在设备上翻译", "翻译标题、简介和字幕。文字留在设备上。"],
         ["together", "一起观看", "同一网络或 VPN。每个人在自己的设备上打开。"],
-        ["sources", "一部作品，多个来源", "同一部剧集来自两个来源时，你可以合成一部作品。"],
+        ["sources", "一部作品，多个来源", "可以把两个来源的同一部剧集合成一部作品。"],
         ["calendar", "发布日历", "你关注的内容，按天列出已发布和预计发布的。"],
         ["torrents", "种子", "文件还在下载时就能开始播放。iPhone 和 iPad 上没有。"],
         ["voice", "语音输入", "对着文本框说话。语音在设备上识别。"],
@@ -284,7 +284,7 @@ export const texts: Record<Lang, Texts> = {
       ],
     },
     privacy: {
-      title: "设备之间，直接同步",
+      title: "同步，只在你的设备之间",
       text: "没有 Tyba 服务器，也没有遥测。",
       facts: [
         ["直接同步", "用二维码配对两台设备。订阅、历史、进度和播放列表从一台传到另一台。"],
