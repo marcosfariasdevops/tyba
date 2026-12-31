@@ -369,7 +369,7 @@ class VoiceFieldTest : UiTest() {
     /** The words of [text] as they are laid out. */
     private fun ComposeUiTest.laidOut(text: String): TextLayoutResult {
         val results = mutableListOf<TextLayoutResult>()
-        onNodeWithText(text, useUnmergedTree = true).fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action?.invoke(results)
+        val _ = onNodeWithText(text, useUnmergedTree = true).fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action?.invoke(results)
         return results.single()
     }
 
