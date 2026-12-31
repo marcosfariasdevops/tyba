@@ -1089,7 +1089,7 @@ internal class FeedViewModel(
         if (view != null && listOf(before, mixed.value, null).any { selection.value == viewPicks(view, it) }) return updateApplied(viewPicks(view, choices))
         val picked = selection.value
         val kept = picked.within(choices).selection
-        // why: only when a pick drops out, or a pick made meanwhile would be written over with the ones read here
+        // why: written only when a pick drops out; off the main thread, as in tests, a pick made meanwhile would be lost under the ones read here
         if (kept != picked) apply(kept)
     }
 

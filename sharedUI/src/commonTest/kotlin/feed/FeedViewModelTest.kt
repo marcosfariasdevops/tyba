@@ -1664,7 +1664,7 @@ class FeedViewModelTest : UiTest() {
 
     @Test fun clearAppliedEmptiesTheAppliedListAndKeepsQueryAndPresentation() = runTest {
         // why: this Main runs the ViewModel on the test's thread alone, as the app does on its main thread; the unconfined one runs it on whatever thread
-        // a query ends on, where the choices that arrive could write the old picks back over the ones clearApplied had just lifted
+        // a query ends on, where choices that arrive and drop a pick could write the others back over the ones clearApplied had just lifted
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
         try {
             db.subscriptions().upsert(Subscription("comicA", "ca0", "Comic A 0", uploadGapMillis = 2 * DAY, family = "COMIC"))
