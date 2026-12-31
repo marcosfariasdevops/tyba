@@ -15,7 +15,6 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -32,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmButton
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.IconAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.VoiceTextField
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lists_add
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lists_add_none
@@ -67,7 +67,7 @@ internal fun AddToListDialog(lists: List<WorkList>, held: Set<String>, onSet: (S
                     }
                 }
                 Row(Modifier.padding(top = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedTextField(name, { name = it }, Modifier.weight(1f).testTag("add-to-list-name"), label = { Text(stringResource(Res.string.lists_new)) }, singleLine = true)
+                    VoiceTextField(name, { name = it }, Modifier.weight(1f), fieldModifier = Modifier.testTag("add-to-list-name"), label = { Text(stringResource(Res.string.lists_new)) }, singleLine = true)
                     IconAction(Icons.Default.Add, stringResource(CoreRes.string.playlists_create), {
                         onCreate(name.trim())
                         name = ""

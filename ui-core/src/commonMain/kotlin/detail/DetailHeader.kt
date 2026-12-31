@@ -417,6 +417,7 @@ internal fun DetailNames(
             textAlign = align,
         )
     }
+    identity.genres.takeUnless { blurred }?.let { Text(it, style = line, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = align) }
     sources?.let { DetailSourcesChip(it) }
 }
 

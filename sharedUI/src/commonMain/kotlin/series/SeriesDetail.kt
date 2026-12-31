@@ -148,7 +148,7 @@ internal class SeriesDetailEvents(
 )
 
 /** What AI translates of the page; [onTranslate] runs when the person asks for its title. */
-internal class SeriesTexts(val texts: AiTexts = AiTexts(), val onTranslate: () -> Unit = {})
+internal class SeriesTexts(val texts: AiTexts = AiTexts(), val onTranslate: (from: String?) -> Unit = {})
 
 /**
  * The series page's [state] and entries ([body]) as a detail page shows them (docs/ui.md, "Detail pages"): saving, following and the bell are

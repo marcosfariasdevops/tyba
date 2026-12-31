@@ -41,6 +41,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmButton
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.VoiceTextField
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetKind
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetSelection
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetValue
@@ -96,7 +97,7 @@ internal fun NewListDialog(collection: TrackingUiState, describer: ListDescriber
         title = { Text(stringResource(Res.string.lists_new)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(Spacing.md)) {
-                OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(Res.string.lists_name)) }, singleLine = true)
+                VoiceTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(Res.string.lists_name)) }, singleLine = true)
                 SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                     SegmentedButton(!byRules, { byRules = false }, SegmentedButtonDefaults.itemShape(0, 2), Modifier.testTag("new-list-hand")) { Text(stringResource(Res.string.lists_pick_by_hand), maxLines = 1) }
                     SegmentedButton(byRules, { byRules = true }, SegmentedButtonDefaults.itemShape(1, 2), Modifier.testTag("new-list-rules")) { Text(stringResource(Res.string.lists_by_rules), maxLines = 1) }

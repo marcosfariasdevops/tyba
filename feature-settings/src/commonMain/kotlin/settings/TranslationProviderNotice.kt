@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.outlined.Cloud
@@ -30,6 +31,9 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.SettingsRes
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_device_coming
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_device_needs
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_device_ready
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_provider_bad_answer_text
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_provider_bad_answer_title
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_provider_connected
@@ -74,9 +78,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.systemTimeZone
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.ProviderProblem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.ProviderTest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.SavedProvider
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.DeviceFiles
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.OnDevice
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalDesktop
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.clockTime
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.languageNameInText
 import kotlinx.datetime.daysUntil
 import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.stringResource
@@ -122,6 +129,7 @@ internal class ProviderStanding(val icon: ImageVector, val text: String, val wro
 internal fun providerStanding(provider: SavedProvider): ProviderStanding {
     val health = provider.health
     val problem = health?.problem
+    provider.device?.let { return deviceStanding(it) }
     return when {
         provider.key?.saved == false -> ProviderStanding(Icons.Default.Warning, stringResource(SettingsRes.string.ai_provider_state_no_key), wrong = true)
         provider.external && provider.allowedAtMillis == null -> ProviderStanding(Icons.Default.Lock, stringResource(SettingsRes.string.ai_provider_state_waiting))
@@ -130,6 +138,13 @@ internal fun providerStanding(provider: SavedProvider): ProviderStanding {
         health != null -> ProviderStanding(Icons.Default.Check, stringResource(SettingsRes.string.ai_provider_state_connected))
         else -> ProviderStanding(Icons.Outlined.Dns, stringResource(SettingsRes.string.ai_provider_state_local))
     }
+}
+
+@Composable
+private fun deviceStanding(device: OnDevice): ProviderStanding = when (device.files) {
+    DeviceFiles.READY -> ProviderStanding(Icons.Default.Check, stringResource(SettingsRes.string.ai_device_ready))
+    DeviceFiles.COMING -> ProviderStanding(Icons.Default.Download, stringResource(SettingsRes.string.ai_device_coming))
+    DeviceFiles.MISSING -> ProviderStanding(Icons.Default.Warning, stringResource(SettingsRes.string.ai_device_needs, languageNameInText(device.target)), wrong = true)
 }
 
 @Composable

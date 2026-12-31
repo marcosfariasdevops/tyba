@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Icon
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.ExperimentalComposeUiApi
@@ -43,7 +42,7 @@ fun SubPage(title: String, onBack: () -> Unit, content: @Composable () -> Unit) 
 /** The filter field at the top of a long list on a [SubPage]. */
 @Composable
 fun ListFilterField(query: String, onQuery: (String) -> Unit, placeholder: String, modifier: Modifier = Modifier) = Box(modifier.groupTile().padding(horizontal = TileInset, vertical = Spacing.md)) {
-    OutlinedTextField(
+    VoiceTextField(
         query,
         onQuery,
         Modifier.fillMaxWidth(),

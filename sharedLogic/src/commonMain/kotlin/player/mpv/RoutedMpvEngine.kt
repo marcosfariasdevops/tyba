@@ -102,6 +102,9 @@ public class RoutedMpvEngine(
         /** The ones that mpv has yet to be told of for the file it opens. */
         var unsent = source.subtitles
 
+        /** The ones whose file was written anew since mpv read it. */
+        var stale = emptySet<Subtitle>()
+
         /** The tracks that were in use when the file was opened again, until they are there to be picked. */
         var keptSubtitle: MpvTrack? = null
         var keptAudio: String? = null
@@ -240,6 +243,7 @@ public class RoutedMpvEngine(
         l.pendingMillis = target
         // why: a file opened again has none of the subtitles added to it before
         l.unsent = l.subtitles
+        l.stale = emptySet()
         keepTracks(l)
         _state.update { it.copy(started = false, buffering = true, positionMillis = target) }
         prepare()
@@ -574,12 +578,30 @@ public class RoutedMpvEngine(
     override fun selectSubtitle(trackId: String?): Unit = lock.withLock {
         loaded?.keptSubtitle = null
         port.set("sid", trackId ?: "no")
+        loaded?.let { l -> trackId?.let { reloadStale(l, it) } }
     }
 
     override fun addSubtitles(track: Subtitle, lines: List<TranscriptCue>): Unit = lock.withLock {
         val l = loaded ?: return@withLock
         l.subtitles += track
         l.unsent += track
+    }
+
+    override fun updateSubtitles(track: Subtitle, lines: List<TranscriptCue>): Unit = lock.withLock {
+        val l = loaded ?: return@withLock
+        // why: mpv reads the file only when it is told of the track
+        if (track !in l.subtitles || track in l.unsent) return@withLock
+        l.stale += track
+        port.get("sid")?.let { reloadStale(l, it) }
+    }
+
+    // why: mpv shows a subtitle that it reads again, so it reads one that is not in use only once it is picked
+    private fun reloadStale(l: Loaded, trackId: String) {
+        if (l.stale.isEmpty()) return
+        val address = parseTracks(port::get).firstOrNull { it.type == "sub" && it.id == trackId }?.externalFilename ?: return
+        val track = l.stale.firstOrNull { playable(it.url) == address } ?: return
+        l.stale -= track
+        port.command("async sub-reload $trackId")
     }
 
     override fun frameStep(forward: Boolean): Unit = port.command(if (forward) "frame-step" else "frame-back-step")

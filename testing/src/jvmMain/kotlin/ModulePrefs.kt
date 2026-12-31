@@ -35,8 +35,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.ArchiveRule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.ArchiveRulesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadLocationPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadQualityPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadSubtitleLanguagesPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadSubtitlesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.RemovedDownload
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.RemovedDownloadsPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.SubtitleKeep
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ImageQuality
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.RateLimit
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.extensionSettingPref
@@ -261,6 +264,8 @@ private val samples: Map<String, Any> by lazy {
         MeteredQualityPref.key to Quality.Max(360),
         MeteredAudioQualityPref.key to AudioQuality.LOW,
         DownloadQualityPref.key to Quality.Max(480),
+        DownloadSubtitlesPref.key to SubtitleKeep.ALL,
+        DownloadSubtitleLanguagesPref.key to "ja,pt",
         SearchTriggerPref.key to ":",
         rateLimitPref(SAMPLE_ID).key to RateLimit.Fixed(30),
         historyKeepPref(SAMPLE_ID).key to Retention.DAYS_30,

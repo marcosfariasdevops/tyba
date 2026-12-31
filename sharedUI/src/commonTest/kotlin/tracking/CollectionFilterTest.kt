@@ -6,6 +6,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.ContinueItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.filmId
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.withTags
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetKind
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetSelection
@@ -56,6 +57,20 @@ class CollectionFilterTest {
         assertEquals(listOf("show", "comic", "untagged"), ids(exclude = listOf(tag("Best"))))
         assertEquals(listOf("show", "comic"), ids(tag("Cozy"), exclude = listOf(tag("Best"))))
         assertEquals(listOf("show", "seen", "untagged"), ids(exclude = listOf(source("y"))))
+    }
+
+    // why: a film was among the videos before it had a family, and a saved view or a rule may still ask for them
+    @Test fun aPickOfVideosStillFindsTheFilms() {
+        val works = rows + work(filmId("film"))
+        val films = familyFacet(FeedKind.FILMS)
+        val videos = familyFacet(FeedKind.VIDEOS)
+        for (pick in listOf(films, videos)) {
+            assertEquals(listOf(filmId("film")), works.ids(CollectionFilter(facets = picks(listOf(pick)))), pick.id)
+            assertEquals(rows.map { it.seriesId }, works.ids(CollectionFilter(facets = picks(exclude = listOf(pick)))), pick.id)
+        }
+        assertEquals(listOf(filmId("film")), works.ids(CollectionFilter(CollectionList(family = FeedKind.FILMS))))
+        assertEquals(listOf("FILMS", "SERIES", "COMICS"), offers(works = works)[FacetKind.MEDIA])
+        assertEquals(listOf("VIDEOS", "FILMS", "SERIES", "COMICS"), offers(CollectionList(), works, picks(listOf(videos)))[FacetKind.MEDIA], "a pick can still be lifted")
     }
 
     @Test fun picksThatFitNoWorkLeaveNothing() {

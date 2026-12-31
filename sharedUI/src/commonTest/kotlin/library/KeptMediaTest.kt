@@ -65,6 +65,12 @@ class KeptMediaTest {
         assertEquals(listOf("later"), videos.ids(MediaPart.WATCH_LATER))
     }
 
+    @Test fun aWholeWorkIsKeptAsAnyVideoIs() {
+        val film = listOf(entry(3, "film", 1, ContentType.VIDEO, kind = ItemKind.WORK))
+        assertEquals(listOf("film"), kept(FeedKind.VIDEOS, film).ids(MediaPart.ITEMS))
+        assertEquals(listOf("film"), keptFrom("x", lists, film, emptyList()).items.map { it.itemId })
+    }
+
     @Test fun whatWasPlayedIsRecentAndNotKept() {
         val found = kept(history = listOf(played("b", 2), played("clip", 1, ContentType.VIDEO)))
         assertEquals(listOf("b"), found.ids(MediaPart.RECENT))

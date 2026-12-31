@@ -1,0 +1,30 @@
+<resources>
+    <string name="voice_typing">Voice typing</string>
+    <string name="voice_typing_hint">A microphone in text fields. Your voice never leaves this device.</string>
+    <string name="voice_dictate">Dictate</string>
+    <string name="voice_stop">Stop dictating</string>
+    <string name="voice_listening">Listening</string>
+    <string name="voice_finishing">Finishing</string>
+    <string name="voice_speak_in">Speak in</string>
+    <string name="voice_ask_title">Dictate on this device?</string>
+    <string name="voice_ask_text">A %1$s download, needed once, for %2$s. Your voice never leaves this device.</string>
+    <string name="voice_ask_metered">This connection is metered.</string>
+    <string name="voice_downloading">Downloading voice typing · %1$s of %2$s MB</string>
+    <string name="voice_downloading_cancel">Cancel the download</string>
+    <string name="voice_metered">The connection is metered</string>
+    <string name="voice_metered_do">Download anyway</string>
+    <string name="voice_stopped">The download stopped</string>
+    <string name="voice_mismatch">The file is not the expected one, so it was deleted</string>
+    <string name="voice_mismatch_do">Download again</string>
+    <string name="voice_storage">The files could not be saved</string>
+    <string name="voice_not_allowed">Tyba can’t use the microphone</string>
+    <string name="voice_not_allowed_text">Allow it in your system settings, then tap the microphone again.</string>
+    <string name="voice_not_now">Not now</string>
+    <string name="voice_open_settings">Open settings</string>
+    <string name="voice_no_microphone">This device has no microphone</string>
+    <string name="voice_microphone">The microphone stopped</string>
+    <string name="voice_recognition">What you said could not be written down</string>
+    <string name="voice_list_more">%1$s, %2$s</string>
+    <string name="voice_list_last">%1$s and %2$s</string>
+    <string name="voice_megabytes">%1$s MB</string>
+</resources>

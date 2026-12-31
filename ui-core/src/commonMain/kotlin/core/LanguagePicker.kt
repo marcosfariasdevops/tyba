@@ -17,7 +17,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -166,10 +165,11 @@ private fun PickedLanguages(picked: List<String>, tagPrefix: String, onChange: (
 private fun ColumnScope.PickerHeader(hint: String?, query: String, search: Boolean, onQuery: (String) -> Unit) {
     if (hint != null) Text(hint, Modifier.padding(bottom = Spacing.md), style = MaterialTheme.typography.bodyMedium)
     if (search) {
-        OutlinedTextField(
+        VoiceTextField(
             query,
             onQuery,
-            Modifier.testTag("language-search").fillMaxWidth().padding(bottom = Spacing.sm),
+            Modifier.fillMaxWidth().padding(bottom = Spacing.sm),
+            fieldModifier = Modifier.testTag("language-search"),
             label = { Text(stringResource(CoreRes.string.lang_search)) },
             leadingIcon = { Icon(Icons.Default.Search, null) },
             singleLine = true,

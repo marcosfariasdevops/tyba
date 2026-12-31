@@ -51,7 +51,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.SettingsRes
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_history_both
-import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_history_description_translation
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_history_key
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_history_key_removed
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_history_key_version
@@ -63,7 +62,6 @@ import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_history_provi
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_history_saved_text
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_history_source
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_history_stop
-import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_history_title_translation
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_history_translating
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_history_translating_body
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_history_translation
@@ -83,7 +81,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.masked
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sfwBlur
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceLanguageName
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.translatorName
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.ai_device_failed
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.ai_device_not_here
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.ai_text_again
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.ai_text_again_failed
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.ai_text_limit
@@ -103,6 +104,7 @@ private enum class Compared { BOTH, ORIGINAL, TRANSLATION }
 internal fun HistoryDetails(entry: TranslationHistory, state: TranslationHistoryState, events: TranslationHistoryEvents, links: HistoryLinks) = key(entry.id) {
     val blurred = LocalContentGate.current.visibilityOf(entry) != ContentVisibility.SHOW
     val again = state.again?.takeIf { it.id == entry.id }
+    val translator = entry.kind?.let { state.providers?.translatorOf(it) }
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = LocalGridMargin.current.coerceAtMost(Spacing.lg), top = Spacing.sm, end = Spacing.lg, bottom = Spacing.xl).testTag("history-details"),
         Arrangement.spacedBy(Spacing.lg),
@@ -112,7 +114,7 @@ internal fun HistoryDetails(entry: TranslationHistory, state: TranslationHistory
         when {
             again == null -> Unit
             again.failure == null -> Translating(events::stopTranslating)
-            else -> NotTranslated(again.failure, state.providers?.firstOrNull { it.inUse }?.name)
+            else -> NotTranslated(again.failure, translator?.let { translatorName(it.id, it.name) })
         }
         Facts(entry, state)
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
@@ -127,8 +129,8 @@ internal fun HistoryDetails(entry: TranslationHistory, state: TranslationHistory
                 Text(stringResource(SettingsRes.string.ai_history_open_work), textAlign = TextAlign.Center)
             }
             val running = state.again != null && state.again.failure == null
-            // why: what the gate blurs is not sent, also when asked for
-            FilledTonalButton({ events.translateAgain(entry.id) }, button, enabled = !running && !blurred, contentPadding = PaddingValues(horizontal = Spacing.md, vertical = Spacing.sm)) { Text(stringResource(CoreRes.string.ai_text_again), textAlign = TextAlign.Center) }
+            // why: what the gate blurs is not sent, also when asked for, and neither is a kind of text that nobody translates
+            FilledTonalButton({ events.translateAgain(entry.id) }, button, enabled = !running && !blurred && translator != null, contentPadding = PaddingValues(horizontal = Spacing.md, vertical = Spacing.sm)) { Text(stringResource(CoreRes.string.ai_text_again), textAlign = TextAlign.Center) }
         }
     }
 }
@@ -139,7 +141,7 @@ private fun Heading(entry: TranslationHistory, blurred: Boolean) = Row(horizonta
     Column(Modifier.weight(1f), Arrangement.spacedBy(Spacing.xs)) {
         Text(if (blurred) entry.shownTitle.masked() else entry.shownTitle, Modifier.sfwBlur(blurred).semantics { heading() }, style = MaterialTheme.typography.titleMedium, maxLines = 3, overflow = TextOverflow.Ellipsis)
         val muted = MaterialTheme.colorScheme.onSurfaceVariant
-        Text(stringResource(if (entry.isTitle) SettingsRes.string.ai_history_title_translation else SettingsRes.string.ai_history_description_translation), style = MaterialTheme.typography.bodyMedium, color = muted)
+        Text(stringResource(entry.words.translation), style = MaterialTheme.typography.bodyMedium, color = muted)
         Text(localizedDateTime(Instant.fromEpochMilliseconds(entry.createdAtMillis), systemTimeZone(), TextLength.MEDIUM, TextLength.SHORT), style = MaterialTheme.typography.bodySmall, color = muted)
     }
 }
@@ -215,6 +217,8 @@ private fun NotTranslated(failure: TranslationFailure, provider: String?) = Noti
     stringResource(CoreRes.string.ai_text_again_failed),
     when {
         failure == TranslationFailure.LIMIT -> stringResource(CoreRes.string.ai_text_limit)
+        failure == TranslationFailure.DEVICE -> stringResource(CoreRes.string.ai_device_failed)
+        failure == TranslationFailure.NOT_DOWNLOADED -> stringResource(CoreRes.string.ai_device_not_here)
         provider == null -> stringResource(CoreRes.string.ai_text_no_answer_unnamed)
         else -> stringResource(CoreRes.string.ai_text_no_answer, provider)
     },
@@ -236,7 +240,7 @@ private fun Notice(onStop: (() -> Unit)?, icon: @Composable () -> Unit, title: S
 private fun Facts(entry: TranslationHistory, state: TranslationHistoryState) = Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
     val alias = entry.credentialAlias
     Fact(stringResource(SettingsRes.string.ai_history_source), sourceLabel(entry.source, state.extensions))
-    Fact(stringResource(SettingsRes.string.ai_history_provider), entry.provider)
+    Fact(stringResource(SettingsRes.string.ai_history_provider), translatorName(entry.providerId, entry.provider))
     Fact(stringResource(SettingsRes.string.ai_history_model), entry.model)
     Fact(
         stringResource(SettingsRes.string.ai_history_key),

@@ -1,21 +1,24 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.player
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.locale.deviceLanguage
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.StreamRepository
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import kotlinx.coroutines.CoroutineScope
 import okio.Path
 
-/** The player's parts over [graph], as `playerModule` builds them over the app's graph. */
-public fun playerParts(graph: TestGraph): PlayerParts = PlayerParts(
+/** The player's parts over [graph], as `playerModule` builds them over the app's graph, with [streams] for what an item plays. */
+public fun playerParts(graph: TestGraph, streams: StreamRepository = graph.streams): PlayerParts = PlayerParts(
     graph.prefs,
     graph.device,
     graph.history,
-    graph.streams,
+    streams,
     graph.queueRepository,
     graph.seriesRepository,
     graph.sourceRelay,
     graph.tunnelControl,
     graph.watchTogether,
+    graph.get(),
+    graph.get(),
     graph.http,
     graph.ioDispatcher,
     graph.cacheDir,
@@ -30,6 +33,7 @@ public fun PlayerController(
     scope: CoroutineScope,
     systemLanguage: () -> String = ::deviceLanguage,
     subtitleDir: Path? = null,
-): PlayerController = playerParts(graph).let { parts ->
+    streams: StreamRepository = graph.streams,
+): PlayerController = playerParts(graph, streams).let { parts ->
     if (subtitleDir == null) PlayerController(parts, engine, scope, systemLanguage) else PlayerController(parts, engine, scope, systemLanguage, subtitleDir)
 }

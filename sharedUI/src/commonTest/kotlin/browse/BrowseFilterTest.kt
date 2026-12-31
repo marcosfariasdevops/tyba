@@ -18,6 +18,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.SavedStateHandle
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ItemKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.BrowseView
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.SearchState
@@ -44,7 +45,7 @@ class BrowseFilterTest : UiTest() {
     private val graph: TestGraph = testGraph()
     private val filters = FacetFilters(SavedStateHandle())
 
-    private fun item(source: String, id: String, type: ContentType) = SourcedItem(source, Item(id, type, "Title $id", "https://x/$id"))
+    private fun item(source: String, id: String, type: ContentType, kind: ItemKind = ItemKind.MEDIA) = SourcedItem(source, Item(id, type, "Title $id", "https://x/$id", kind = kind))
 
     // why: a card draws its title without semantics and says it in its description
     private fun ComposeUiTest.cards(title: String) = onAllNodes(hasContentDescription(title, substring = true)).fetchSemanticsNodes().size
@@ -77,6 +78,14 @@ class BrowseFilterTest : UiTest() {
         onNodeWithTag("results-active-source-one").performClick()
         waitUntil(timeoutMillis = WAIT) { cards("Title v1") > 0 }
         assertEquals(FacetSelection(), filters.now.picks)
+    }
+
+    @Test fun filmsAreAMediaOfTheirOwnBesideTheVideos() = runComposeUiTest(1000, 1600) {
+        show(listOf(item("one", "film", ContentType.VIDEO, ItemKind.WORK), item("one", "clip", ContentType.VIDEO)))
+        // why: the row also composes each chip to measure it, without semantics, and only the merged tree leaves that one out
+        waitUntil(timeoutMillis = WAIT) { onAllNodesWithTag("results-media-FILMS").fetchSemanticsNodes().size == 1 }
+        onNodeWithTag("results-media-FILMS").performClick()
+        waitUntil(timeoutMillis = WAIT) { cards("Title clip") == 0 && cards("Title film") > 0 }
     }
 
     @Test fun loadMoreWaitsWhileAPageLoads() = runComposeUiTest(1000, 800) {

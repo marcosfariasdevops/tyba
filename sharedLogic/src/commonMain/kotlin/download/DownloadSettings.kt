@@ -11,7 +11,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.Pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.boolPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.enumPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.optionalStringPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.stringPref
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
@@ -21,6 +23,12 @@ import kotlinx.serialization.json.Json
 
 /** Unset = follow the playback default ("player.quality"), grill §2. */
 public const val DOWNLOAD_QUALITY_SETTING: String = "downloads.quality"
+
+/** Which subtitles a download keeps, manual and archive alike. */
+public val DownloadSubtitlesPref: Pref<SubtitleKeep> = enumPref("downloads.subtitles", PrefScope.SYNCED, SubtitleKeep.MINE)
+
+/** The languages of [SubtitleKeep.CHOSEN], comma-separated; empty = the languages the user reads. */
+public val DownloadSubtitleLanguagesPref: Pref<String> = stringPref("downloads.subtitleLanguages", PrefScope.SYNCED)
 
 /** "true" = archive as you go (grill §4); off by default. */
 public const val ARCHIVE_SETTING: String = "downloads.archive"

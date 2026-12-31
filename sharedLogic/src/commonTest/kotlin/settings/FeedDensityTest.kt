@@ -10,6 +10,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.densityState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.feedColumns
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.maxColumns
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.maxColumnsFor
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.minColumnsFor
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.parseFeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.pref
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
@@ -173,5 +174,37 @@ class FeedDensityTest {
     fun searchResultsDefaultToAList() {
         assertEquals(FeedDensity.LIST, LayoutScreen.SEARCH.default)
         assertEquals(null, LayoutScreen.SEARCH.fallback)
+    }
+
+    @Test
+    fun theLibrarysCoversAreOneSizeOnEveryWindow() {
+        assertEquals("device.library.density", LayoutScreen.LIBRARY.setting)
+        assertEquals(FeedDensity.AUTO, LayoutScreen.LIBRARY.default)
+        for (phone in listOf(360, 390, 411, 430)) assertEquals(2, LayoutScreen.LIBRARY.columnsFor(FeedDensity.AUTO, phone, compactWindow = true), "$phone")
+        val widths = listOf(408 to 2, 496 to 2, 596 to 3, 748 to 4, 848 to 4, 934 to 5, 1008 to 5, 1488 to 8, 2128 to 11)
+        assertEquals(widths.map { it.second }, widths.map { LayoutScreen.LIBRARY.columnsFor(FeedDensity.AUTO, it.first) })
+    }
+
+    @Test
+    fun theLibrarysGridHasTwoToTwelveColumns() {
+        fun columns(density: FeedDensity, w: Int) = LayoutScreen.LIBRARY.columnsFor(density, w)
+        assertEquals(listOf(2, 3, 8, 12), listOf(0, 411, 1008, 4000).map { LayoutScreen.LIBRARY.maxColumnsFor(false, it) })
+        assertEquals(2, LayoutScreen.LIBRARY.minColumnsFor(list = false))
+        assertEquals(listOf(2, 2, 12), listOf(columns(FeedDensity.AUTO, 0), columns(grid(1), 1008), columns(grid(20), 4000)))
+        // why: one row across is what a phone's list is
+        assertEquals(1, LayoutScreen.LIBRARY.minColumnsFor(list = true))
+        assertEquals(1, columns(FeedDensity.LIST, 411))
+        assertEquals(1, LayoutScreen.FEED.minColumnsFor(list = false))
+    }
+
+    @Test
+    fun theLibrarysVideosFollowPlaylistContentsUntilSet() = runTest {
+        val lib = testGraph()
+        assertEquals(FeedDensity.LIST, lib.prefs.density(LayoutScreen.LIBRARY_VIDEOS).first())
+        lib.prefs.set(LayoutScreen.PLAYLIST.pref, grid(3))
+        assertEquals(grid(3), lib.prefs.density(LayoutScreen.LIBRARY_VIDEOS).first())
+        lib.prefs.set(LayoutScreen.LIBRARY_VIDEOS.pref, FeedDensity.LIST)
+        assertEquals(FeedDensity.LIST, lib.prefs.density(LayoutScreen.LIBRARY_VIDEOS).first())
+        assertEquals(grid(3), lib.prefs.density(LayoutScreen.PLAYLIST).first())
     }
 }

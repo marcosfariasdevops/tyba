@@ -9,7 +9,6 @@ import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -25,6 +24,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslationFailure
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmButton
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.VoiceTextField
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lists_describe_ask
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lists_describe_by_hand
@@ -65,10 +65,11 @@ internal fun ListDescription(describer: ListDescriber, collection: TrackingUiSta
         }
     }
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-        OutlinedTextField(
+        VoiceTextField(
             sentence,
             { onSentence(it.take(LONGEST_SENTENCE)) },
-            Modifier.fillMaxWidth().testTag("list-sentence"),
+            Modifier.fillMaxWidth(),
+            fieldModifier = Modifier.testTag("list-sentence"),
             enabled = !asking,
             label = { Text(stringResource(Res.string.lists_describe_label)) },
             placeholder = { Text(stringResource(Res.string.lists_describe_example)) },

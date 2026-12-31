@@ -337,9 +337,9 @@ internal fun SectionGrid(
 
         else -> {
             val shown = st.items.withoutHiddenSourced()
-            val tellSeries = shown.tellSeries()
+            val tellKinds = shown.tellKinds()
             MediaGrid(layout, rememberLazyGridState()) {
-                sourcedItems(shown, layout, env, showSource = false, seriesBadge = tellSeries)
+                sourcedItems(shown, layout, env, showSource = false, kindBadge = tellKinds)
                 pagedTail(feed, more, end, shown.size, layout, shape = shape)
             }
         }

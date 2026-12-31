@@ -30,7 +30,6 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -65,6 +64,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.AdaptiveDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionHeader
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SwitchRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.VoiceTextField
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.mihon_and_more
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.mihon_categories
@@ -373,7 +373,7 @@ private fun NewTagDialog(initial: String, onDismiss: () -> Unit, onConfirm: (Str
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(Res.string.mihon_new_tag_title)) },
-        text = { OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth().testTag("mihon-new-tag"), singleLine = true) },
+        text = { VoiceTextField(name, { name = it }, Modifier.fillMaxWidth(), fieldModifier = Modifier.testTag("mihon-new-tag"), singleLine = true) },
         confirmButton = {
             TextButton({
                 onDismiss()

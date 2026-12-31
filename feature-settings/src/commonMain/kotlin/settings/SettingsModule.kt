@@ -15,6 +15,8 @@ import org.koin.dsl.module
 val settingsModule: Module = module {
     factory { TunnelProviders(get(), get(), get(Clock), get<AppNetwork>().outsideTunnelHttp) }
     includes(translationProviderModule, translationHistoryModule, translationHubModule)
+    viewModel { VoiceTypingViewModel(get()) }
+    viewModel { DeviceTranslationViewModel(get()) }
     viewModel { params -> TrackerKeyViewModel(params.get(), get(), get()) }
     viewModel { TrackerImportViewModel(get(), get(), get()) }
     viewModel { ForeignImportViewModel(get(), get<WaitingWorksUseCase>().works().map { works -> ToLinkCount(works.size, works.count { it.waiting.finds.isNotEmpty() }) }) }

@@ -23,6 +23,9 @@ public class FakeEngine(
     public val added: MutableList<Subtitle> = mutableListOf()
     public val frameSteps: MutableList<Boolean> = mutableListOf()
     public var cap: Int? = null
+
+    /** The lines of each of [added] by its address, as they are now. */
+    public val shownLines: MutableMap<String, List<TranscriptCue>> = mutableMapOf()
     private val silenceSkippedState = MutableStateFlow(false)
     private val volumeNormalizedState = MutableStateFlow(false)
     private val subtitleAppearanceState = MutableStateFlow(SubtitleAppearance())
@@ -54,6 +57,7 @@ public class FakeEngine(
         loadCountState.value = loaded.size
         endedSent = false
         added.clear()
+        shownLines.clear()
         val old = state.value
         state.value = (loadedState?.invoke(source) ?: EngineState(loaded = true, positionMillis = source.startMillis, live = source.live))
             .copy(started = autoStart, rendered = autoStart, volume = old.volume, muted = old.muted)
@@ -96,7 +100,11 @@ public class FakeEngine(
     override fun selectSubtitle(trackId: String?) = state.update { it.copy(selectedSubtitle = trackId) }
     override fun addSubtitles(track: Subtitle, lines: List<TranscriptCue>) {
         added += track
+        shownLines[track.url] = lines
         state.update { it.copy(subtitleTracks = it.subtitleTracks + Track(track.url, track.label, track.language)) }
+    }
+    override fun updateSubtitles(track: Subtitle, lines: List<TranscriptCue>) {
+        shownLines[track.url] = lines
     }
     override fun frameStep(forward: Boolean) {
         frameSteps += forward

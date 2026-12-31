@@ -127,4 +127,11 @@
     </plurals>
     <string name="player_subtitle_in_use">%1$s · %2$s in use</string>
     <string name="player_subtitle_numbered">Subtitle %1$d</string>
+    <string name="player_ai_from">%1$s, from %2$s</string>
+    <string name="player_ai_ahead">%1$d min ahead</string>
+    <string name="player_ai_running">translating</string>
+    <string name="player_ai_source">From your source</string>
+    <string name="player_ai_unread">The subtitles of your source could not be read</string>
+    <string name="player_ai_with">Translate with</string>
+    <string name="player_ai_nobody">Nobody</string>
 </resources>

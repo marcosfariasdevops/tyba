@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackStatus
@@ -55,7 +56,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.CardShape
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.PlaylistSummary
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.family
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.isFilm
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AppBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BarKind
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.EmptyState
@@ -80,6 +80,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.SortAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SortChoice
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Tip
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ViewAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastMedium
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.barScroll
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.gridLayout
@@ -128,6 +129,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.CollectionList
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.TrackedCard
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.TrackingUiState
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.WorkGrid
+import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.worksWidth
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_kind_all
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_kind_videos
@@ -207,7 +209,7 @@ private fun playlistsKey(family: FeedKind) = "media-playlists-$family"
 
 /**
  * The page of [family] in Library (docs/ui.md): chips for its parts, and under All its quick cards and a shelf for each part. [stored] has the saved works, its
- * albums, whose status goes to [onStatus] and whose lists [onLists] picks; a playlist opens over the page. An item plays through [onPlay], and [onSfwOff] turns off the mode that hides every work.
+ * albums, whose status goes to [onStatus], whose lists [onLists] picks and whose layout [onDensity] keeps; a playlist opens over the page. An item plays through [onPlay], and [onSfwOff] turns off the mode that hides every work.
  */
 @Composable
 internal fun MediaPageScreen(
@@ -216,6 +218,7 @@ internal fun MediaPageScreen(
     stored: TrackingUiState,
     onStatus: (TrackedWork, TrackStatus) -> Unit,
     onLists: (TrackedWork) -> Unit,
+    onDensity: (FeedDensity) -> Unit,
     onSfwOff: () -> Unit,
     width: Dp,
     onBack: (() -> Unit)?,
@@ -228,9 +231,7 @@ internal fun MediaPageScreen(
     val open by playlists.uiState.collectAsStateWithLifecycle()
     if (open.open != null || open.smart != null) return PlaylistsScreen(onPlay, width, SectionBar(title, onBack), playlistsKey(family))
     val gate = LocalContentGate.current
-    // why: an album here is a work with entries, and a film has none
-    val works = remember(stored) { stored.copy(rows = stored.rows?.filterNot { it.isFilm }) }
-    val collection = remember(works, gate) { works.shown(gate) }
+    val collection = remember(stored, gate) { stored.shown(gate) }
     val body = remember(state, collection, width, gate) {
         val shown = state.shown.copy(creators = state.shown.creators.filter { gate.visibility(it) != ContentVisibility.HIDE })
         MediaPageBody(family, state.copy(shown = shown), collection, onStatus, onLists, viewModel.menu, viewModel::pick, width, onPlay, playlists::open)
@@ -251,16 +252,36 @@ internal fun MediaPageScreen(
             search = if (nothing) null else search.spec(stringResource(Res.string.tracking_search, title.replaceFirstChar { it.lowercase() }), toggle = searching),
             scroll = scroll,
             under = chips.takeIf { !nothing && !beside },
-        ) { if (!nothing) MediaSortAction(state.sort, viewModel::sortBy) }
+        ) {
+            if (!nothing) {
+                MediaSortAction(state.sort, viewModel::sortBy)
+                MediaViewAction(body, onDensity, viewModel::setDensity)
+            }
+        }
         Box(Modifier.fillMaxSize().barScroll(scroll)) {
             when {
                 kept == null || collection.rows == null -> Unit
-                nothing -> NothingKept(body, works.hiddenBy(gate, CollectionList(family = family)), onSfwOff, viewModel::browse)
+                nothing -> NothingKept(body, stored.hiddenBy(gate, CollectionList(family = family)), onSfwOff, viewModel::browse)
                 else -> MediaPartContent(body) { viewModel.search("") }
             }
         }
     }
 }
+
+/** The View button of the part shown: the albums have the layout of every saved work, which goes to [onAlbums], and a grid of videos one of its own, which goes to [onVideos]. No other part has a choice. */
+@Composable
+private fun MediaViewAction(body: MediaPageBody, onAlbums: (FeedDensity) -> Unit, onVideos: (FeedDensity) -> Unit) {
+    val part = body.state.part
+    if (body.isEmpty(part)) return
+    if (part == MediaPart.ALBUMS) {
+        ViewAction(LayoutScreen.LIBRARY, body.collection.density, worksWidth(body.width), onAlbums)
+    } else if (body.family != FeedKind.MUSIC && part.holdsItems) {
+        ViewAction(LayoutScreen.LIBRARY_VIDEOS, body.state.density, body.width, onVideos)
+    }
+}
+
+/** Whether this part lists songs or videos, and not shelves of them, who made them or where they are kept. */
+private val MediaPart.holdsItems: Boolean get() = this != MediaPart.ALL && this != MediaPart.ALBUMS && this != MediaPart.CREATORS && this != MediaPart.PLAYLISTS
 
 @Composable
 internal fun MediaSortAction(sort: MediaSort, onSort: (MediaSort) -> Unit) = SortAction(
@@ -344,7 +365,7 @@ private fun MediaPartContent(body: MediaPageBody, onClearSearch: () -> Unit) {
     when {
         body.isEmpty(part) -> if (body.state.query.isBlank()) EmptyState(part.icon, stringResource(Res.string.library_part_empty)) else NoListMatches { onClearSearch() }
         part == MediaPart.ALL -> MediaShelves(body)
-        part == MediaPart.ALBUMS -> WorkGrid(rememberLazyGridState()) { items(body.albums, key = { "${it.source}/${it.seriesId}" }) { AlbumCard(body, it) } }
+        part == MediaPart.ALBUMS -> WorkGrid(body.collection.density, rememberLazyGridState()) { items(body.albums, key = { "${it.source}/${it.seriesId}" }) { AlbumCard(body, it, list = body.collection.density.list) } }
         part == MediaPart.CREATORS -> PartGrid(CREATOR_CELL) { items(shown.creators, key = { "${it.source}/${it.creatorId}" }) { CreatorCard(it) } }
         part == MediaPart.PLAYLISTS -> PartGrid(ShelfCover) { items(shown.playlists, key = { it.playlist.id }) { PlaylistCover(it, body) } }
         body.family == FeedKind.MUSIC -> SongList(body, shown.of(part))
@@ -459,7 +480,7 @@ private fun VideoCard(body: MediaPageBody, item: PlayItem, layout: GridLayout, m
 }
 
 @Composable
-private fun AlbumCard(body: MediaPageBody, work: TrackedWork, modifier: Modifier = Modifier) {
+private fun AlbumCard(body: MediaPageBody, work: TrackedWork, modifier: Modifier = Modifier, list: Boolean = false) {
     val collection = body.collection
     val gate = LocalContentGate.current
     Box(modifier) {
@@ -473,6 +494,7 @@ private fun AlbumCard(body: MediaPageBody, work: TrackedWork, modifier: Modifier
             { body.onLists(work) },
             CardShape.SQUARE,
             collection.sources[SubKey(work.source, work.seriesId)] ?: 1,
+            list = list,
             info = collection.workInfo(gate, work),
         ) { body.onStatus(work, it) }
     }

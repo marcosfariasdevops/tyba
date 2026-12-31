@@ -54,7 +54,9 @@
     <string name="groups_unban">取消排除</string>
     <string name="groups_unban_a11y">取消排除 %1$s</string>
     <string name="groups_channel_search">搜索频道</string>
-    <string name="groups_selected_count">已选 %1$d 个</string>
+    <plurals name="groups_selected_count">
+        <item quantity="other">已选 %1$d 个</item>
+    </plurals>
     <string name="groups_channels_none">没有匹配的频道</string>
     <string name="groups_media_links">媒体链接</string>
     <string name="groups_media_links_hint">勾选后，其已关注的成员会加入该组</string>

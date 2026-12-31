@@ -240,6 +240,8 @@ fun SectionContent(model: SettingsModel, section: SettingsSection, shown: Settin
 
         SettingsSection.MANUAL -> ManualDownloadsSection(model, shown)
 
+        SettingsSection.DOWNLOAD_SUBTITLES -> DownloadSubtitlesSection(model, shown)
+
         SettingsSection.CHAPTERS -> DownloadChaptersSection(model, shown)
 
         SettingsSection.LOCATION -> DownloadLocationSection(model, shown)

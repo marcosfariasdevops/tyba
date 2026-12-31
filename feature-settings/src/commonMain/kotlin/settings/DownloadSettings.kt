@@ -21,6 +21,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.intl.Locale
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.SettingsRes
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.dlset_ahead_off
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.dlset_ahead_value
@@ -40,22 +41,32 @@ import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.dlset_removed_mo
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.dlset_removed_none
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.dlset_removed_restore
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.dlset_removed_search
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.dlset_subtitles_all
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.dlset_subtitles_chosen
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.dlset_subtitles_mine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingContained
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.ArchivePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadAheadPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadLocation
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadLocationPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadSubtitleLanguagesPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadSubtitlesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.MAX_DOWNLOAD_AHEAD
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.RemovedDownload
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.RemovedDownloadsPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.SubtitleKeep
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.restoreRemovedDownload
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.KeptLanguagesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.keptLanguagesFor
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Quality
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ActionRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.CONTENT_LANGUAGES
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChoiceRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmDialog
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LanguagesRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LeftOutNote
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ListFilterField
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
@@ -118,6 +129,30 @@ fun ManualDownloadsSection(model: SettingsModel, shown: SettingsSection?) = Sect
         listOf<Pair<Quality?, String>>(null to stringResource(SettingsRes.string.dlset_quality_follow)) + qualityOptions(),
     )
     SwitchRow(Setting.dlsetSaveVariants, model.prefs)
+}
+
+/** Downloads & storage › Subtitles: which ones a download keeps. */
+@Composable
+fun DownloadSubtitlesSection(model: SettingsModel, shown: SettingsSection?) = Section(SettingsSection.DOWNLOAD_SUBTITLES, shown) {
+    val keep = rememberPref(model.prefs, DownloadSubtitlesPref)
+    ChoiceRow(
+        Setting.dlsetSubtitles,
+        model.prefs,
+        listOf(
+            SubtitleKeep.MINE to stringResource(SettingsRes.string.dlset_subtitles_mine),
+            SubtitleKeep.ALL to stringResource(SettingsRes.string.dlset_subtitles_all),
+            SubtitleKeep.CHOSEN to stringResource(SettingsRes.string.dlset_subtitles_chosen),
+        ),
+    )
+    if (keep.value == SubtitleKeep.CHOSEN) {
+        val chosen = rememberPref(model.prefs, DownloadSubtitleLanguagesPref)
+        val kept = rememberPref(model.prefs, KeptLanguagesPref)
+        LanguagesRow(
+            Setting.dlsetSubtitleLanguages,
+            CONTENT_LANGUAGES,
+            keptLanguagesFor(chosen.value.ifBlank { kept.value }, Locale.current.toLanguageTag()),
+        ) { chosen.set(it.joinToString(",")) }
+    }
 }
 
 /** Downloads & storage › Chapters: download the next chapters ahead and delete the read ones (ADR 0010). */

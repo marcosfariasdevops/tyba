@@ -10,6 +10,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ItemKind
 import io.gitlab.marcosfariasdev.tyba.extensionapi.PageImage
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Pages
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Streams
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Subtitle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookRejected
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookRejection
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookUnsupported
@@ -29,10 +30,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGatekeeper
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.KeptLanguagesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.RateLimit
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceCalls
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceFile
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.isBuiltInSource
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.keptLanguagesFor
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseSourceKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.rateLimitPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
@@ -586,7 +589,7 @@ public class DownloadManager(
             }
             val relay = sourceRelay.proxyFor(e.source)
             // why: the manifest fetcher may dial outside the app's clients (ffmpeg), so it reads the relay from the context
-            val art = withContext(RelayContext(relay)) { fetcher.fetch(choice, streams, e.audioOnly, dir, base, systemLanguage(), filesOf(e, relay), relay?.http ?: http, reporter(e)) }
+            val art = withContext(RelayContext(relay)) { fetcher.fetch(choice, streams, e.audioOnly, dir, base, subtitleChoice(streams, detail), filesOf(e, relay), relay?.http ?: http, reporter(e)) }
             val file = art.file
             // why: one conditional write, so a pause between a read and the write cannot be overwritten with DONE
             if (dao.completeIfRunning(e.source, e.itemId, file.toString(), file.size(), clock(), encodeDetail(detail), encodeSubtitles(art.subtitles)) == 0) {
@@ -605,6 +608,49 @@ public class DownloadManager(
             withContext(NonCancellable) { recordFailedAttempt(e, t) }
             if (t.isFatal()) throw t
         }
+    }
+
+    /** What the source of a finished download lists beside the subtitles kept with it; throws when the source cannot be asked. */
+    public suspend fun subtitles(source: String, itemId: String): DownloadSubtitles {
+        val e = finished(source, itemId)
+        val (detail, streams) = resolve(e.toPlayItem())
+        val kept = decodeSubtitles(e.subtitlesJson)
+        // why: a kept one has a local address, so it is known by what the source called it; each stands for one listed
+        val have = kept.map { Triple(it.language, it.label, it.auto) }.toMutableList()
+        val offered = streams.subtitles.filterNot { have.remove(Triple(it.language, it.label, it.auto)) }
+        return DownloadSubtitles(kept, offered, subtitleChoice(streams, detail).original, streams.playerHeaders)
+    }
+
+    /** Fetches [picked] of [found] beside a finished download, without its media, and answers how many arrived. */
+    public suspend fun addSubtitles(source: String, itemId: String, found: DownloadSubtitles, picked: List<Subtitle>): Int {
+        val e = finished(source, itemId)
+        val path = checkNotNull(e.path)
+        val base = fileBase(e)
+        val taken = decodeSubtitles(e.subtitlesJson).mapNotNull { s -> s.url.toPath().name.takeIf { it.startsWith("$base.") }?.removePrefix("$base.")?.substringBeforeLast('.') }.toSet()
+        val relay = sourceRelay.proxyFor(source)
+        val saved = fetcher.saveSubtitles(picked, found.headers, checkNotNull(path.toPath().parent), base, relay?.http ?: http, taken)
+        // why: deleted, replaced or being moved meanwhile, so these files belong to no row
+        val stored = lock.withLock {
+            val row = dao.get(source, itemId)
+            val same = !moving && row?.status == DownloadStatus.DONE && row.path == path
+            if (same) dao.setSubtitlesJson(source, itemId, encodeSubtitles(decodeSubtitles(row.subtitlesJson) + saved))
+            same
+        }
+        if (!stored) saved.forEach { it.url.toPath().deleteQuietly() }
+        check(stored) { "The download changed" }
+        return saved.size
+    }
+
+    private suspend fun finished(source: String, itemId: String): DownloadEntry = checkNotNull(dao.get(source, itemId)?.takeIf { it.status == DownloadStatus.DONE }) { "Not a finished download" }
+
+    private suspend fun subtitleChoice(streams: Streams, detail: Detail?): SubtitleChoice {
+        val keep = prefs.prefValue(DownloadSubtitlesPref)
+        val chosen = if (keep == SubtitleKeep.CHOSEN) prefs.prefValue(DownloadSubtitleLanguagesPref) else ""
+        // why: a list nobody picked yet is the languages the user reads
+        val languages = keptLanguagesFor(chosen.ifBlank { prefs.prefValue(KeptLanguagesPref) }, systemLanguage())
+        // why: only an audio marked original says what the work was made in; a first listed one may be a dub
+        val original = streams.streams.firstOrNull { it.original && !it.language.isNullOrBlank() }?.language ?: detail?.item?.originalLanguage?.takeIf { it.isNotBlank() }
+        return SubtitleChoice(keep, languages, original)
     }
 
     private suspend fun filesOf(e: DownloadEntry, relay: RelayProxy?): FileFetch = FileFetch(
@@ -800,7 +846,7 @@ public class DownloadManager(
                     return
                 }
                 // why: the manifest fetcher may dial outside the app's clients (ffmpeg), so it reads the relay from the context; bytes go unreported because the bar counts chapters (pagesDone) on purpose, the book's byte total being unknown up front
-                val art = withContext(RelayContext(relay)) { fetcher.fetch(choice, streams, true, temp, chapterFileBase(i, count), systemLanguage(), FileFetch(relay?.http ?: http), relay?.http ?: http) { _, _ -> } }
+                val art = withContext(RelayContext(relay)) { fetcher.fetch(choice, streams, true, temp, chapterFileBase(i, count), subtitleChoice(streams, null), FileFetch(relay?.http ?: http), relay?.http ?: http) { _, _ -> } }
                 dao.setPages(e.source, e.itemId, ++done, count)
                 art.file.name
             }

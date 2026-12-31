@@ -1,0 +1,14 @@
+<resources>
+    <string name="ai_device">This device</string>
+    <string name="ai_device_failed">This device could not translate it</string>
+    <string name="ai_device_not_here">This device does not have that language</string>
+    <string name="ai_device_download_title">Download %1$s?</string>
+    <string name="ai_device_download_text">Needed once to translate from %1$s into %2$s.</string>
+    <string name="ai_device_download_more">Each other language adds %1$s.</string>
+    <string name="ai_device_download_metered">This connection is metered.</string>
+    <string name="ai_device_which">What language is this?</string>
+    <string name="ai_device_which_text">Your source did not say, and this device can't tell by itself.</string>
+    <string name="ai_device_downloaded">Downloaded</string>
+    <string name="ai_device_to_download">%1$s to download</string>
+    <string name="ai_device_other">Another language</string>
+</resources>

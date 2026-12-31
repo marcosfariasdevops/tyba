@@ -14,6 +14,8 @@ run_policy() {
 expect "issue branch into dev with Closes passes" run_policy feat/12-seek dev "Closes #12"
 expect "issue branch into milestone with fixes passes" run_policy fix/12-seek milestone/3-kmp "Fixes #12"
 expect "issue branch into master fails" ! run_policy feat/12-seek master "Closes #12"
+expect "fix branch into master passes, for a patch release" run_policy fix/12-seek master "Closes #12"
+expect "fix branch into master missing Closes fails" ! run_policy fix/12-seek master "No link"
 expect "issue branch missing Closes fails" ! run_policy feat/12-seek dev "Summary without issue link"
 expect "issue branch closing wrong issue fails" ! run_policy feat/12-seek dev "Closes #99"
 expect "milestone branch into dev passes" run_policy milestone/3-kmp dev "Milestone summary"

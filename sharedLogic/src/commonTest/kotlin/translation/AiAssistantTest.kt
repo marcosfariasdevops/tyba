@@ -20,7 +20,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
-/** docs/library.md#translation-providers: what else than a translation the provider in use is asked, in the same budget. */
+/** docs/library.md#translation-providers: what else than a translation a provider is asked, in the same budget. */
 class AiAssistantTest {
     private val home = ProviderDraft(name = "Home", baseUrl = "http://127.0.0.1:11434/v1", model = "m1")
 
@@ -63,6 +63,26 @@ class AiAssistantTest {
         assertEquals(none, graph.assistant.ask("rules", "sentence"))
         assertEquals(emptyList(), sent)
         assertEquals(0, graph.prefs.spent())
+        graph.end()
+    }
+
+    @Test fun itIsTheServerOfTheFirstKindOfTextThatIsTranslated() = runTest {
+        val graph = graph()
+        val providers = graph.get<TranslationProviders>()
+        graph.prefs.set(AiEnabledPref, true)
+        providers.save(home)
+        val spare = (providers.save(home.copy(name = "Spare", baseUrl = "http://127.0.0.2:11434/v1")) as ProviderSave.Saved).id
+        providers.choose(spare, listOf(TranslatedField.DESCRIPTION))
+        assertEquals("Home", graph.assistant.provider.first { it != null })
+        providers.choose(null, listOf(TranslatedField.TITLE))
+        assertEquals("Spare", graph.assistant.provider.first { it == "Spare" })
+        graph.assistant.ask("rules", "sentence")
+        assertEquals(listOf("Spare" to 1), graph.get<TranslationUsage>().lastDays().first().map { it.provider to it.requests })
+        // with everything off the server that is still there answers what the person asks
+        providers.choose(null)
+        assertEquals("Home", graph.assistant.provider.first { it == "Home" })
+        // the screens that say where text goes name it
+        assertEquals(listOf("Home" to false), providers.saved.first().filter { it.assists }.map { it.name to it.inUse })
         graph.end()
     }
 

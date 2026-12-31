@@ -17,6 +17,7 @@ import { toLink } from "./screens/to-link.mjs";
 import { upcoming } from "./screens/upcoming.mjs";
 import { status } from "./screens/status.mjs";
 import { lists } from "./screens/lists.mjs";
+import { libraryLayout } from "./screens/library-layout.mjs";
 import { missingPicks } from "./screens/missing-picks.mjs";
 import { extensionUses } from "./screens/extension-uses.mjs";
 import { importApps } from "./screens/import-apps.mjs";
@@ -24,6 +25,9 @@ import { importTrackers } from "./screens/import-trackers.mjs";
 import { aiSettings } from "./screens/ai-settings.mjs";
 import { aiHistory } from "./screens/ai-history.mjs";
 import { aiContent } from "./screens/ai-content.mjs";
+import { voice } from "./screens/voice.mjs";
+import { aiChoose } from "./screens/ai-choose.mjs";
+import { aiDevice } from "./screens/ai-device.mjs";
 import { aiComponents, aiFuture } from "./screens/ai-more.mjs";
 
 export const pages = [
@@ -45,6 +49,7 @@ export const pages = [
   ["To link", toLink],
   ["Status", status],
   ["Lists", lists],
+  ["Library layout", libraryLayout],
   ["Missing picks of a saved view", missingPicks],
   ["What an extension uses", extensionUses],
   ["Importing from another app", importApps],
@@ -52,6 +57,9 @@ export const pages = [
   ["AI settings", aiSettings],
   ["AI translation history", aiHistory],
   ["AI translation in content", aiContent],
+  ["AI on this device", aiDevice],
+  ["AI for each kind of text", aiChoose],
+  ["Voice typing", voice],
   ["AI components", aiComponents],
   ["AI future concepts", aiFuture],
   ["AI settings, light", aiSettings, "light"],
