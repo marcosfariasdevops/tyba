@@ -1,4 +1,4 @@
-//! The native methods of `TinyTranslateNative` (`sharedLogic/src/jvmSharedMain/kotlin/translation/device/JniTinyTranslate.kt`). Texts cross
+//! The native methods of `TinyTranslateNative` (`sharedLogic/src/jvmSharedMain/kotlin/translation/device/JniTinyTranslate.jvmShared.kt`). Texts cross
 //! as arrays of UTF-8, since JNI's own strings are a modified UTF-8.
 
 use std::ptr::null_mut;

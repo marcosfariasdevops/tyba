@@ -74,7 +74,7 @@ public class SpeechSmoke {
     }
 }
 
-/** The app's own class of this name (`JniTinyAsr.kt`), whose functions the library finds by the names of the class and its package. */
+/** The app's own class of this name (`JniTinyAsr.jvmShared.kt`), whose functions the library finds by the names of the class and its package. */
 class TinyAsrNative {
     native long load(byte[] speech, byte[] activity, byte[] reason);
 

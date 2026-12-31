@@ -1,4 +1,4 @@
-//! The native methods of `TinyAsrNative` (`sharedLogic/src/jvmSharedMain/kotlin/voice/JniTinyAsr.kt`). Texts cross as arrays of UTF-8, since
+//! The native methods of `TinyAsrNative` (`sharedLogic/src/jvmSharedMain/kotlin/voice/JniTinyAsr.jvmShared.kt`). Texts cross as arrays of UTF-8, since
 //! JNI's own strings are a modified UTF-8.
 
 use std::ptr::null_mut;

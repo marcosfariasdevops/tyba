@@ -55,7 +55,7 @@ public class TranslationSmoke {
     }
 }
 
-/** The app's own class of this name (`JniTinyTranslate.kt`), whose functions the library finds by the names of the class and its package. */
+/** The app's own class of this name (`JniTinyTranslate.jvmShared.kt`), whose functions the library finds by the names of the class and its package. */
 class TinyTranslateNative {
     native long load(byte[][] files, byte[] language, byte[] reason);
 

@@ -410,7 +410,7 @@ class ArchitectureTest {
         "androidx.work" to listOf("androidApp/src/main/kotlin/download/", "androidApp/src/main/kotlin/notify/AndroidUploads.kt"),
         "com.dokar.quickjs" to listOf("sharedLogic/src/nonWebMain/kotlin/extension/Runtime.nonWeb.kt"),
         "com.fleeksoft.ksoup" to listOf(
-            "sharedLogic/src/commonMain/kotlin/backup/MalImport.kt",
+            "sharedLogic/src/nonWebMain/kotlin/backup/MalImport.nonWeb.kt",
             "sharedLogic/src/commonMain/kotlin/backup/Opml.kt",
             "sharedLogic/src/commonMain/kotlin/book/",
             "sharedLogic/src/commonMain/kotlin/download/DashSegments.kt",
