@@ -1087,7 +1087,10 @@ internal class FeedViewModel(
         // why: a view still shown as it was saved follows its picks, so a group that has a new id stays picked and a category offered again comes back
         val view = activeView.value?.let { id -> viewEvents.stored.value.firstOrNull { it.id == id } }
         if (view != null && listOf(before, mixed.value, null).any { selection.value == viewPicks(view, it) }) return updateApplied(viewPicks(view, choices))
-        apply(selection.value.within(choices).selection)
+        val picked = selection.value
+        val kept = picked.within(choices).selection
+        // why: only when a pick drops out, or a pick made meanwhile would be written over with the ones read here
+        if (kept != picked) apply(kept)
     }
 
     /** Shows the view [id] in place of every pick, the search and the tab, or, for null, the Feed's default in this tab. No preference is written. */
