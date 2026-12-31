@@ -376,18 +376,6 @@ dt {
   font-size: 16px;
   line-height: 24px;
 }
-.carousel .later {
-  margin-top: 16px;
-}
-.tag {
-  display: inline-block;
-  margin-top: 8px;
-  padding: 0 10px;
-  border-radius: 12px;
-  background: var(--lilac);
-  font-size: 14px;
-  line-height: 24px;
-}
 @media (prefers-reduced-motion: reduce) {
   .carousel ul {
     scroll-behavior: auto;
