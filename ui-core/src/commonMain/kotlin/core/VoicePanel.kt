@@ -335,6 +335,7 @@ private fun NotAllowedDialog(voice: VoiceTyping) = AlertDialog(
 )
 
 /** The languages of [model], the app's own first. */
+@Composable
 private fun voiceLanguages(model: VoiceModel): List<String> {
     val own = LocalAppLocale.current.language
     return model.languages.sortedBy { it != own }
