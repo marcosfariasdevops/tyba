@@ -141,7 +141,7 @@ private fun appLabels(): Labels = labels.getOrPut(Locale.getDefault().language) 
         "pt", "zh" -> "values-$language"
         else -> "values"
     }
-    val modules = File("..").listFiles().orEmpty() + File("../feature").listFiles().orEmpty()
+    val modules = listOf(File(".."), File("../feature")).flatMap { it.listFiles().orEmpty().asList() }
     val files = modules.flatMap { File(it, "src/commonMain/composeResources/$folder").listFiles().orEmpty().filter { f -> f.extension == "xml" } }
     check(files.isNotEmpty()) { "no strings under ${File("..").absolutePath}" }
     val all = files.flatMap { file ->
