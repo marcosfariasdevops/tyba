@@ -80,11 +80,11 @@ export const texts: Record<Lang, Texts> = {
       cards: [
         ["translate", "On-device translation", "Titles, descriptions and subtitles. The text stays on the device."],
         ["together", "Watch together", "Same network or VPN. Everyone opens it on their own device."],
-        ["sources", "One work, several sources", "The same series from two sources shows as one work."],
+        ["sources", "One work, several sources", "Join the same series from two sources into one work."],
         ["calendar", "Release calendar", "Past and expected releases of what you follow, by day."],
         ["torrents", "Torrents", "Starts playing while the file is still downloading. Not on iPhone or iPad."],
         ["voice", "Voice typing", "Speak into a text box. Speech is recognised on the device."],
-        ["uses", "What an extension used", "The hosts it reached, and what it asked the app to do."],
+        ["uses", "What an extension used", "The addresses it may reach, and what it asked the app to do."],
       ],
     },
     library: {
@@ -168,11 +168,11 @@ export const texts: Record<Lang, Texts> = {
       cards: [
         ["translate", "Tradução no aparelho", "Títulos, descrições e legendas. O texto fica no aparelho."],
         ["together", "Assistir junto", "Na mesma rede ou VPN. Cada um abre no próprio aparelho."],
-        ["sources", "Uma obra, várias fontes", "A mesma série em duas fontes aparece como uma obra só."],
+        ["sources", "Uma obra, várias fontes", "Junte a mesma série de duas fontes numa obra só."],
         ["calendar", "Calendário de lançamentos", "O que já saiu e o que deve sair do que você segue, por dia."],
         ["torrents", "Torrents", "Começa a tocar enquanto o arquivo ainda baixa. Não tem no iPhone nem no iPad."],
         ["voice", "Ditado por voz", "Fale numa caixa de texto. A voz é reconhecida no aparelho."],
-        ["uses", "O que uma extensão usou", "Os hosts que ela acessou, e o que pediu para o app fazer."],
+        ["uses", "O que uma extensão usou", "Os endereços que ela pode acessar, e o que pediu para o app fazer."],
       ],
     },
     library: {
@@ -186,7 +186,7 @@ export const texts: Record<Lang, Texts> = {
     },
     sources: {
       title: "Fontes",
-      text: "O Tyba não vem com catálogo próprio. Podcast só precisa do endereço do feed. O resto é extensão, rodando isolada, e nada instala até você escolher.",
+      text: "O Tyba não vem com catálogo próprio. Podcast só precisa do endereço do feed. O resto é extensão, rodando isolada, e nada é instalado até você escolher.",
       rows: [
         ["Seus próprios servidores", "Jellyfin, Plex, Navidrome, Komga, Kavita, Calibre-Web"],
         ["Acervos abertos", "Project Gutenberg, Standard Ebooks, Internet Archive, LibriVox, Wikimedia Commons, NASA"],
@@ -225,7 +225,7 @@ export const texts: Record<Lang, Texts> = {
   },
   zh: {
     title: "Tyba：视频、播客、漫画和图书，放在一个动态里",
-    description: "开源应用，用来看视频、直播、播客、漫画、图书和有声书。支持 Android、iOS、Linux、Windows 和 macOS。不用账号。",
+    description: "开源应用，汇集视频、直播、播客、漫画、图书和有声书。支持 Android、iOS、Linux、Windows 和 macOS。不用账号。",
     nav: { features: "功能", sources: "来源", download: "下载" },
     language: "语言",
     headline: "视频、播客、漫画和图书，放在一个动态里",
@@ -256,16 +256,16 @@ export const texts: Record<Lang, Texts> = {
       cards: [
         ["translate", "在设备上翻译", "翻译标题、简介和字幕。文字留在设备上。"],
         ["together", "一起观看", "同一网络或 VPN。每个人在自己的设备上打开。"],
-        ["sources", "一部作品，多个来源", "同一部剧集来自两个来源时，合成一部作品。"],
+        ["sources", "一部作品，多个来源", "可以把两个来源的同一部剧集合成一部作品。"],
         ["calendar", "发布日历", "你关注的内容，按天列出已发布和预计发布的。"],
         ["torrents", "种子", "文件还在下载时就能开始播放。iPhone 和 iPad 上没有。"],
         ["voice", "语音输入", "对着文本框说话。语音在设备上识别。"],
-        ["uses", "扩展用过什么", "它访问过的主机，以及它让应用做了什么。"],
+        ["uses", "扩展用过什么", "它可以访问的地址，以及它让应用做了什么。"],
       ],
     },
     library: {
       title: "记下你停在哪",
-      text: "点“继续”会打开同一页、同一集或同一分钟。作品放在“进行中”“计划中”“已完成”，也可以按规则自建列表。打开 AI 后，可以用一句话描述列表。",
+      text: "点“继续”会打开同一页、同一集或同一分钟。作品放在“进行中”“计划中”“已完成”等列表，也可以按规则自建列表。打开 AI 后，可以用一句话描述列表。",
       facts: [
         ["剧集和它的漫画", "把剧集和对应的漫画连起来，或把同一作者的频道放在一页。"],
         ["AniList 和 MyAnimeList", "登录后，进度也会写到那边。"],
@@ -284,7 +284,7 @@ export const texts: Record<Lang, Texts> = {
       ],
     },
     privacy: {
-      title: "同步只在你的设备之间进行",
+      title: "同步，只在你的设备之间",
       text: "没有 Tyba 服务器，也没有遥测。",
       facts: [
         ["直接同步", "用二维码配对两台设备。订阅、历史、进度和播放列表从一台传到另一台。"],
