@@ -188,6 +188,10 @@ const links = [
               </li>
             ))}
           </ul>
+          {
+            /* why: the iOS file can come later than the others, or with the next version, so the page offers an older one until then */
+            ios && ios.version !== version && <p class="later">{t.features.iosLater}</p>
+          }
         </div>
       </section>
       <section class="library">

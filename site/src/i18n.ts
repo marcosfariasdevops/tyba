@@ -22,7 +22,7 @@ interface Texts {
   shots: { feed: string; phone: string; work: string; network: string };
   kinds: string;
   tiles: Record<"video" | "podcast" | "book" | "comic" | "live" | "audio", [title: string, text: string, progress: string]>;
-  features: { title: string; previous: string; next: string; tag: string; cards: [art: Art, title: string, text: string, isNew: boolean][] };
+  features: { title: string; previous: string; next: string; tag: string; iosLater: string; cards: [art: Art, title: string, text: string, isNew: boolean][] };
   library: { title: string; text: string; facts: Fact[] };
   sources: { title: string; text: string; rows: Fact[] };
   privacy: { title: string; text: string; facts: Fact[] };
@@ -78,6 +78,7 @@ export const texts: Record<Lang, Texts> = {
       previous: "Previous",
       next: "Next",
       tag: "New version",
+      iosLater: "What is tagged “New version” is not on iPhone and iPad yet.",
       cards: [
         ["translate", "On-device translation", "Titles, descriptions and subtitles, without the text leaving your device.", true],
         ["together", "Watch together", "On the same network or VPN, with no server in between.", false],
@@ -167,6 +168,7 @@ export const texts: Record<Lang, Texts> = {
       previous: "Anterior",
       next: "Próximo",
       tag: "Nova versão",
+      iosLater: "O que tem a etiqueta “Nova versão” ainda não chegou ao iPhone e ao iPad.",
       cards: [
         ["translate", "Tradução no aparelho", "Títulos, descrições e legendas, sem o texto sair dele.", true],
         ["together", "Assistir junto", "Na mesma rede ou VPN, sem servidor no meio.", false],
@@ -192,8 +194,8 @@ export const texts: Record<Lang, Texts> = {
       rows: [
         ["Seus próprios servidores", "Jellyfin, Plex, Navidrome, Komga, Kavita, Calibre-Web"],
         ["Acervos abertos", "Project Gutenberg, Standard Ebooks, Internet Archive, LibriVox, Wikimedia Commons, NASA"],
-        ["Canais e feeds", "Podcasts pelo endereço, PeerTube, Owncast, canais do Telegram (com a sua própria chave de API; não no iPhone nem no iPad)"],
-        ["Links que você já tem", "Torrents e links magnet (não no iPhone nem no iPad)"],
+        ["Canais e feeds", "Podcasts pelo endereço, PeerTube, Owncast, canais do Telegram (com a sua própria chave de API; exceto no iPhone e no iPad)"],
+        ["Links que você já tem", "Torrents e links magnet (exceto no iPhone e no iPad)"],
         ["O que você já segue", "Importe do YouTube Takeout, NewPipe, FreeTube, Mihon ou de um arquivo OPML"],
       ],
     },
@@ -256,6 +258,7 @@ export const texts: Record<Lang, Texts> = {
       previous: "上一个",
       next: "下一个",
       tag: "新版本",
+      iosLater: "标有“新版本”的功能尚未在 iPhone 和 iPad 上提供。",
       cards: [
         ["translate", "设备端翻译", "翻译标题、简介和字幕，文字不会离开你的设备。", true],
         ["together", "一起观看", "在同一网络或 VPN 内，中间没有服务器。", false],
