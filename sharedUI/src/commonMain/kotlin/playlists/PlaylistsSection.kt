@@ -52,7 +52,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
@@ -115,6 +114,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.SkeletonLines
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ThumbnailSkeleton
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ViewAction
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.VoiceTextField
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.barScroll
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.contrastOutline
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.hoverTone
@@ -574,7 +574,7 @@ private fun FoldersDialog(p: Playlist, masked: Boolean, folders: List<FolderSumm
                     }
                 }
                 Row(Modifier.padding(top = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedTextField(name, { name = it }, Modifier.weight(1f), label = { Text(stringResource(Res.string.folders_new)) }, singleLine = true)
+                    VoiceTextField(name, { name = it }, Modifier.weight(1f), label = { Text(stringResource(Res.string.folders_new)) }, singleLine = true)
                     IconAction(Icons.Default.Add, stringResource(CoreRes.string.playlists_create), {
                         onCreate(name.trim())
                         name = ""

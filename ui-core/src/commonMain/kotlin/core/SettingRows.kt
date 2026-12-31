@@ -31,6 +31,7 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.ListItemShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
@@ -186,6 +187,12 @@ fun Modifier.groupTile(): Modifier {
     val (shape, place) = rememberTileShape()
     return fillMaxWidth().then(place).clip(shape).background(MaterialTheme.colorScheme.surfaceContainer, shape)
 }
+
+/** The shapes of row [index] of the [count] rows of a list in tiles. */
+// why: Material gives a list of one its small corners, as if it had neighbours
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun segmentShapes(index: Int, count: Int): ListItemShapes = if (count == 1) ListItemDefaults.shapes(shape = MaterialTheme.shapes.large) else ListItemDefaults.segmentedShapes(index, count)
 
 /** How far a [SettingsGroup] sits from its page's edge, and with it the headers over the groups. */
 val GroupInset = Spacing.lg

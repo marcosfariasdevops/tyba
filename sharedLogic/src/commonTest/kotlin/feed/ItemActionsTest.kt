@@ -142,6 +142,11 @@ class ItemActionsTest {
         assertEquals(listOf(ItemAction.OpenInBrowser), itemActions(item().copy(kind = ItemKind.SERIES), menu, ItemState(canHide = true)))
     }
 
+    @Test fun aWholeWorkOffersWhatAVideoDoes() {
+        val state = ItemState(downloadKnown = true, inLibrary = false)
+        assertEquals(itemActions(item(), menu, state), itemActions(item().copy(kind = ItemKind.WORK), menu, state))
+    }
+
     @Test fun liveOffersNoMarkWatchedNorDownload() {
         assertTrue(itemActions(item(ContentType.LIVE), menu, ItemState()).none { it is ItemAction.Watched || it is Download })
         assertTrue(itemActions(item(), player(live = true), ItemState()).none { it is Download })

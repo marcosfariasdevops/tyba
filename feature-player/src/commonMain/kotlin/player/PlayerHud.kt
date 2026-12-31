@@ -733,9 +733,10 @@ fun HudPickers(c: ControlState, selected: String?, open: PlayerDrawerTab?, apart
     }
     if (c.subtitlesMenu || c.audioMenu) {
         picker(PlayerDrawerTab.TRACKS, stringResource(tracksLabel(c)), Sizes.touchTarget) {
+            val ai = c.ai?.takeIf { it.selected }
             val track = c.subtitles.firstOrNull { it.id == selected }
             Icon(
-                if (track != null) {
+                if (ai != null || track != null) {
                     Icons.Default.ClosedCaption
                 } else if (c.subtitlesMenu) {
                     Icons.Default.ClosedCaptionOff
@@ -744,7 +745,11 @@ fun HudPickers(c: ControlState, selected: String?, open: PlayerDrawerTab?, apart
                 },
                 null,
             )
-            if (track != null) LanguageFlag(track.language, height = 16.dp)
+            if (ai != null) {
+                LanguageFlag(ai.target, height = 16.dp)
+            } else if (track != null) {
+                LanguageFlag(track.language, height = 16.dp)
+            }
         }
     }
     if (!apart && c.speedMenu) {

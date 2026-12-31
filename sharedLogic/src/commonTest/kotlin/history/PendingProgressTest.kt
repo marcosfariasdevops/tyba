@@ -47,10 +47,17 @@ globalThis.extension = {
   async series(id) { return { id, title: "Show", url: "https://site.test/sr", sections: [ { id: "s1", title: "Section 1", number: 1 } ] }; },
   async section(seriesId, sectionId, cursor) { return { items: [ch("a1", 1), ch("a2", 2), ch("a3", 3)] }; } };"""
 
+private const val EPISODES_BUNDLE = """
+const ep = (id, n) => ({ id, type: "video", title: "Ep " + n, url: "https://site.test/ep/" + id, durationSeconds: 1400,
+  entry: { seriesId: "sr", seriesTitle: "Show", sectionId: "s1", section: 1, number: n } });
+globalThis.extension = {
+  async series(id) { return { id, title: "Show", url: "https://site.test/sr", sections: [ { id: "s1", title: "Season 1", number: 1 } ] }; },
+  async section(seriesId, sectionId, cursor) { return { items: [ep("e1", 1), ep("e2", 2)] }; } };"""
+
 class PendingProgressTest {
     private val keys = Keys()
 
-    private fun graph(): TestGraph {
+    private fun graph(code: String = CHAPTERS_BUNDLE): TestGraph {
         val l = TestGraph(
             testDatabase(),
             extensionHttp = HttpFetcher { HttpResponse(it.url, 200, emptyMap(), "{}") },
@@ -61,7 +68,7 @@ class PendingProgressTest {
         runBlocking {
             l.db.extensions().insertRepos(listOf(Repo("https://repo.test/index.json", Base64.encode(keys.public))))
             l.db.extensions().upsertInstalled(
-                InstalledExtension(SRC, "https://repo.test/index.json", "Test", "1.0.0", mb, CHAPTERS_BUNDLE, keys.sign(mb.encodeToByteArray(), CHAPTERS_BUNDLE.encodeToByteArray())),
+                InstalledExtension(SRC, "https://repo.test/index.json", "Test", "1.0.0", mb, code, keys.sign(mb.encodeToByteArray(), code.encodeToByteArray())),
             )
         }
         return l
@@ -108,6 +115,16 @@ class PendingProgressTest {
         val row = l.db.tracked().get(SRC, "sr")!!
         assertEquals(TrackStatus.PAUSED, row.status)
         assertEquals(2, row.progress)
+        l.scope.cancel()
+    }
+
+    @Test fun aPlaceInAnEpisodeIsATimeInIt() = runBlocking<Unit> {
+        val l = graph(EPISODES_BUNDLE)
+        l.db.pendingProgress().insertAll(listOf(pending("/ep/e1"), pending("/gone", number = 2.0, finished = false, page = 83_000)))
+        l.seriesRepository.sectionEntries(SRC, "sr", "s1")
+        assertTrue(l.db.history().get(SRC, "e1")!!.finished)
+        val e2 = l.db.history().get(SRC, "e2")!!
+        assertEquals(listOf<Any?>(83_000L, 1_400_000L, false), listOf(e2.positionMillis, e2.durationMillis, e2.finished))
         l.scope.cancel()
     }
 

@@ -25,6 +25,12 @@ public data class TrackerEntry(
     val finishedOn: String?,
 )
 
+/**
+ * One title of the user's lists on a tracker. [ids]: its ids by [TrackerService.scheme], the tracker's own with any other it knows. [page]: its page
+ * there. [total]: how many entries it has, null when the tracker does not know.
+ */
+internal data class TrackerListed(val ids: Map<String, String>, val title: String, val page: String, val total: Int?, val notes: String, val entry: TrackerEntry)
+
 /** A search result to link a work to (docs/library.md: picked by the user). */
 public data class TrackerMatch(
     val id: String,

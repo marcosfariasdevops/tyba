@@ -5,4 +5,7 @@
     <string name="trackers_mal_hint">把列表的变动发送到 MyAnimeList</string>
     <string name="trackers_anilist_id">AniList Client ID</string>
     <string name="trackers_mal_id">MyAnimeList Client ID</string>
+    <string name="trackers_anilist_import">导入你的 AniList 列表</string>
+    <string name="trackers_mal_import">导入你的 MyAnimeList 列表</string>
+    <string name="trackers_import_hint">只在你要求时读取一次</string>
 </resources>

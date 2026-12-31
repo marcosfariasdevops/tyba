@@ -1,11 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.backup
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.maxMemoryBytes
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.hostAllowed
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.linkDomain
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localDateOf
-import kotlinx.datetime.TimeZone
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
@@ -14,11 +11,11 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.protobuf.ProtoBuf
 import okio.Buffer
+import okio.GzipSink
 import okio.GzipSource
 import okio.IOException
 import okio.buffer
 import okio.use
-import kotlin.math.roundToInt
 
 // why: the unpacked bytes are held whole next to the decoded tree, so the cap follows the heap
 internal val MIHON_MAX_BYTES: Int = minOf(64L * 1024 * 1024, maxMemoryBytes() / 8).toInt()
@@ -47,7 +44,7 @@ internal fun decodeMihonBackup(bytes: ByteArray, maxBytes: Int = MIHON_MAX_BYTES
         throw BackupRejected("Not a Mihon backup", e)
     }
     return try {
-        ProtoBuf.decodeFromByteArray(MBackup.serializer(), raw)
+        ProtoBuf.decodeFromByteArray(MBackup.serializer(), raw).also { if (it.hasAnime) it.animeRepos = animeReposOf(raw) }
     } catch (e: SerializationException) {
         throw BackupRejected("Not a Mihon backup", e)
     } catch (e: IllegalArgumentException) {
@@ -102,55 +99,18 @@ internal fun matchByName(name: String, extensions: List<ExtensionDomains>): Stri
     return extensions.singleOrNull { e -> nameKey(e.name) == key || e.sourceNames.any { nameKey(it) == key } }?.id
 }
 
-/** Tyba's tracker service name for a Mihon tracker id. */
-internal fun trackerService(syncId: Int): String = when (syncId) {
-    1 -> "mal"
-    2 -> "anilist"
-    3 -> "kitsu"
-    4 -> "shikimori"
-    5 -> "bangumi"
-    6 -> "komga"
-    7 -> "mangaupdates"
-    8 -> "kavita"
-    9 -> "suwayomi"
-    else -> "mihon-tracker-$syncId"
+/** [backup] as a Mihon `.tachibk`. */
+@OptIn(ExperimentalSerializationApi::class)
+internal fun encodeMihonBackup(backup: MBackup): ByteArray {
+    val out = Buffer()
+    GzipSink(out).buffer().use { it.write(ProtoBuf.encodeToByteArray(MBackup.serializer(), backup)) }
+    return out.readByteArray()
 }
 
-/** The external id scheme of a tracker (ADR 0006); null for trackers without a known one. */
-internal fun trackerScheme(syncId: Int): String? = trackerService(syncId).takeIf { it == "mal" || it == "anilist" || it == "mangaupdates" }
-
-/** Mihon's status code of MyAnimeList (1) and AniList (2) as a [TrackStatus]; null for any other tracker or code. */
-internal fun trackerStatus(syncId: Int, status: Int): TrackStatus? = when (syncId) {
-    1 -> when (status) {
-        1 -> TrackStatus.CURRENT
-        2 -> TrackStatus.COMPLETED
-        3 -> TrackStatus.PAUSED
-        4 -> TrackStatus.DROPPED
-        6 -> TrackStatus.PLANNED
-        7 -> TrackStatus.REPEATING
-        else -> null
-    }
-
-    2 -> when (status) {
-        1 -> TrackStatus.CURRENT
-        2 -> TrackStatus.COMPLETED
-        3 -> TrackStatus.PAUSED
-        4 -> TrackStatus.DROPPED
-        5 -> TrackStatus.PLANNED
-        6 -> TrackStatus.REPEATING
-        else -> null
-    }
-
-    else -> null
+// why: other apps use these field numbers for something else, which must not refuse a library that reads fine
+@OptIn(ExperimentalSerializationApi::class)
+private fun animeReposOf(raw: ByteArray): List<MRepo> = try {
+    ProtoBuf.decodeFromByteArray(MAnimeRepos.serializer(), raw).let { it.anime + it.oldAnime + it.oldManga }
+} catch (ignored: IllegalArgumentException) {
+    emptyList()
 }
-
-/** A Mihon score on Tyba's 1..100 scale; null for no score, NaN or infinity. */
-internal fun trackerScore(syncId: Int, score: Float): Int? {
-    if (!score.isFinite() || score <= 0f) return null
-    // why: MyAnimeList and most trackers score 0-10, AniList (and any value over 10) is already on 100 points
-    val points = if (syncId == 2 || score > 10f) score else score * 10f
-    return points.roundToInt().coerceIn(1, 100)
-}
-
-/** The ISO date of a Mihon timestamp in [zone]; null for 0 or less. */
-internal fun trackerDate(millis: Long, zone: TimeZone): String? = if (millis <= 0) null else localDateOf(millis, zone).toString()

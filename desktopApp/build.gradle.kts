@@ -7,7 +7,6 @@ plugins {
     id("tyba.jvm")
     id("tyba.kover")
     id("tyba.compose")
-    alias(libs.plugins.kotlin.serialization)
     // why: #715, Compose Hot Reload (:desktopApp:hotRun, on a seeded library through scripts/dev/hot.sh); the catalog pins the release matching the Compose version (docs/build-performance.md)
     alias(libs.plugins.compose.hot.reload)
 }
@@ -39,6 +38,7 @@ val fetchJlibtorrent = Jlibtorrent.DESKTOP[hostTarget]?.let { artifact ->
 
 dependencies {
     implementation(projects.sharedUI)
+    implementation(projects.desktopWebview)
     // why: decodeToSvgPainter draws the window icon, now that loadSvgPainter is deprecated
     implementation(libs.compose.components.resources)
     // why: Compose does not bring the Swing Main dispatcher, so the app crashed at startup
@@ -59,6 +59,8 @@ dependencies {
     // why: ADR 0028, the torrent engine finds its native library on the class path, and jpackage packages only for the host
     fetchJlibtorrent?.let { runtimeOnly(files(it)) }
     testImplementation(projects.testing)
+    // why: a journey puts its own files in the place of the system's picker (LocalFilePick)
+    testImplementation(projects.featureSettings)
     testImplementation(libs.kotlin.test)
     testImplementation(libs.koin.test)
     testImplementation(libs.koin.compose)
@@ -201,8 +203,23 @@ val fetchNatives = natives[hostTarget].orEmpty().mapIndexed { i, (archive, sha, 
         into = layout.buildDirectory.dir("natives/$hostTarget-$i")
     }
 }
+// why: ADR 0031 and ADR 0032, these libraries have no prebuilt release, so each package builds them for its own machine
+val deviceLibraries = listOf("translation", "speech").map { name ->
+    tasks.register<BuildDeviceLibrary>("${name}Library") {
+        library = name
+        target = "desktop"
+        crate = layout.settingsDirectory.dir("sharedLogic/$name")
+        script = layout.settingsDirectory.file("scripts/package/device-library.sh")
+        into = layout.buildDirectory.dir("$name-library")
+    }
+}
+// why: both may have to install the same Rust compiler first, which rustup cannot do twice at once
+deviceLibraries.zipWithNext { first, next -> next.configure { mustRunAfter(first) } }
 val appResources = tasks.register<Sync>("appResources") {
     fetchNatives.forEach { from(it.flatMap { task -> task.into }) }
+    deviceLibraries.forEach { from(it.flatMap { task -> task.into }) }
+    from(layout.settingsDirectory.file("docs/licenses/tinytranslate.txt")) { rename { "TinyTranslate-LICENSE.txt" } }
+    from(layout.settingsDirectory.file("docs/licenses/tinyasr.txt")) { rename { "TinyASR-LICENSE.txt" } }
     into(layout.buildDirectory.dir("app-resources/$hostTarget"))
 }
 tasks.matching { it.name == "prepareAppResources" }.configureEach { dependsOn(appResources) }
@@ -263,6 +280,12 @@ compose.desktop {
                 minimumSystemVersion = "11.0"
                 // why: a macOS package refuses a 0.x version, so the DMG lifts the major to 1
                 packageVersion = numericVersion.replace(Regex("^0\\."), "1.")
+                // why: Compose signs the Apple silicon app ad hoc with the hardened runtime, which opens the microphone only to an app with this entitlement
+                entitlementsFile = layout.settingsDirectory.file("packaging/macos/tyba.entitlements")
+                // why: macOS ends an app that opens the microphone (voice typing) without saying what for
+                infoPlist {
+                    extraKeysRawXml = "<key>NSMicrophoneUsageDescription</key><string>Tyba writes what you say in its text fields, on this device.</string>"
+                }
             }
         }
         // why: #133, the release image drops the unused Compose and icon classes; shrink only, so crash traces stay readable

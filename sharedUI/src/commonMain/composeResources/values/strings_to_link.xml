@@ -1,0 +1,66 @@
+<resources>
+    <string name="to_link_select_found">Select found</string>
+    <string name="to_link_filter_all">All %1$d</string>
+    <string name="to_link_filter_found">Found %1$d</string>
+    <string name="to_link_filter_none">No source %1$d</string>
+    <string name="to_link_found">Found in your extensions (%1$d)</string>
+    <string name="to_link_none">No source yet (%1$d)</string>
+    <string name="to_link_none_note">Tyba looks again when you install an extension. You can also search for one yourself.</string>
+    <string name="to_link_none_note_tap">Tyba looks again when you install an extension. Tap a work to search for it yourself.</string>
+    <string name="to_link_filter_empty">No waiting work matches this filter</string>
+    <string name="to_link_done">Everything has a source</string>
+    <string name="to_link_done_body">Works that an import cannot place wait here. This list leaves Library until then.</string>
+    <string name="to_link_type_series">Series</string>
+    <string name="to_link_of">%1$d of %2$d</string>
+    <string name="to_link_read">%1$d read</string>
+    <string name="to_link_watched">%1$d watched</string>
+    <string name="to_link_from">From %1$s</string>
+    <string name="to_link_same_entry">Same %1$s entry</string>
+    <string name="to_link_same_page">Same page as in %1$s</string>
+    <string name="to_link_imported_as">imported as %1$s</string>
+    <string name="to_link_link">Link</string>
+    <string name="to_link_link_count">Link %1$d</string>
+    <string name="to_link_not_this">Not this one</string>
+    <string name="to_link_not_these">Not these</string>
+    <string name="to_link_other_source">Choose another source</string>
+    <string name="to_link_search">Search</string>
+    <string name="to_link_search_hand">Search by hand</string>
+    <string name="to_link_select">Select</string>
+    <string name="to_link_remove">Remove from the list</string>
+    <string name="to_link_removed">Removed: %1$s</string>
+    <string name="to_link_find_extensions">Find extensions</string>
+    <string name="to_link_choose">Choose a source</string>
+    <string name="to_link_all_types">All types</string>
+    <string name="to_link_no_result">No extension has this work</string>
+    <string name="to_link_no_result_body">Try another title, such as the original one, or install an extension. The work stays in To link.</string>
+    <string name="to_link_failed">Could not search %1$s</string>
+    <string name="to_link_confirm">Link to this work?</string>
+    <string name="to_link_confirm_as">It goes to your library as %1$s.</string>
+    <string name="to_link_confirm_started">started on %1$s</string>
+    <string name="to_link_confirm_finished">finished on %1$s</string>
+    <string name="to_link_confirm_saved">It is in your library already and keeps what it has there. It only gets the score and dates it lacks, and the progress past its own.</string>
+    <plurals name="to_link_looking">
+        <item quantity="one">Looking in %1$d extension · %2$d of %3$d</item>
+        <item quantity="other">Looking in %1$d extensions · %2$d of %3$d</item>
+    </plurals>
+    <plurals name="to_link_other_sources">
+        <item quantity="one">%1$d other source</item>
+        <item quantity="other">%1$d other sources</item>
+    </plurals>
+    <plurals name="to_link_linked">
+        <item quantity="one">%1$d work linked</item>
+        <item quantity="other">%1$d works linked</item>
+    </plurals>
+    <plurals name="to_link_refused">
+        <item quantity="one">%1$d work moved to No source yet</item>
+        <item quantity="other">%1$d works moved to No source yet</item>
+    </plurals>
+    <plurals name="to_link_marks_watched">
+        <item quantity="one">%1$d episode is marked as watched.</item>
+        <item quantity="other">%1$d episodes are marked as watched.</item>
+    </plurals>
+    <plurals name="to_link_marks_read">
+        <item quantity="one">%1$d chapter is marked as read.</item>
+        <item quantity="other">%1$d chapters are marked as read.</item>
+    </plurals>
+</resources>

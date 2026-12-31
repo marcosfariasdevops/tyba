@@ -1,0 +1,121 @@
+<resources>
+    <string name="import_title">Importar do %1$s</string>
+    <string name="import_report_title">Importação do %1$s</string>
+    <string name="import_action">Importar</string>
+    <string name="import_note">O que já está aqui fica: o arquivo é somado, e importar duas vezes não muda nada.</string>
+    <string name="import_note_lists">O que já está aqui fica: as listas são somadas, e importar duas vezes não muda nada.</string>
+    <string name="import_from_account">Da conta de %1$s</string>
+    <string name="import_comes">O que vem com cada obra</string>
+    <string name="import_comes_hint">Status, nota, progresso, datas, quantas vezes você repetiu e as suas notas</string>
+    <string name="import_lists_title">Importar suas listas</string>
+    <string name="import_lists_note">A importação lê suas listas uma vez e não envia nada. Não é uma sincronização: o que mudar lá depois não vem sozinho.</string>
+    <string name="import_lists_account">Da sua conta</string>
+    <string name="import_lists_connect_first">Conecte primeiro</string>
+    <string name="import_lists_file">De um arquivo</string>
+    <string name="import_lists_file_mal">A lista que você exporta no site</string>
+    <string name="import_lists_connect">Conecte o %1$s para ler suas listas</string>
+    <string name="import_lists_connect_id">Na primeira vez, é preciso um ID seu, criado no site. O Tyba mostra como e depois volta para cá.</string>
+    <string name="import_lists_connect_sends">Enquanto estiver conectado, o Tyba também envia para lá as obras que você vincular. Você pode desconectar depois da importação.</string>
+    <string name="import_lists_file_free">Um arquivo não precisa de conta.</string>
+    <string name="import_lists_use_file">Usar um arquivo</string>
+    <string name="import_lists_reading">Lendo as listas de %1$s. Nada foi adicionado ainda.</string>
+    <string name="import_lists_next">A seguir</string>
+    <string name="import_lists_failed">Não foi possível ler as listas no %1$s: %2$s. Nada foi adicionado.</string>
+    <string name="import_lists_again">Tentar de novo</string>
+    <string name="import_lists_signed_out">O %1$s desconectou o Tyba, então não foi possível ler as listas. Nada foi adicionado.</string>
+    <string name="import_lists_connect_again">Conectar de novo</string>
+    <string name="import_lists_empty">Suas listas no %1$s estão vazias</string>
+    <string name="import_kinds">O que importar</string>
+    <string name="import_kind_progress">Progresso</string>
+    <string name="import_sources">Fontes necessárias</string>
+    <string name="import_sources_hint">Nenhuma extensão instalada abre estes sites. Importe o resto agora e tente estes de novo quando instalar uma.</string>
+    <string name="import_find_extensions">Buscar extensões</string>
+    <string name="import_not_imported">Não importados (%1$d)</string>
+    <string name="import_and_more">e mais %1$d</string>
+    <string name="import_reason_no_source">Sem extensão para o site</string>
+    <string name="import_reason_not_recognised">A extensão não reconhece o link</string>
+    <string name="import_reason_failed">A extensão falhou no link</string>
+    <string name="import_reason_kept_here">Aqui está na lista oposta, Curtidos ou Não curtidos</string>
+    <string name="import_nothing">O arquivo não tem nada para importar</string>
+    <string name="import_result">Importados %1$d, já estavam aqui %2$d, não importados %3$d</string>
+    <string name="import_card_hint">Instale uma extensão para os sites e tente de novo</string>
+    <string name="import_see_report">Ver o relatório</string>
+    <string name="import_dismiss">Dispensar</string>
+    <string name="import_open_to_link">Abrir A vincular</string>
+    <plurals name="import_imported">
+        <item quantity="one">%1$d importado</item>
+        <item quantity="other">%1$d importados</item>
+    </plurals>
+    <plurals name="import_merged">
+        <item quantity="one">%1$d já estava aqui</item>
+        <item quantity="other">%1$d já estavam aqui</item>
+    </plurals>
+    <plurals name="import_left">
+        <item quantity="one">%1$d não importado</item>
+        <item quantity="other">%1$d não importados</item>
+    </plurals>
+    <plurals name="import_channels">
+        <item quantity="one">%1$d canal</item>
+        <item quantity="other">%1$d canais</item>
+    </plurals>
+    <plurals name="import_groups">
+        <item quantity="one">%1$d grupo</item>
+        <item quantity="other">%1$d grupos</item>
+    </plurals>
+    <plurals name="import_items">
+        <item quantity="one">%1$d item</item>
+        <item quantity="other">%1$d itens</item>
+    </plurals>
+    <plurals name="import_playlists">
+        <item quantity="one">%1$d playlist</item>
+        <item quantity="other">%1$d playlists</item>
+    </plurals>
+    <plurals name="import_watched">
+        <item quantity="one">%1$d item assistido</item>
+        <item quantity="other">%1$d itens assistidos</item>
+    </plurals>
+    <plurals name="import_started">
+        <item quantity="one">%1$d item começado</item>
+        <item quantity="other">%1$d itens começados</item>
+    </plurals>
+    <plurals name="import_queued">
+        <item quantity="one">%1$d item na fila</item>
+        <item quantity="other">%1$d itens na fila</item>
+    </plurals>
+    <plurals name="import_entries">
+        <item quantity="one">%1$d entrada</item>
+        <item quantity="other">%1$d entradas</item>
+    </plurals>
+    <plurals name="import_unreadable">
+        <item quantity="one">%1$d linha do arquivo não pôde ser lida</item>
+        <item quantity="other">%1$d linhas do arquivo não puderam ser lidas</item>
+    </plurals>
+    <plurals name="import_waiting">
+        <item quantity="one">%1$d entrada espera uma extensão que abra o site. Instale uma e tente de novo.</item>
+        <item quantity="other">%1$d entradas esperam uma extensão que abra o site. Instale uma e tente de novo.</item>
+    </plurals>
+    <plurals name="import_failed">
+        <item quantity="one">%1$d entrada falhou. Outra tentativa pode trazê-la.</item>
+        <item quantity="other">%1$d entradas falharam. Outra tentativa pode trazê-las.</item>
+    </plurals>
+    <plurals name="import_card">
+        <item quantity="one">%1$d entrada do arquivo do %2$s ainda não entrou</item>
+        <item quantity="other">%1$d entradas do arquivo do %2$s ainda não entraram</item>
+    </plurals>
+    <plurals name="import_to_link">
+        <item quantity="one">%1$d a vincular</item>
+        <item quantity="other">%1$d a vincular</item>
+    </plurals>
+    <plurals name="import_works">
+        <item quantity="one">%1$d obra</item>
+        <item quantity="other">%1$d obras</item>
+    </plurals>
+    <plurals name="import_to_link_waiting">
+        <item quantity="one">%1$d obra ainda não tem fonte. Ela espera na Biblioteca, com o status, a nota, o progresso e as datas.</item>
+        <item quantity="other">%1$d obras ainda não têm fonte. Elas esperam na Biblioteca, com o status, a nota, o progresso e as datas.</item>
+    </plurals>
+    <plurals name="import_to_link_found">
+        <item quantity="one">%1$d foi encontrada nas suas extensões.</item>
+        <item quantity="other">%1$d foram encontradas nas suas extensões.</item>
+    </plurals>
+</resources>

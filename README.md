@@ -100,7 +100,7 @@ Some features are not on iOS yet: [Platforms](docs/platforms.md) lists them.
 | | Smart playlists | Collect matching items from your feed by channel, type, title and duration; playlist folders work as tags |
 | | Media links | Join channels and series from any source into one page, such as a creator's channels or a series and its comic adaptation; a duplicate counts as watched once |
 | | Tracking lists | In progress, Planned, Completed and more, with score and progress; pushed to AniList and MyAnimeList when you sign in |
-| | Import and backup | Import OPML, YouTube Takeout, FreeTube, NewPipe and Mihon; backup by section, optionally encrypted, with optional auto-backup |
+| | Import and backup | Import OPML, YouTube Takeout, FreeTube, NewPipe, LibreTube, AntennaPod, Mihon, Aniyomi and Kotatsu, and your anime and manga lists from a MyAnimeList file or an AniList or MyAnimeList account; export subscriptions as OPML, YouTube CSV or NewPipe JSON, comics to Mihon, and anime and manga lists as MyAnimeList XML; backup by section, optionally encrypted, with optional auto-backup |
 | Player | Skip segments | SponsorBlock and AniSkip, plus segments from extensions |
 | | Titles and ratings | DeArrow titles and thumbnails, Return YouTube Dislike counts |
 | | Controls | Chapters, seek-bar frame previews, speed from 0.25× to 3×, A–B loop, volume boost to 200%, touch gestures, keyboard shortcuts |
@@ -133,7 +133,7 @@ The official repository holds no scraper: nothing that works around a paywall, D
 
 ## Build from source
 
-Requires JDK 25 and the Android SDK (`local.properties` with `sdk.dir`).
+Requires JDK 25, the Android SDK (`local.properties` with `sdk.dir`) and its NDK for the APK, and [Rust](https://rustup.rs).
 
 ```sh
 ./gradlew :desktopApp:run             # desktop app
@@ -145,7 +145,7 @@ TYBA_APPIMAGE_DEPS=1 sh scripts/package/appimage.sh tyba.AppImage   # on Ubuntu 
 
 The Flatpak build requires `org.flatpak.Builder`; it installs the `org.gnome.Platform//51` runtime and `org.gnome.Sdk//51` from Flathub. The Windows MSI and the macOS DMG are built on their own OS; Gradle downloads the WiX toolset the MSI needs.
 
-`./gradlew :harness:installDist` builds `tyba-harness`, which records and replays an extension's HTTP traffic and signs a repository's `index.json`.
+`./gradlew :harness:installDist` builds `tyba-harness`, which records and replays an extension's HTTP traffic and WebView pages, and signs a repository's `index.json`.
 
 ## Documentation
 

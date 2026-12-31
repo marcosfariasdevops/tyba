@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.browse
 
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
 import io.gitlab.marcosfariasdev.tyba.extensionapi.FeedSection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Page
@@ -22,6 +23,9 @@ public interface BrowseRepository {
 
     /** One page of the feed section [section] of [source] (one of [sections]); an empty [section] is an extension's only feed. */
     public suspend fun sectionPage(source: String, section: String, cursor: String? = null, sourceId: String? = null): Page<Item>
+
+    /** What [source] says of its item [itemId], for a page of the item's own; throws when the source fails. */
+    public suspend fun detail(source: String, itemId: String, sourceId: String? = null): Detail
 
     /**
      * Searches [sources] (source keys; a plain extension id is one) in parallel. [cursors] null = first page from every source; otherwise only the sources in [cursors], each from its cursor.

@@ -8,9 +8,14 @@
     <string name="data_choose_folder">Escolher pasta</string>
     <string name="data_turn_off">Desativar</string>
     <string name="data_last_backup">Último backup: %1$s</string>
-    <string name="data_import_result">Adicionadas %1$d, já seguidas %2$d, grupos %3$d, ignoradas %4$d</string>
     <string name="data_unknown_type">Tipo de arquivo desconhecido</string>
     <string name="data_exported">Exportado</string>
+    <string name="data_export_all">Todas as inscrições</string>
+    <plurals name="data_exported_channels">
+        <item quantity="one">%1$d canal exportado</item>
+        <item quantity="other">%1$d canais exportados</item>
+    </plurals>
+    <string name="data_exported_left_out">%1$d de fora: só canais do YouTube cabem neste arquivo</string>
     <string name="data_backed_up">Backup salvo</string>
     <string name="data_restored">Backup restaurado</string>
     <string name="data_folder_set">Pasta salva</string>

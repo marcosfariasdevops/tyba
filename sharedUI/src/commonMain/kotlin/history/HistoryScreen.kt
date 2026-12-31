@@ -192,6 +192,7 @@ private fun HistoryContent(state: HistoryUiState, query: String, filters: FacetF
     val entries = state.entries
     val density = state.density
     var confirmClear by remember { mutableStateOf(false) }
+    var room by remember { mutableStateOf<Dp?>(null) }
     val gridState = rememberLazyGridState()
     ScrollToTopOnReselect(LibraryRoute, gridState)
 
@@ -204,7 +205,7 @@ private fun HistoryContent(state: HistoryUiState, query: String, filters: FacetF
             search = if (showStats) null else search.spec(stringResource(Res.string.history_search)),
             scroll = scroll,
         ) {
-            HistoryActions(state, width, events) { confirmClear = true }
+            HistoryActions(state, room ?: width, events) { confirmClear = true }
         }
         if (showStats) {
             Column(Modifier.fillMaxSize().barScroll(scroll)) {
@@ -216,7 +217,7 @@ private fun HistoryContent(state: HistoryUiState, query: String, filters: FacetF
             return@Column
         }
         val installed = state.sources.installed.orEmpty()
-        FacetFilteredList(filters, state.filter, width, "history", name = { facetName(it, installed) }) { mainWidth ->
+        FacetFilteredList(filters, state.filter, width, "history", name = { facetName(it, installed) }, onRoom = { room = it }) { mainWidth ->
             // why: only the list moves the bar; the editor's pane scrolling it away would change the pane's own height under the scroll
             Column(Modifier.fillMaxSize().barScroll(scroll)) {
                 if (state.paused) PausedNotice()

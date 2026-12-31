@@ -21,6 +21,7 @@ import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.ClosedCaption
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.MoreVert
@@ -115,6 +116,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_pin
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_resume
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_resume_all
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_retry
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_subtitles
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_unpin
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.ai_text_done
@@ -166,7 +168,7 @@ internal fun ItemDownloadRow(e: DownloadEntry, shown: MediaItemUi?, layout: RowL
         progress = RowProgress.of(e),
         layout = layout,
         blurred = blurred,
-        primary = if (done) play else rowActions(e).primary?.let { rowAction(it, e, events) },
+        primary = if (done) play else rowActions(e).primary?.let { rowAction(it, e, events, blurred) },
         onClick = play.takeIf { done },
         menu = { open, close -> ItemDownloadMenu(e, item, events, open, close, blurred) },
         modifier = modifier,
@@ -209,13 +211,13 @@ private fun SeriesDownloadRow(s: SeriesDownloads, items: Map<String, MediaItemUi
         progress = if (alone == null) s.arrived?.let { RowProgress(it) } else RowProgress.of(alone),
         layout = layout,
         blurred = visibility == ContentVisibility.BLUR,
-        primary = if (alone == null) bulkRowAction(s.rows, events.series) ?: play else rowActions(alone).primary?.let { rowAction(it, alone, events.row) } ?: play,
+        primary = if (alone == null) bulkRowAction(s.rows, events.series) ?: play else rowActions(alone).primary?.let { rowAction(it, alone, events.row, visibility == ContentVisibility.BLUR) } ?: play,
         onClick = open,
         menu = { expanded, close ->
             if (alone == null) {
                 DropdownMenu(expanded, close) { SeriesMenu(s, play.takeIf { bulkAction(s.rows) != null }, open, events, onOpen, close) }
             } else {
-                ItemDownloadMenu(alone, item, events.row, expanded, close)
+                ItemDownloadMenu(alone, item, events.row, expanded, close, visibility == ContentVisibility.BLUR)
             }
         },
         modifier = modifier,
@@ -248,7 +250,7 @@ internal fun bulkRowAction(rows: List<DownloadEntry>, events: SeriesEvents): Ite
 
 /** What [a] is called on a row and does to [e]. */
 @Composable
-internal fun rowAction(a: DownloadAction, e: DownloadEntry, events: RowEvents): ItemAction {
+internal fun rowAction(a: DownloadAction, e: DownloadEntry, events: RowEvents, blurred: Boolean): ItemAction {
     val resume = { events.onResume(e) }
     return when (a) {
         DownloadAction.PAUSE -> ItemAction(stringResource(Res.string.downloads_pause), Icons.Default.Pause) { events.onPause(e) }
@@ -258,6 +260,7 @@ internal fun rowAction(a: DownloadAction, e: DownloadEntry, events: RowEvents): 
         DownloadAction.CANCEL -> ItemAction(stringResource(CoreRes.string.common_cancel), Icons.Default.Close) { events.onCancel(e) }
         DownloadAction.DELETE -> ItemAction(stringResource(CoreRes.string.common_delete), Icons.Default.Delete) { events.onAskDelete(e) }
         DownloadAction.PIN -> ItemAction(stringResource(Res.string.downloads_pin), Icons.Default.PushPin) { events.onPin(e, true) }
+        DownloadAction.SUBTITLES -> ItemAction(stringResource(Res.string.downloads_subtitles), Icons.Default.ClosedCaption) { events.onSubtitles(e, blurred) }
         DownloadAction.UNPIN -> ItemAction(stringResource(Res.string.downloads_unpin), Icons.Outlined.PushPin) { events.onPin(e, false) }
     }
 }
@@ -265,7 +268,7 @@ internal fun rowAction(a: DownloadAction, e: DownloadEntry, events: RowEvents): 
 @Composable
 private fun ItemDownloadMenu(e: DownloadEntry, item: PlayItem, events: RowEvents, open: Boolean, onDismiss: () -> Unit, blurred: Boolean = false) {
     // why: queueing needs the file
-    ItemMenu(open, onDismiss, item, events.menu, rowActions(e).menu.map { rowAction(it, e, events) }, queueActions = e.status == DownloadStatus.DONE, blurred = blurred)
+    ItemMenu(open, onDismiss, item, events.menu, rowActions(e).menu.map { rowAction(it, e, events, blurred) }, queueActions = e.status == DownloadStatus.DONE, blurred = blurred)
 }
 
 /** The menu of a series' row; [play] is there while the row's button does something else. */

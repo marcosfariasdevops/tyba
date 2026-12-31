@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.startup
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.RefreshResult
+import kotlinx.coroutines.flow.first
 
 /** Something start-up wants the user told. */
 public sealed interface StartupNotice {

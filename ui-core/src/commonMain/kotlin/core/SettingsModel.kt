@@ -3,12 +3,18 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.core
 import androidx.compose.runtime.Composable
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.BackupSection
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.ImportOutcome
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.MalExport
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.MihonExport
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.OpenedImport
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.RestoreMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.RestorePreview
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.RestoreResult
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.SubscriptionsExport
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Group
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.HiddenWord
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadLocation
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.iconBytes
@@ -110,9 +116,29 @@ interface SettingsModel {
 
     suspend fun setLinkDomainTrusted(domain: String, trusted: Boolean)
 
+    /** What the picked file [name] is, and what another app's file holds; writes nothing. */
+    suspend fun openImport(name: String, bytes: ByteArray): OpenedImport
+
+    /** Opens a backup of this app, which [openImport] told apart. */
     suspend fun openFile(name: String, bytes: ByteArray): ImportOutcome
 
-    suspend fun exportOpml(): String
+    /** The user's groups, one of which an export of subscriptions can hold alone. */
+    fun userGroups(): Flow<List<Group>>
+
+    /** The subscriptions of [group], or all of them for null, as OPML. */
+    suspend fun exportOpml(group: Long?): String
+
+    /** The YouTube channels of [group], or of all subscriptions for null, as the CSV of YouTube Takeout. */
+    suspend fun exportYouTubeCsv(group: Long?): SubscriptionsExport
+
+    /** The YouTube channels of [group], or of all subscriptions for null, as NewPipe's JSON. */
+    suspend fun exportNewPipeJson(group: Long?): SubscriptionsExport
+
+    /** The saved comics as a Mihon backup, those of each status in the category that [listNames] names. */
+    suspend fun exportMihon(listNames: Map<TrackStatus, String>): MihonExport
+
+    /** The saved manga when [comics], else the anime, as a MyAnimeList XML list. */
+    suspend fun exportMal(comics: Boolean): MalExport
 
     suspend fun export(sections: Set<BackupSection>, password: String?): ByteArray
 

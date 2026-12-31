@@ -111,8 +111,11 @@ class Navigator(
     }
 
     /** Shows the Library on its Downloads. */
-    fun openDownloads() {
-        libraryFocus = LibrarySection.DOWNLOADS
+    fun openDownloads() = openLibrary(LibrarySection.DOWNLOADS)
+
+    /** Shows the Library on [section]. */
+    fun openLibrary(section: LibrarySection) {
+        libraryFocus = section
         collapsing { select(Destination.Library) }
     }
 
@@ -137,6 +140,7 @@ class Navigator(
     fun openTelegramChannels() = open(TelegramChannelsRoute, singleTop = true)
     fun openChannel(r: ChannelRoute) = open(r)
     fun openSeries(r: SeriesRoute) = open(r)
+    fun openFilm(r: FilmRoute) = open(r)
 
     /** A followed channel's page, or a followed series' (ADR 0019). */
     fun openSubscription(sub: Subscription) = if (sub.kind == SubscriptionKind.SERIES) openSeries(SeriesRoute(sub.source, sub.creatorId, sub.name, sub.avatar)) else openChannel(ChannelRoute(sub.source, sub.creatorId, sub.name, sub.avatar))

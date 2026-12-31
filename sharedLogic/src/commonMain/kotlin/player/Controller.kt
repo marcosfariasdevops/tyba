@@ -27,6 +27,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.PartRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.Opening
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.Progress
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.markedBy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.locale.deviceLanguage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.Pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.PlaybackAsk
@@ -216,9 +217,16 @@ public class PlayerController internal constructor(
     private val _notices = MutableSharedFlow<PlayerNotice>(extraBufferCapacity = 16)
     public val notices: SharedFlow<PlayerNotice> = _notices
 
+    private val translated = TranslatedSubtitles(
+        SubtitleHost(engine, nowPlaying, parts.contentGate, streamRepository::captionLines, wanted = { session?.takeIf { it.captions == null }?.subtitleLanguage }, onGone = ::showOwnSubtitles),
+        parts.subtitles,
+        subtitleDir,
+        ioDispatcher,
+    )
+
     /** The controls' state; null while nothing plays. */
     public val controls: StateFlow<ControlState?> =
-        combine(nowPlaying, engine.state, prefs.prefState(KeptLanguagesPref).map { keptLanguagesFor(it, systemLanguage()) }, prefs.prefState(OpenSubtitleGroupsPref)) { np, s, read, open -> np?.let { controlState(it, s, read).copy(openSubtitleGroups = open) } }
+        combine(nowPlaying, engine.state, prefs.prefState(KeptLanguagesPref).map { keptLanguagesFor(it, systemLanguage()) }, prefs.prefState(OpenSubtitleGroupsPref), translated.state) { np, s, read, open, ai -> np?.let { controlState(it, s, read, ai).copy(openSubtitleGroups = open) } }
             .stateIn(scope, SharingStarted.Eagerly, null)
 
     private val navigation = Navigation(navigationSource)
@@ -325,6 +333,7 @@ public class PlayerController internal constructor(
                 .collect { engine.setSubtitleAppearance(it) }
         }
         scope.launch { engine.state.collect { guarded { onState(it) } } }
+        scope.launch { guarded { translated.run() } }
         scope.launch { patience.stalls(nowPlaying, engine.state).collect { guarded { onStall() } } }
         scope.launch { engine.events.collect { guarded { onEvent(it) } } }
         scope.launch { combine(nowPlaying, engine.state) { np, s -> np != null && !s.ended }.distinctUntilChanged().collect { tunnelControl.playbackActive(it) } }
@@ -622,6 +631,7 @@ public class PlayerController internal constructor(
         engine.pause()
         letGo()
         dropLateDetail()
+        translated.clear()
         _abLoop.value = AbLoop()
         abLoopWaitingForReturn = false
         engine.setSubtitleDelay(0L)
@@ -680,7 +690,7 @@ public class PlayerController internal constructor(
             apply(s, source, playWhenLoaded)
             entry = if (r.partIndex == null && r.detail?.parts.isNullOrEmpty()) r.detail?.item?.entry ?: item.entry else null
             // why: history rows store the entry of the item; a source may name it in detail() only
-            val shown = if (entry != null && item.entry == null) item.copy(entry = entry) else item
+            val shown = item.markedBy(r.detail).let { if (entry != null && it.entry == null) it.copy(entry = entry) else it }
             failedStart = null
             _nowPlaying.value = NowPlaying(
                 item = shown, loading = false, error = null, errorCause = null, detail = r.detail, streams = streams, live = p.live,
@@ -736,7 +746,7 @@ public class PlayerController internal constructor(
         }
         val np = _nowPlaying.value ?: return
         val entry = detail.item.entry ?: np.item.entry
-        val shown = np.item.copy(entry = entry)
+        val shown = np.item.markedBy(detail).copy(entry = entry)
         _nowPlaying.value = np.copy(item = shown, detail = detail, entryRef = entry)
         updateNavigation()
         entry?.let { loadEntries(shown, it) }
@@ -782,6 +792,7 @@ public class PlayerController internal constructor(
         s.loaded(source.startMillis)
         s.playedUrls = listOfNotNull(source.url, source.audioUrl)
         engine.load(source.copy(relay = s.relay, servedBy = arriving?.server))
+        translated.loaded()
         engine.setSpeed(s.speed)
         meantToPlay = play && !following
         if (meantToPlay) engine.play() else engine.pause()
@@ -1104,9 +1115,10 @@ public class PlayerController internal constructor(
     /** Shows captions [trackId] (null: off) and remembers its language for the next items. */
     public fun selectSubtitle(trackId: String?) {
         engine.selectSubtitle(trackId)
+        leaveTranslated()
         val s = session ?: return
         s.autoPicked = null
-        val tracks = engine.state.value.subtitleTracks
+        val tracks = engine.state.value.ownSubtitles
         val track = tracks.firstOrNull { it.id == trackId }
         val language = track?.language.orEmpty()
         s.subtitleLanguage = language
@@ -1134,6 +1146,7 @@ public class PlayerController internal constructor(
         val own = subtitleTrack(engine.state.value, language)
         if (own != null && np.subtitleTranslation != language) return selectSubtitle(own.id)
         if (translatedSubtitle(streams, language, null) == null) return
+        leaveTranslated()
         s.subtitleLanguage = language
         s.captions = null
         scope.launch { prefs.set(SubtitlesLanguagePref, language) }
@@ -1153,15 +1166,58 @@ public class PlayerController internal constructor(
         }
     }
 
-    /** `c`: captions off, or on in the remembered language (else the first track). */
+    /**
+     * Shows the subtitles that AI makes of what plays ([ControlState.ai]) as soon as the first of them is there, and remembers their language; asked for again, it tries again
+     * what failed. [from] is the language of what is said, which the person named where the source does not say it.
+     */
+    public fun translateSubtitlesWithAi(from: String? = null) {
+        val s = session ?: return
+        val language = translated.state.value?.target ?: return
+        s.translatedOff = false
+        s.autoPicked = null
+        s.subtitleLanguage = language
+        s.captions = null
+        scope.launch { prefs.set(SubtitlesLanguagePref, language) }
+        keepForSeries(::seriesSubtitlesPref, language)
+        keepForSeries(::seriesSubtitleTrackPref, null)
+        translated.pick(from)
+        engine.state.value.aiTrack?.let { showTranslated(s, it) }
+    }
+
+    private fun showTranslated(s: PlaybackSession, track: Track) {
+        val es = engine.state.value
+        es.ownSubtitles.firstOrNull { it.id == es.selectedSubtitle }?.let { s.beforeTranslated = CaptionsPick.of(it, es.ownSubtitles) }
+        s.translatedTrack = track.id
+        engine.selectSubtitle(track.id)
+    }
+
+    /** Other subtitles than the ones by AI are picked, or none. */
+    private fun leaveTranslated() {
+        translated.leave()
+        session?.translatedOff = false
+    }
+
+    private fun showOwnSubtitles() {
+        val es = engine.state.value
+        val own = subtitleTrack(es) ?: session?.beforeTranslated?.among(es.ownSubtitles) ?: unnamedTrack(es)
+        engine.selectSubtitle(own?.id)
+        session?.autoPicked = own?.id
+    }
+
+    /** `c`: captions off, or on as they were turned off: the ones by AI, else in the remembered language (else the first track). */
     public fun toggleSubtitles() {
         val s = engine.state.value
-        selectSubtitle(if (s.selectedSubtitle != null) null else (subtitleTrack(s) ?: s.subtitleTracks.firstOrNull())?.id)
+        val on = s.selectedSubtitle != null || translated.selected
+        val again = !on && session?.translatedOff == true && translated.state.value?.let { it.providerId != null && it.need == null } == true
+        if (again) return translateSubtitlesWithAi()
+        val byAi = translated.selected
+        selectSubtitle(if (on) null else (subtitleTrack(s) ?: s.ownSubtitles.firstOrNull())?.id)
+        session?.translatedOff = on && byAi
     }
 
     private fun subtitleTrack(s: EngineState, language: String? = session?.subtitleLanguage): Track? {
         val want = primary(language.orEmpty()).orEmpty().ifEmpty { return null }
-        val matches = s.subtitleTracks.filter { primary(it.language) == want }
+        val matches = s.ownSubtitles.filter { primary(it.language) == want }
         // why: the translated track is added last; once loaded it is the one asked for
         if (_nowPlaying.value?.subtitleTranslation?.let(::primary) == want) return matches.lastOrNull()
         return session?.captions?.takeIf { primary(it.language) == want }?.among(matches)
@@ -1169,7 +1225,7 @@ public class PlayerController internal constructor(
     }
 
     /** The captions without a language picked in this session, after a reload or a retry. */
-    private fun unnamedTrack(s: EngineState): Track? = session?.captions?.takeIf { it.language.isEmpty() }?.among(s.subtitleTracks)
+    private fun unnamedTrack(s: EngineState): Track? = session?.captions?.takeIf { it.language.isEmpty() }?.among(s.ownSubtitles)
 
     public fun acceptSkip(segment: Segment): Unit = seekTo((segment.endSeconds * 1000).toLong())
     public fun undoSkip(segment: Segment): Unit = seekTo((segment.startSeconds * 1000).toLong())
@@ -1294,6 +1350,7 @@ public class PlayerController internal constructor(
         saveSession()
         failedStart = null
         session = null
+        translated.clear()
         _abLoop.value = AbLoop()
         abLoopWaitingForReturn = false
         engine.setSubtitleDelay(0L)
@@ -1330,7 +1387,11 @@ public class PlayerController internal constructor(
         }
         val segmentActions = if (watch == null || (watch.isHost && sameItem(np.item, watch.state.value?.item))) actions else emptyMap()
         val t = s.tick(es, clock(), np.live, np.segments, segmentActions)
-        if (t.pickCaptions) {
+        val byAi = es.aiTrack?.takeIf { translated.selected }
+        if (byAi != null) {
+            // why: the engine has it after each load again, and may give it another id with its new lines
+            if (byAi.id != s.translatedTrack) showTranslated(s, byAi)
+        } else if (t.pickCaptions) {
             (subtitleTrack(es) ?: unnamedTrack(es))?.let {
                 engine.selectSubtitle(it.id)
                 s.autoPicked = it.id

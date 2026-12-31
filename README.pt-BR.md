@@ -104,7 +104,7 @@ Alguns recursos ainda não existem no iOS: a lista está em [Plataformas](docs/p
 | | Playlists inteligentes | Reúnem itens do seu feed por canal, tipo, título e duração; as pastas de playlist funcionam como tags |
 | | Links de mídia | Juntam canais e séries de qualquer fonte em uma página, como os canais de um criador ou uma série e sua adaptação em quadrinhos; um duplicado conta como assistido uma vez |
 | | Listas de acompanhamento | Em andamento, Planejado, Concluído e mais, com nota e progresso; enviadas ao AniList e ao MyAnimeList quando você entra na conta |
-| | Importação e backup | Importe OPML, YouTube Takeout, FreeTube, NewPipe e Mihon; backup por seção, com criptografia opcional e backup automático opcional |
+| | Importação e backup | Importe OPML, YouTube Takeout, FreeTube, NewPipe, LibreTube, AntennaPod, Mihon, Aniyomi e Kotatsu, e suas listas de animes e mangás de um arquivo do MyAnimeList ou de uma conta do AniList ou do MyAnimeList; exporte inscrições como OPML, CSV do YouTube ou JSON do NewPipe, quadrinhos para o Mihon e listas de animes e mangás como XML do MyAnimeList; backup por seção, com criptografia opcional e backup automático opcional |
 | Player | Pular trechos | SponsorBlock e AniSkip, além de trechos vindos de extensões |
 | | Títulos e avaliações | Títulos e miniaturas do DeArrow, contagens do Return YouTube Dislike |
 | | Controles | Capítulos, pré-visualização de quadros na barra de progresso, velocidade de 0,25× a 3×, repetição A–B, aumento de volume até 200%, gestos de toque, atalhos de teclado |
@@ -141,7 +141,7 @@ O repositório oficial não tem scrapers: nada que contorne paywall, DRM ou logi
 
 ## Compilar a partir do código-fonte
 
-Precisa do JDK 25 e do Android SDK (`local.properties` com `sdk.dir`).
+Precisa do JDK 25, do Android SDK (`local.properties` com `sdk.dir`), com o NDK para o APK, e do [Rust](https://rustup.rs).
 
 ```sh
 ./gradlew :desktopApp:run             # app desktop
@@ -153,7 +153,7 @@ TYBA_APPIMAGE_DEPS=1 sh scripts/package/appimage.sh tyba.AppImage   # no Ubuntu 
 
 O build do Flatpak precisa do `org.flatpak.Builder`; ele instala do Flathub o runtime `org.gnome.Platform//51` e o `org.gnome.Sdk//51`. O MSI de Windows e o DMG de macOS são gerados no próprio sistema; o Gradle baixa o WiX de que o MSI precisa.
 
-`./gradlew :harness:installDist` gera o `tyba-harness`, que grava e reproduz o tráfego HTTP de uma extensão e assina o `index.json` de um repositório.
+`./gradlew :harness:installDist` gera o `tyba-harness`, que grava e reproduz o tráfego HTTP e as páginas WebView de uma extensão e assina o `index.json` de um repositório.
 
 <a id="documentation"></a>
 

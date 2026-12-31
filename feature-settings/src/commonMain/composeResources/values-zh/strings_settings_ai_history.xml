@@ -8,6 +8,8 @@
     <string name="ai_history_delete_confirm">删除此翻译？</string>
     <string name="ai_history_delete_title_body">已保存的文本也会被删除。再次翻译之前，标题将以%1$s显示。</string>
     <string name="ai_history_delete_description_body">已保存的文本也会被删除。再次翻译之前，简介将以%1$s显示。</string>
+    <string name="ai_history_delete_comment_body">已保存的文本也会被删除。再次翻译之前，评论将以%1$s显示。</string>
+    <string name="ai_history_delete_subtitle_body">已保存的文本也会被删除。再次翻译之前，字幕将以%1$s显示。</string>
     <string name="ai_history_select">选择一条翻译，查看其文本和生成方式。</string>
     <string name="ai_history_error">无法读取历史记录</string>
     <string name="ai_history_error_body">你的翻译仍在此设备上。请重试，或在“诊断”中查看问题所在。</string>
@@ -24,8 +26,12 @@
     <string name="ai_history_translation">译文</string>
     <string name="ai_history_title">标题</string>
     <string name="ai_history_description">简介</string>
+    <string name="ai_history_comment">评论</string>
+    <string name="ai_history_subtitle">字幕</string>
     <string name="ai_history_title_translation">标题翻译</string>
     <string name="ai_history_description_translation">简介翻译</string>
+    <string name="ai_history_comment_translation">评论翻译</string>
+    <string name="ai_history_subtitle_translation">字幕翻译</string>
     <string name="ai_history_provider">提供商</string>
     <string name="ai_history_model">模型</string>
     <string name="ai_history_key">密钥</string>

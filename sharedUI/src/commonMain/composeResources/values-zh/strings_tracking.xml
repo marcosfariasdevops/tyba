@@ -88,6 +88,9 @@
     <plurals name="tracking_count_works">
         <item quantity="other">%1$d 部作品</item>
     </plurals>
+    <plurals name="tracking_count_films">
+        <item quantity="other">%1$d 部电影</item>
+    </plurals>
     <plurals name="tracking_count_series">
         <item quantity="other">%1$d 部剧集</item>
     </plurals>

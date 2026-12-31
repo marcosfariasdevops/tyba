@@ -4,30 +4,27 @@ import androidx.room.deferredTransaction
 import androidx.room.immediateTransaction
 import androidx.room.useReaderConnection
 import androidx.room.useWriterConnection
-import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.UrlKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingContained
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ExternalId
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ExternalIdOrigin
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PendingProgress
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackerRecord
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.key
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.row
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.tagList
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGatekeeper
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceCalls
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.compareRepos
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parsedManifest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.failed
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.normalizeFeedUrl
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupedSubscriptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.groupModel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.rule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.progress
@@ -40,16 +37,19 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.read
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.ImportResult
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.SubscriptionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.systemTimeZone
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.LocalKeys
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.withTags
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tolink.NewWaiting
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tolink.placeWorks
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tolink.takeInSaved
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tolink.takeOffList
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.recountImported
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.saveImported
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkKey
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.finishedEntries
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.flattenWorks
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.homeKey
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.movedTo
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 
 /**
@@ -101,18 +101,25 @@ public interface BackupRepository {
 
     public suspend fun importOpml(xml: String): ImportResult
 
-    public suspend fun exportOpml(): String
+    /** The subscriptions as OPML, with the groups as folders; only those of [group] when one is given. */
+    public suspend fun exportOpml(group: Long? = null): String
+
+    /** The YouTube channels among the subscriptions, or among those of [group], as the `subscriptions.csv` of YouTube Takeout. */
+    public suspend fun exportYouTubeCsv(group: Long? = null): SubscriptionsExport
+
+    /** The YouTube channels among the subscriptions, or among those of [group], as NewPipe's subscription file. */
+    public suspend fun exportNewPipeJson(group: Long? = null): SubscriptionsExport
 
     /**
-     * Opens a file the user picked, whatever its kind: a Mihon backup by its name (.tachibk, .proto.gz), an encrypted Tyba backup by its header,
-     * a Tyba backup by its gzip header, else a subscription export by its name ([importFile]). A file of a known kind that does not read is
+     * Opens a file the user picked, whatever its kind: a Mihon backup by its name (.tachibk, .proto.gz) or content, an encrypted Tyba backup by its header,
+     * a Tyba backup by its gzip header, else a subscription export ([importFile]). A file of a known kind that does not read is
      * [ImportOutcome.Rejected]. Writes nothing except for an imported subscription file.
      */
     public suspend fun openFile(name: String, bytes: ByteArray): ImportOutcome
 
     /**
-     * Imports a subscription file, choosing the parser from [name]'s extension; [ImportOutcome.Imported] or [ImportOutcome.Unknown].
-     * why: a .json is NewPipe when it carries "app_version", otherwise FreeTube.
+     * Imports the subscriptions and groups of another app's file at once, told by its content and then by [name]'s extension;
+     * [ImportOutcome.Imported] or [ImportOutcome.Unknown]. [ForeignImports] asks first, and imports the other kinds too.
      */
     public suspend fun importFile(name: String, bytes: ByteArray): ImportOutcome
 
@@ -124,6 +131,18 @@ public interface BackupRepository {
 
     /** Merges the library of [preview] into the tracked works as [mapping] says, without loading any chapter list (docs/backup.md). */
     public suspend fun importMihon(preview: MihonPreview, mapping: MihonMapping): MihonImportResult
+
+    /**
+     * The saved comics as a Mihon backup (docs/backup.md), those of each status in the category that [listNames] names. The content gate leaves
+     * none out of the file; one that did not fit it is told of as the gate shows it now.
+     */
+    public suspend fun exportMihon(listNames: Map<TrackStatus, String>): MihonExport
+
+    /**
+     * The saved manga when [comics], else the anime, as a MyAnimeList XML list (docs/backup.md). The content gate leaves none out of the
+     * file; one that did not fit it is told of as the gate shows it now.
+     */
+    public suspend fun exportMal(comics: Boolean): MalExport
 }
 
 /**
@@ -144,6 +163,11 @@ internal class RoomBackupRepository(
     extensions: ExtensionRepository,
     lockCheck: LockCheck,
     private val copies: Copies,
+    /** What a subscription file goes through. */
+    private val imports: ForeignImports,
+    /** The age ratings known of the saved works, and what the gate does with them. */
+    private val tracking: TrackingRepository,
+    private val gatekeeper: ContentGatekeeper,
 ) : BackupRepository {
     private val tables = BackupStores(db, prefs, extensions, lockCheck)
 
@@ -240,27 +264,49 @@ internal class RoomBackupRepository(
         return (if (zip) parseNewPipeZip(bytes) else parseNewPipeJson(bytes.decodeToString())).let { subscriptions.importAll(it.subs, it.groups, it.skipped) }
     }
 
-    override suspend fun importOpml(xml: String): ImportResult {
-        val opml = parseOpml(xml)
-        val urls = opml.feeds.map { it.xmlUrl }.toSet().mapNotNull { u -> runCatching { normalizeFeedUrl(u) }.getOrNull()?.let { u to it } }.toMap()
-        val valid = opml.feeds.filter { it.xmlUrl in urls }
-        val subs = valid.map { f ->
-            val k = opmlKeyOf(urls.getValue(f.xmlUrl))
-            Subscription(k.source, k.creatorId, name = f.title, url = f.htmlUrl)
-        }
-        val groups = opml.folders.map { (name, xs) -> name to xs.mapNotNull { urls[it] }.map(::opmlKeyOf) }
-        return subscriptions.importAll(subs, groups, skipped = opml.feeds.size - valid.size)
+    override suspend fun importOpml(xml: String): ImportResult = parseOpmlImport(xml).let { subscriptions.importAll(it.subs, it.groups, it.skipped) }
+
+    override suspend fun exportOpml(group: Long?): String = groupModel(db).let { m -> writeOpml(m.of(group), m.groups.filter { group == null || it.id == group }, m::membersOf) }
+
+    override suspend fun exportYouTubeCsv(group: Long?): SubscriptionsExport = youtubeCsv(groupModel(db).of(group))
+
+    override suspend fun exportNewPipeJson(group: Long?): SubscriptionsExport = newPipeJson(groupModel(db).of(group))
+
+    private fun GroupedSubscriptions.of(group: Long?): List<Subscription> = if (group == null) subscriptions else membersOf(group)
+
+    override suspend fun exportMihon(listNames: Map<TrackStatus, String>): MihonExport {
+        val known = prefs.prefValue(MihonSourcesPref)
+        val visibility = workVisibility()
+        return inOneRead { mihonExport(db, known, listNames, systemTimeZone(), visibility) }
     }
 
-    override suspend fun exportOpml(): String = groupModel(db).let { m -> writeOpml(m.subscriptions, m.groups, m::membersOf) }
+    override suspend fun exportMal(comics: Boolean): MalExport {
+        val visibility = workVisibility()
+        return inOneRead { malExport(db, comics, visibility) }
+    }
+
+    /** What the content gate does with a saved work now. */
+    private suspend fun workVisibility(): (TrackedWork) -> ContentVisibility {
+        val gate = gatekeeper.contentGateNow()
+        val ratings = tracking.savedWorks().first().ratings
+        return { work ->
+            // why: as the collection does, a work nobody has a rating of is what its channel is
+            val rating = ratings[SubKey(work.source, work.seriesId)] ?: gate.creatorRating(work.source, work.seriesId)
+            gate.visibility(work.source, rating, work.seriesId, stored = true)
+        }
+    }
+
+    // why: one read transaction, so a sync batch between the table reads cannot mix states
+    private suspend fun <T> inOneRead(block: suspend () -> T): T = withContext(defaultDispatcher) { db.useReaderConnection { tx -> tx.deferredTransaction { block() } } }
 
     override suspend fun openFile(name: String, bytes: ByteArray): ImportOutcome = runCatchingExceptions {
+        val works = withContext(defaultDispatcher) { readWorksBackup(name, bytes) }
         when {
-            isMihonBackup(name) -> ImportOutcome.Mihon(previewMihon(bytes))
+            works != null -> ImportOutcome.Mihon(MihonPreview(works))
 
             isEncryptedBackup(bytes) -> ImportOutcome.Locked(this, bytes)
 
-            // why: a Tyba backup is told by its content, since users rename it; Mihon's own gzip files were caught by name above.
+            // why: a Tyba backup is told by its content, since users rename it; Mihon's own gzip files were caught above.
             bytes.size >= 2 && bytes[0] == 0x1f.toByte() && bytes[1] == 0x8b.toByte() -> ImportOutcome.Restore(previewRestore(bytes))
 
             else -> importFile(name, bytes)
@@ -270,19 +316,13 @@ internal class RoomBackupRepository(
     }
 
     override suspend fun importFile(name: String, bytes: ByteArray): ImportOutcome {
-        val n = name.lowercase()
-        val result = when {
-            n.endsWith(".opml") || n.endsWith(".xml") -> importOpml(bytes.decodeToString())
-            n.endsWith(".csv") -> importTakeout(bytes.decodeToString())
-            n.endsWith(".zip") -> importNewPipe(bytes)
-            n.endsWith(".json") -> if (bytes.decodeToString().contains("\"app_version\"")) importNewPipe(bytes) else importFreeTube(bytes.decodeToString())
-            n.endsWith(".db") -> importFreeTube(bytes.decodeToString())
-            else -> return ImportOutcome.Unknown
-        }
-        return ImportOutcome.Imported(result)
+        val (app, library) = withContext(defaultDispatcher) { readForeignFile(name, bytes) } ?: return ImportOutcome.Unknown
+        val report = imports.apply(ForeignPreview(app, library), setOf(ForeignKind.SUBSCRIPTIONS))
+        val subs = report.counts[ForeignKind.SUBSCRIPTIONS] ?: KindCount()
+        return ImportOutcome.Imported(ImportResult(subs.imported, subs.merged, report.groups, subs.skipped + report.unreadable))
     }
 
-    override suspend fun previewMihon(bytes: ByteArray): MihonPreview = withContext(defaultDispatcher) { MihonPreview(decodeMihonBackup(bytes)) }
+    override suspend fun previewMihon(bytes: ByteArray): MihonPreview = withContext(defaultDispatcher) { MihonPreview(decodeMihonBackup(bytes).toWorks()) }
 
     override suspend fun matchMihonSources(preview: MihonPreview, hosts: SourceHosts?): Map<Long, SourcePick?> {
         val exts = db.extensions().list().mapNotNull { e ->
@@ -290,7 +330,7 @@ internal class RoomBackupRepository(
             ExtensionDomains(e.id, m.name, m.domains, m.sources.map { it.name })
         }
         return preview.sources.associate { s ->
-            val byHost = hosts?.baseUrls?.get(s.id)?.let { matchByHost(it, exts) }
+            val byHost = (hosts?.baseUrls?.get(s.id) ?: preview.links[s.id])?.let { matchByHost(it, exts) }
             val pick = if (byHost != null) {
                 SourcePick(byHost, SourceMatch.DOMAIN)
             } else {
@@ -304,19 +344,18 @@ internal class RoomBackupRepository(
         val installed = db.extensions().list().associateBy { it.id }
         val sourceNames = preview.sources.associate { it.id to it.name }
         val zone = systemTimeZone()
-        val notImported = mutableListOf<NotImported>()
+        val now = clock()
+        val left = mutableListOf<Pair<NewWaiting, NotImported>>()
         val resolved = mutableListOf<ResolvedWork>()
-        for (m in preview.favorites) {
+        for (work in preview.backup.works) {
+            val m = work.entry
             val name = sourceNames[m.source] ?: "Source ${m.source}"
             val ext = mapping.sources[m.source]?.let { installed[it] }
-            if (ext == null) {
-                notImported += NotImported(m.displayTitle(), name, NotImportedReason.NO_SOURCE)
-                continue
-            }
-            val domain = runCatching { ext.parsedManifest().domains.firstOrNull() }.getOrNull()
-            val base = mapping.baseUrls[m.source] ?: domain?.let { "https://$it" }
-            val link = if (base == null && !(m.url.startsWith("http://") || m.url.startsWith("https://"))) null else absoluteLink(base.orEmpty(), m.url)
-            val id = if (link == null || "resolveUrl" !in ext.code) {
+            val domain = ext?.let { runCatching { it.parsedManifest().domains.firstOrNull() }.getOrNull() }
+            // why: a skipped source has no extension to name its site, so its works are known by the address of one of them, if any has a whole one
+            val base = mapping.baseUrls[m.source] ?: domain?.let { "https://$it" } ?: preview.links[m.source]?.takeIf { ext == null }?.let(::siteOf)
+            val link = if (base == null && webAddress(m.url) == null) null else absoluteLink(base.orEmpty(), m.url)
+            val id = if (link == null || ext == null || "resolveUrl" !in ext.code) {
                 null
             } else {
                 // why: user-triggered (an import); a source that cannot resolve the link leaves the entry unmatched, whatever it throws
@@ -324,106 +363,49 @@ internal class RoomBackupRepository(
                     sourceCalls.callSourceOrNull(ext.id) { it.resolveUrl(link) }?.takeIf { it.kind == UrlKind.SERIES && it.id.isNotBlank() }?.id
                 }.getOrNull()
             }
-            if (id == null || link == null) {
-                notImported += NotImported(m.displayTitle(), name, NotImportedReason.NOT_RECOGNISED)
-                continue
+            if (id == null || link == null || ext == null) {
+                val waiting = NewWaiting(preview.waitingIdOf(work), preview.app.label, work.type, work.catalogueIds(), link) { work.imported(preview, mapping, "", zone, now) }
+                left += waiting to NotImported(m.displayTitle(), name, if (ext == null) NotImportedReason.NO_SOURCE else NotImportedReason.NOT_RECOGNISED)
+            } else {
+                resolved += ResolvedWork(ext.id, id, link, work)
             }
-            resolved += ResolvedWork(ext.id, id, link, m)
         }
 
-        val now = clock()
         var added = 0
         var merged = 0
         var pendingChapters = 0
-        db.useWriterConnection { tx ->
+        val placed = db.useWriterConnection { tx ->
             tx.immediateTransaction {
-                val written = mutableListOf<TrackedWork>()
-                for (w in resolved) {
-                    val m = w.manga
-                    val inCategories = preview.categories.filter { it.order in m.categories }
-                    val status = inCategories.firstNotNullOfOrNull { (mapping.categories[it.order] as? CategoryTarget.Status)?.status }
-                        ?: m.tracking.firstNotNullOfOrNull { trackerStatus(it.syncId, it.status) }
-                        ?: if (m.chapters.any { it.read }) TrackStatus.CURRENT else TrackStatus.PLANNED
-                    val tags = inCategories.mapNotNull { (mapping.categories[it.order] as? CategoryTarget.Tag)?.name?.trim()?.takeIf(String::isNotEmpty) }
-                    val score = m.tracking.firstNotNullOfOrNull { trackerScore(it.syncId, it.score) }
-                    val started = m.tracking.firstNotNullOfOrNull { trackerDate(it.startedReadingDate, zone) }
-                    val finished = m.tracking.firstNotNullOfOrNull { trackerDate(it.finishedReadingDate, zone) }
-                    val home = db.workSources().homeKey(w.source, w.seriesId)
-                    val old = db.tracked().get(home.source, home.seriesId)
-                    val row = if (old == null) {
-                        added++
-                        TrackedWork(
-                            w.source, w.seriesId, ContentType.COMIC, m.displayTitle(), w.link, m.thumbnailUrl, status, score,
-                            startedOn = started, finishedOn = finished, addedAtMillis = if (m.dateAdded > 0) m.dateAdded else now, updatedAtMillis = now,
-                        ).let { new -> db.workSources().get(home.source, home.seriesId)?.let(new::movedTo) ?: new }.withTags(tags.distinct().sortedBy { it.lowercase() })
-                    } else {
-                        merged++
-                        val next = old.withTags((old.tagList + tags).distinct().sortedBy { it.lowercase() })
-                            .copy(score = old.score ?: score, startedOn = old.startedOn ?: started, finishedOn = old.finishedOn ?: finished)
-                        if (next != old) next.copy(updatedAtMillis = now) else old
-                    }
-                    db.tracked().upsert(row)
-                    written += row
-
-                    val pending = m.chapters.filter { (it.read || it.lastPageRead > 0) && it.url.isNotBlank() }.map { c ->
-                        PendingProgress(
-                            w.source,
-                            w.seriesId,
-                            chapterPath(c.url),
-                            c.chapterNumber.takeIf { it >= 0 }?.toDouble(),
-                            c.name,
-                            finished = c.read,
-                            page = if (c.read) 0 else c.lastPageRead.toInt(),
-                            addedAtMillis = now,
-                        )
-                    }
-                    pendingChapters += db.pendingProgress().insertIgnore(pending).count { it != -1L }
-
-                    val key = LocalKeys.tracked(home.source, home.seriesId)
-                    for (t in m.tracking) {
-                        val scheme = trackerScheme(t.syncId)
-                        val remote = t.remoteId
-                        if (scheme != null && remote != null && db.externalIds().get(key, scheme) == null) {
-                            db.externalIds().put(ExternalId(key, scheme, remote, ExternalIdOrigin.USER, confirmed = true, updatedAtMillis = now))
-                        }
-                    }
-                    // why: a record of another title than the one the work is linked to would be sent to that one
-                    val atHome = home == WorkKey(w.source, w.seriesId)
-                    val linked = db.externalIds().of(key).associate { it.scheme to it.id }
-                    val records = m.tracking.filter { t -> atHome || linked[trackerService(t.syncId)].let { it == null || it == t.remoteId } }
-                    db.trackerRecords().upsertAll(
-                        records.map { t ->
-                            TrackerRecord(
-                                home.source, home.seriesId, trackerService(t.syncId), t.remoteId.orEmpty(), t.libraryId.takeIf { it > 0 }, t.title, t.trackingUrl,
-                                t.status, t.score.takeIf { it.isFinite() }?.toDouble() ?: 0.0, t.lastChapterRead.toDouble(), t.totalChapters,
-                                trackerDate(t.startedReadingDate, zone), trackerDate(t.finishedReadingDate, zone), now,
-                            )
-                        },
-                    )
+                // why: made when they are written and not kept, since a library can have hundreds of thousands of chapters
+                val written = resolved.map { w ->
+                    val saved = saveImported(db, WorkKey(w.source, w.seriesId), w.work.imported(preview, mapping, w.link, zone, now), now)
+                    if (saved.old == null) added++ else merged++
+                    pendingChapters += saved.marks.size
+                    saved.row
                 }
-                // why: one grouped count per source instead of a history scan per work
-                val joined = db.workSources().links().map { WorkKey(it.homeSource, it.homeSeriesId) }.toSet()
-                for (source in written.map { it.source }.distinct()) {
-                    val counts = db.tracked().finishedEntriesBySeries(source).associate { it.seriesId to it.n }
-                    for (row in written.filter { it.source == source }) {
-                        val work = WorkKey(source, row.seriesId)
-                        val progress = if (work in joined) finishedEntries(db, work) else counts[row.seriesId] ?: 0
-                        if (progress != row.progress) db.tracked().upsert(row.copy(progress = progress))
-                    }
-                }
+                recountImported(db, written)
+                // why: a source mapped now may be the one a work of an earlier import waits for
+                takeOffList(db, resolved.map { preview.waitingIdOf(it.work) })
+                if (resolved.isNotEmpty()) takeInSaved(db, now)
+                placeWorks(db, left.map { (waiting, _) -> waiting }, now)
             }
         }
+
+        // why: the ids of Kotatsu's sources are made here, so they name nothing in Mihon
+        val learned = if (preview.app == ForeignApp.KOTATSU) emptyList() else mihonSourcesOf(resolved, sourceNames)
+        if (learned.isNotEmpty()) prefs.set(MihonSourcesPref, prefs.prefValue(MihonSourcesPref).learned(learned))
 
         // why: only the rows are written; the next refresh round loads each followed series, so the import never waits on a source
         val followed = if (mapping.follow && resolved.isNotEmpty()) {
             subscriptions.importAll(
                 resolved.map { w ->
-                    Subscription(w.source, w.seriesId, w.manga.displayTitle(), url = w.link, avatar = w.manga.thumbnailUrl, kind = SubscriptionKind.SERIES)
+                    Subscription(w.source, w.seriesId, w.work.entry.displayTitle(), url = w.link, avatar = w.work.entry.thumbnailUrl, kind = SubscriptionKind.SERIES)
                 },
             ).added
         } else {
             0
         }
-        return MihonImportResult(added, merged, followed, pendingChapters, notImported)
+        val notImported = left.filter { (waiting, _) -> waiting.id !in placed.filled }.map { (_, why) -> why }
+        return MihonImportResult(added, merged + placed.filled.size, followed, pendingChapters + placed.marks, notImported, placed.added)
     }
 }

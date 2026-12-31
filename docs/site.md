@@ -7,6 +7,7 @@ The project's page, <https://marcosfariasdevops.github.io/tyba/>, is an [Astro](
 - `site/src/components/Home.astro` is the whole page; `site/src/i18n.ts` holds its texts, one entry for each language. A test compares them.
 - Languages: English at the root, Brazilian Portuguese in `pt-br/` and Simplified Chinese in `zh-cn/`. A new language is an entry in `site/src/i18n.ts`, a page in `site/src/pages/`, a flag in `site/src/flags/` that `site/src/components/Flag.astro` lists, and its captures (`recordCaptures` in `sharedUI/build.gradle.kts`).
 - The language menu shows a flag beside each language's own name. The flags come from country-flag-icons (MIT, `docs/licenses/country-flag-icons.txt`).
+- The carousel under the kinds of media lists other things the app does, with abstract drawings (`site/src/components/Art.astro`) instead of captures.
 - The texts name only what a release has. The captures are of the release it offers.
 
 ## Downloads

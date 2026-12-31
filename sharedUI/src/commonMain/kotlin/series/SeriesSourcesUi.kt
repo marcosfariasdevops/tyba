@@ -21,12 +21,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
-import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.SearchSession
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.MemberKey
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.SourcedItem
@@ -49,6 +44,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.dialogFits
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.entryCountText
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.masked
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.openWeb
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.seriesVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailRelatedWork
@@ -160,16 +156,6 @@ private fun sourceLine(listing: SourceListing, terms: Terms): String {
         count == null -> stringResource(CoreRes.string.work_source_loading)
         else -> entryCountText(terms.entry, count)
     }
-}
-
-/**
- * What the gate does with series [seriesId] of [source] in a list of works, by [rating], else by its stored rating as a follow or media link member,
- * else, for a creator of a built-in source, by what that creator counts as (docs/library.md). While the stored ratings are read it is the strictest.
- */
-internal fun ContentGate.seriesVisibility(source: String, seriesId: String, rating: ContentRating?): ContentVisibility {
-    // why: an unrated series of a built-in source would otherwise count as the most adult of the chosen creators, since it is a stored row
-    val creator = creatorRating(source, seriesId).takeIf { followRatings?.containsKey(SubKey(source, seriesId)) == false }
-    return visibility(MemberKey(source, SubscriptionKind.SERIES, seriesId), rating ?: creator)
 }
 
 /** The same work in other formats that the content gate lets show, by the rating known of it, else of its followed series or creator, each with where the user is in it, or else its source. */

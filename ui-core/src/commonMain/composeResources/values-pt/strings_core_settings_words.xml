@@ -51,7 +51,7 @@
     <string name="settings_words_sync_data">Dispositivos e sincronização, sincronizar, o que sincroniza, configurações, histórico, playlists</string>
     <string name="settings_words_connection">Dispositivos e sincronização, sincronizar, firewall, porta, rede, assistir juntos</string>
     <string name="settings_words_backup">Downloads e dados, restaurar, exportar, importar, cópia de segurança, agendar, automático</string>
-    <string name="settings_words_transfer">Biblioteca e feed, migrar, mover, OPML, CSV, NewPipe, Google Takeout, FreeTube, Mihon, Tachiyomi</string>
+    <string name="settings_words_transfer">Biblioteca e feed, migrar, mover, OPML, CSV, NewPipe, LibreTube, Google Takeout, FreeTube, AntennaPod, Mihon, Tachiyomi, Aniyomi, Kotatsu, MyAnimeList, MAL, AniList</string>
     <string name="settings_words_network">Privacidade e rede, internet, conexão, proxy, DNS</string>
     <string name="settings_words_wireguard">Privacidade e rede, VPN, túnel, Proton, Mullvad, Windscribe, servidor</string>
     <string name="settings_words_app_lock">Privacidade e rede, PIN, senha, impressão digital, biometria, segurança, bloqueio</string>
@@ -71,12 +71,14 @@
     <string name="settings_words_mal">MAL</string>
     <string name="settings_words_sfw">NSFW, desfocar, borrar, trabalho, público</string>
     <string name="settings_words_pair">código QR, QR code, vincular, conectar, adicionar aparelho</string>
-    <string name="settings_words_library_start">Todas as obras, Novidades, página inicial</string>
+    <string name="settings_words_library_start">Obras, Novidades, página inicial</string>
     <string name="settings_words_hide_finished">esconder assistidos, vistos, já lidos, terminados, ouvidos</string>
     <string name="settings_words_notify_system">permissão, bloqueadas, permitir</string>
     <string name="settings_words_notify_follows">silenciar, por canal, Mostrar em Pendentes</string>
     <string name="settings_words_refresh_battery">Doze, otimização, economia de bateria, restrito, atraso</string>
     <string name="settings_words_ai">IA, LLM, Ollama, tradução automática</string>
     <string name="settings_words_health">saúde estado lenta limite requisições erros chamadas recusadas</string>
+    <string name="settings_words_voice">ditado, ditar, fala, voz para texto, reconhecimento de voz, microfone, teclado, TinyASR</string>
     <string name="settings_words_first_steps_hints">dicas, ajuda, balões</string>
+    <string name="settings_words_download_subtitles">Downloads, legendas, idiomas, offline</string>
 </resources>

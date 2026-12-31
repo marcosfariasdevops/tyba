@@ -30,5 +30,7 @@ internal class AniListTracker(private val api: AniListClient, private val clock:
 
     override suspend fun save(account: TrackerAccount, id: String, comic: Boolean, entry: TrackerEntry) = api.save(account.token, id, entry)
 
+    override suspend fun list(account: TrackerAccount, comic: Boolean, onRead: (Int) -> Unit): List<TrackerListed> = api.list(account.token, comic, onRead)
+
     override suspend fun renew(account: TrackerAccount): TrackerAccount? = null
 }

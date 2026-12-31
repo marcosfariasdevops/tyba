@@ -46,12 +46,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackStatus
@@ -87,9 +91,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.SidePaneBeside
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SidePaneMainOnly
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SidePaneScaffold
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ViewAction
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ViewOptions
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastExpanded
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastMedium
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.barScroll
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.filmRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.paneAdaptiveInfo
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.paneDirective
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.paneSizeClass
@@ -98,6 +105,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBarScroll
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBarSearch
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberSearchToggle
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberSkeletonDelay
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.viewIcon
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.BlockedViewState
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.EditorHeading
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetKind
@@ -124,6 +132,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_completed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_count_audiobooks
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_count_books
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_count_comics
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_count_films
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_count_podcasts
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_count_series
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_count_works
@@ -156,6 +165,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_delete
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_more_options
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_save
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_view
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.filter_clear
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.filter_title
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.filter_view_title
@@ -249,6 +259,7 @@ private fun CollectionList.title(type: ContentType?): String = tag ?: status?.le
 @Composable
 private fun worksCount(family: FeedKind?, count: Int): String = pluralStringResource(
     when (family) {
+        FeedKind.FILMS -> Res.plurals.tracking_count_films
         FeedKind.SERIES -> Res.plurals.tracking_count_series
         FeedKind.COMICS -> Res.plurals.tracking_count_comics
         FeedKind.PODCASTS -> Res.plurals.tracking_count_podcasts
@@ -310,6 +321,7 @@ internal fun TrackingScreen(list: CollectionList, width: Dp, bar: SectionBar, on
         onDispose {}
     }
     val scope = rememberCoroutineScope()
+    val nav = LocalShell.current.nav
     val runner = rememberActionRunner()
     // why: everything in the list before the chips narrow it, so the chips offer what the list holds
     val held = if (list.rules == null) state.rows.orEmpty() else rules?.works.orEmpty()
@@ -354,8 +366,25 @@ internal fun TrackingScreen(list: CollectionList, width: Dp, bar: SectionBar, on
     // why: a chip counts what picking it would list, so the status picked now does not narrow the numbers
     val counts = remember(held, filter) { held.collection(filter.copy(facets = filter.facets.clear(FacetKind.STATUS))).groupingBy { it.status }.eachCount() }
     // why: a phone's bar keeps its room for the title, as any bar does for the rules under one, and the chips have a line of their own under it
-    val underBar = statuses.isNotEmpty() && (list.rules != null || !paneSizeClass(width).atLeastMedium)
-    val chips: @Composable () -> Unit = { CollectionStatusChips(statuses, counts.takeUnless { blocked }, filter.facets, type, { viewModel.pickStatus(list, it) }, action.takeIf { underBar }) }
+    val roomy = paneSizeClass(width).atLeastMedium
+    val underBar = statuses.isNotEmpty() && (list.rules != null || !roomy)
+    val place = when {
+        roomy -> ViewPlace.BAR
+        statuses.isNotEmpty() -> ViewPlace.CHIPS
+        else -> ViewPlace.OVERFLOW
+    }
+    // why: the filter editor's pane takes its room from the works alone, so View counts from the width they are given and not from the page's
+    var worksRoom by remember { mutableStateOf<Dp?>(null) }
+    val view = WorksView(state.density, { worksRoom ?: width }, place, viewModel::setDensity)
+    val underActions: (@Composable () -> Unit)? = if (place == ViewPlace.CHIPS) {
+        {
+            action?.invoke()
+            WorksViewAction(view)
+        }
+    } else {
+        action.takeIf { underBar }
+    }
+    val chips: @Composable () -> Unit = { CollectionStatusChips(statuses, counts.takeUnless { blocked }, filter.facets, type, { viewModel.pickStatus(list, it) }, underActions) }
     val under: @Composable () -> Unit = {
         if (underBar) chips()
         if (offers.isNotEmpty()) CollectionAppliedFilters(filter.facets, type, state.installed, { viewModel.removeFilter(list, it) }, { viewModel.clearApplied(list) }, views)
@@ -388,7 +417,7 @@ internal fun TrackingScreen(list: CollectionList, width: Dp, bar: SectionBar, on
     }
     Column(Modifier.fillMaxSize()) {
         AppBar(title, bar.onBack, filters = chips.takeIf { statuses.isNotEmpty() && !underBar }, search = search.spec(stringResource(Res.string.tracking_search, searched), toggle = searching), scroll = scroll, subtitle = rules?.takeUnless { it.blocked }?.subtitle(type, state.installed), under = under) {
-            CollectionActions(sort, { if (list.rules == null) viewModel.sortBy(it) else rulesSort = it }, action.takeUnless { underBar }, { viewModel.showStats(true) }, statsEnabled = !blocked, listActions = own?.let { ListActions(it.pinned, it.pin, { viewModel.renaming(true) }) { viewModel.deleting(true) } })
+            CollectionActions(sort, { if (list.rules == null) viewModel.sortBy(it) else rulesSort = it }, action.takeUnless { underBar }, view, { viewModel.showStats(true) }, statsEnabled = !blocked, listActions = own?.let { ListActions(it.pinned, it.pin, { viewModel.renaming(true) }) { viewModel.deleting(true) } })
         }
         val grid = rememberLazyGridState()
         ScrollToTopOnReselect(LibraryRoute, grid)
@@ -396,9 +425,9 @@ internal fun TrackingScreen(list: CollectionList, width: Dp, bar: SectionBar, on
             when {
                 rows == null -> {
                     val skeletonShown = rememberSkeletonDelay()
-                    WorkGrid(grid) {
+                    WorkGrid(state.density, grid) {
                         items(12, key = { "skeleton$it" }, contentType = { "skeleton" }) {
-                            if (skeletonShown.value) TrackedCardSkeleton()
+                            if (skeletonShown.value) TrackedCardSkeleton(state.density.list)
                         }
                     }
                 }
@@ -432,22 +461,23 @@ internal fun TrackingScreen(list: CollectionList, width: Dp, bar: SectionBar, on
                 }
 
                 else -> Box(Modifier.fillMaxSize()) {
-                    WorkGrid(grid) {
+                    WorkGrid(state.density, grid) {
                         if (continuing.isNotEmpty()) {
                             item("continue", { GridItemSpan(maxLineSpan) }, contentType = "continue") { continueRow() }
                             item("works", { GridItemSpan(maxLineSpan) }, contentType = "heading") { CollectionHeading(worksCount(family, shown.size), Modifier.padding(top = Spacing.lg + Spacing.xs, bottom = Spacing.sm)) }
                         }
                         items(shown, key = { "${it.source}/${it.seriesId}" }, contentType = { "work" }) { w ->
-                            val film = if (w.isFilm) FilmCardEvents({ runner.runIfIdle { viewModel.next(w)?.let(onPlay) } }) { viewModel.editFilm(w) } else null
-                            TrackedCard(w, type, state.reading[SubKey(w.source, w.seriesId)], state.scaleOf(w.type), state.covers[w.source to w.seriesId], state.visibility(gate, w) == ContentVisibility.BLUR, { viewModel.pickLists(w) }, sources = state.sources[SubKey(w.source, w.seriesId)] ?: 1, film = film, info = state.workInfo(gate, w)) { s -> viewModel.setStatus(w, s) }
+                            val film = if (w.isFilm) FilmCardEvents({ runner.runIfIdle { viewModel.next(w)?.let { nav.openFilm(it.filmRoute()) } } }) { viewModel.editFilm(w) } else null
+                            TrackedCard(w, type, state.reading[SubKey(w.source, w.seriesId)], state.scaleOf(w.type), state.covers[w.source to w.seriesId], state.visibility(gate, w) == ContentVisibility.BLUR, { viewModel.pickLists(w) }, sources = state.sources[SubKey(w.source, w.seriesId)] ?: 1, film = film, list = state.density.list, info = state.workInfo(gate, w)) { s -> viewModel.setStatus(w, s) }
                         }
                     }
                     ListScrollbar(grid, Modifier.align(Alignment.CenterEnd).fillMaxHeight())
                 }
             }
         }
+        val pixels = LocalDensity.current
         // why: only the list moves the bar; the editor's pane scrolling it away would change the pane's own height under the scroll
-        val body: @Composable () -> Unit = { Box(Modifier.fillMaxSize().barScroll(scroll)) { works() } }
+        val body: @Composable () -> Unit = { Box(Modifier.fillMaxSize().onSizeChanged { worksRoom = with(pixels) { it.width.toDp() } }.barScroll(scroll)) { works() } }
         if (wide) {
             SidePaneScaffold(
                 paneDirective(paneAdaptiveInfo(width), partitions = 2),
@@ -514,11 +544,22 @@ private fun WorkList.subtitle(type: ContentType?, installed: List<InstalledExten
 /** What one of the user's lists does as a whole: a pin ([pinned] or not), a new name, and its deletion. */
 private class ListActions(val pinned: Boolean, val onPin: (Boolean) -> Unit, val onRename: () -> Unit, val onDelete: () -> Unit)
 
-/** What a list of the collection does as a whole: its sort, its [filter] when the bar has the room for it, Statistics, and what one of the user's own does ([listActions]). */
+/** Where a list of works has its View button: a phone's bar keeps its room for the title, so there it follows the filters on the chips' line, or is in the overflow with no chips. */
+private enum class ViewPlace { BAR, CHIPS, OVERFLOW }
+
+/** The layout of a list of works, [density], in the [width] they have now, with where it is changed and what a pick does. */
+// why: the width is read where the button and its options are, so a pane that opens or is dragged does not draw the whole page again at every step
+private class WorksView(val density: FeedDensity, val width: () -> Dp, val place: ViewPlace, val onSet: (FeedDensity) -> Unit)
+
 @Composable
-private fun CollectionActions(sort: TrackSort, onSort: (TrackSort) -> Unit, filter: (@Composable () -> Unit)?, onStats: () -> Unit, statsEnabled: Boolean, listActions: ListActions?) {
+private fun WorksViewAction(view: WorksView) = ViewAction(LayoutScreen.LIBRARY, view.density, worksWidth(view.width()), view.onSet)
+
+/** What a list of the collection does as a whole: its sort, its [filter] when the bar has the room for it, its [view], Statistics, and what one of the user's own does ([listActions]). */
+@Composable
+private fun CollectionActions(sort: TrackSort, onSort: (TrackSort) -> Unit, filter: (@Composable () -> Unit)?, view: WorksView, onStats: () -> Unit, statsEnabled: Boolean, listActions: ListActions?) {
     var sorting by remember { mutableStateOf(false) }
     var more by remember { mutableStateOf(false) }
+    var viewOpen by remember { mutableStateOf(false) }
     val sortLabel = stringResource(Res.string.tracking_sort)
     Box {
         IconAction(Icons.AutoMirrored.Filled.Sort, sortLabel, { sorting = true })
@@ -532,6 +573,7 @@ private fun CollectionActions(sort: TrackSort, onSort: (TrackSort) -> Unit, filt
         }
     }
     filter?.invoke()
+    if (view.place == ViewPlace.BAR) WorksViewAction(view)
     Box {
         IconAction(Icons.Default.MoreVert, stringResource(CoreRes.string.common_more_options), { more = true }, Modifier.testTag("$COLLECTION_TAG-more"))
         DropdownMenu(more, { more = false }) {
@@ -539,6 +581,7 @@ private fun CollectionActions(sort: TrackSort, onSort: (TrackSort) -> Unit, filt
                 more = false
                 action()
             }
+            if (view.place == ViewPlace.OVERFLOW) OverflowItem(stringResource(CoreRes.string.feed_view), viewIcon(view.density)) { act { viewOpen = true } }
             OverflowItem(stringResource(Res.string.tracking_stats), Icons.Outlined.Insights, enabled = statsEnabled) { act(onStats) }
             if (listActions != null) {
                 PinItem(listActions.pinned) { act { listActions.onPin(it) } }
@@ -546,5 +589,6 @@ private fun CollectionActions(sort: TrackSort, onSort: (TrackSort) -> Unit, filt
                 OverflowItem(stringResource(Res.string.lists_delete), Icons.Outlined.Delete) { act(listActions.onDelete) }
             }
         }
+        if (viewOpen) ViewOptions(LayoutScreen.LIBRARY, view.density, worksWidth(view.width()), view.onSet, { viewOpen = false })
     }
 }

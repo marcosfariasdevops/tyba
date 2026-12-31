@@ -5,4 +5,7 @@
     <string name="trackers_mal_hint">Enviar as mudanças da sua lista ao MyAnimeList</string>
     <string name="trackers_anilist_id">Client ID do AniList</string>
     <string name="trackers_mal_id">Client ID do MyAnimeList</string>
+    <string name="trackers_anilist_import">Importar suas listas do AniList</string>
+    <string name="trackers_mal_import">Importar suas listas do MyAnimeList</string>
+    <string name="trackers_import_hint">Lidas uma vez, quando você pede</string>
 </resources>

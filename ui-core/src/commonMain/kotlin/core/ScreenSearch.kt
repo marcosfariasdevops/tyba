@@ -257,10 +257,12 @@ fun ScreenSearchBar(
         wasExpanded = expanded
         onDispose {}
     }
+    // why: the bar and the open view are two text fields, so the text, its cursor and what is spoken into it live in one state
+    val text = rememberQueryState({ spec.query }, spec.onQuery)
+    val voice = rememberSpokenField(text, floats = !expanded)
     val inputField: @Composable () -> Unit = {
         QueryField(
-            query = spec.query,
-            onQueryChange = spec.onQuery,
+            state = text,
             onSearch = { if (inline) focus.clearFocus() else spec.collapse() },
             expanded = expanded,
             onExpandedChange = {
@@ -291,22 +293,15 @@ fun ScreenSearchBar(
                     Icon(Icons.Default.Search, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             },
-            trailingIcon = if (spec.query.isEmpty() && spec.trailing == null) {
-                null
-            } else {
-                (
-                    {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            spec.trailing?.invoke()
-                            if (spec.query.isNotEmpty()) IconAction(Icons.Default.Clear, stringResource(CoreRes.string.search_clear), { spec.onQuery("") }, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                    }
-                    )
-            },
+            // why: what is said while the view is closed would filter results that nobody sees
+            trailingIcon = searchTrailing(voice, LocalVoiceTyping.current != null, spec.query, { spec.onQuery("") }, spec.trailing) { if (!inline && !expanded) scope.launch { state.animateToExpanded() } },
         )
     }
-    val panel: @Composable ColumnScope.() -> Unit = spec.results ?: {}
     var barWidth by remember { mutableIntStateOf(0) }
+    val panel: @Composable ColumnScope.() -> Unit = {
+        SearchVoicePanel(voice)
+        spec.results?.invoke(this)
+    }
     SearchTopBar(state, inputField, chrome, onBack, scroll, actions, margin = spec.margin ?: window.windowMargin, onFieldWidth = { barWidth = it })
     if (inline) return
     if (fullScreen) {
@@ -315,6 +310,22 @@ fun ScreenSearchBar(
         DockedSearchView(state, inputField, barWidth, panel)
     }
 }
+
+/** What a search field has at its end: the page's [own] control, the way to clear a [query], and, while voice typing is [offered], the microphone of [voice], whose press also does [onSpeak]; null when there is none of them. */
+fun searchTrailing(voice: SpokenField, offered: Boolean, query: String, onClear: () -> Unit, own: (@Composable () -> Unit)? = null, onSpeak: () -> Unit = {}): (@Composable () -> Unit)? {
+    if (query.isEmpty() && own == null && !offered) return null
+    return {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            own?.invoke()
+            if (query.isNotEmpty()) IconAction(Icons.Default.Clear, stringResource(CoreRes.string.search_clear), onClear, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            VoiceButton(voice, onPress = onSpeak)
+        }
+    }
+}
+
+/** What voice typing says of an open search view, right under its field: over the page it would be behind the view. */
+@Composable
+fun SearchVoicePanel(voice: SpokenField) = VoicePanel(voice, Modifier.padding(horizontal = Spacing.gutter, vertical = Spacing.sm))
 
 /** The open search from medium width up: Material's docked dropdown, as wide as the bar it covers ([barWidth], in pixels, 0 until it is measured) rather than Material's 360dp. */
 @OptIn(ExperimentalMaterial3Api::class)

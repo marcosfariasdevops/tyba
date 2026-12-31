@@ -5,6 +5,8 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.artwork.ArtworkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.BackupRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.ForeignImports
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.TrackerLists
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LocalBookRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.bookmarks.BookmarkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.BrowseRepository
@@ -32,6 +34,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.queue.QueueRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.StreamRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.SubscriptionRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tolink.ToLinkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.AddedTorrents
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentCovers
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentDownloads
@@ -42,8 +45,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.MetadataTranslator
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslationHistories
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslationProviders
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslationUsage
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.DeviceLanguages
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.DeviceSpeed
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.upcoming.UpcomingRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.SavedViewRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.voice.VoiceModels
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.voice.VoiceTyping
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkSourceRepository
 import io.gitlab.marcosfariasdev.tyba.sharedui.App
@@ -100,6 +107,9 @@ internal fun desktopTestAppModule(
             single<SeriesRepository> { graph.seriesRepository }
             single<PlaylistRepository> { graph.playlistRepository }
             single<TrackingRepository> { graph.tracking }
+            single<ToLinkRepository> { graph.get() }
+            single<ForeignImports> { graph.get() }
+            single<TrackerLists> { graph.get() }
             single<ArtworkRepository> { graph.artwork }
             single<UpcomingRepository> { graph.get() }
             single<LocalBookRepository> { graph.localBooks }
@@ -118,10 +128,14 @@ internal fun desktopTestAppModule(
             single { graph.sourceCalls }
             single { graph.db.textVariants() }
             single<TranslationProviders> { graph.get() }
+            single<DeviceSpeed> { graph.get() }
+            single<DeviceLanguages> { graph.get() }
             single<TranslationHistories> { graph.get() }
             single<TranslationUsage> { graph.get() }
             single<AiAssistant> { graph.get() }
             single<MetadataTranslator> { graph.get() }
+            single<VoiceModels> { graph.get() }
+            single<VoiceTyping> { graph.get() }
             single { graph.watchTogether }
             single { graph.workReader }
             single<CoroutineDispatcher>(IoDispatcher) { graph.ioDispatcher }

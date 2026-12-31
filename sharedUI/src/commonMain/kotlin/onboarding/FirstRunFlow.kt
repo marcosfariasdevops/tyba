@@ -80,7 +80,11 @@ internal val FirstRunSteps: List<FirstRunStep> = listOf(
     { SourcesScreen(it) },
     { BringScreen(it) },
     { PreferencesScreen(it) },
+    { OnDeviceScreen(it) },
 )
+
+/** [FirstRunSteps], without the last where [onDevice] says that this device can do nothing of what it offers. */
+internal fun firstRunSteps(onDevice: Boolean): List<FirstRunStep> = if (onDevice) FirstRunSteps else FirstRunSteps.dropLast(1)
 
 // why: the approved frame's pane, which a taller window leaves in the middle
 private val PaneHeight = 736.dp

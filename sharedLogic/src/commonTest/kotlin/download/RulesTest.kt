@@ -12,6 +12,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadStatus.QUEUED
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadStatus.RUNNING
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TELEGRAM_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TORRENT_SOURCE
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -133,13 +135,19 @@ class RulesTest {
             row(QUEUED) to RowActions(A.PAUSE, listOf(A.CANCEL, A.PIN)),
             row(RUNNING) to RowActions(A.PAUSE, listOf(A.CANCEL, A.PIN)),
             row(PAUSED) to RowActions(A.RESUME, listOf(A.CANCEL, A.PIN)),
-            row(DONE) to RowActions(null, listOf(A.DELETE, A.PIN)),
-            row(DONE, pinned = true) to RowActions(null, listOf(A.DELETE, A.UNPIN)),
+            row(DONE) to RowActions(null, listOf(A.SUBTITLES, A.DELETE, A.PIN)),
+            row(DONE, pinned = true) to RowActions(null, listOf(A.SUBTITLES, A.DELETE, A.UNPIN)),
             row(FAILED, "boom") to RowActions(A.RETRY, listOf(A.CANCEL, A.DELETE, A.PIN)),
             row(FAILED, UNAVAILABLE_ERROR) to RowActions(null, listOf(A.CANCEL, A.DELETE, A.PIN)),
             row(MISSING) to RowActions(A.DOWNLOAD_AGAIN, listOf(A.DELETE, A.PIN)),
         )
         for ((e, want) in table) assertEquals(want, rowActions(e), "${e.status} ${e.error} ${e.pinned}")
+    }
+
+    @Test fun onlyFinishedVideoAndAudioTakeMoreSubtitles() {
+        assertEquals(RowActions(null, listOf(A.DELETE, A.PIN)), rowActions(row(DONE).copy(type = ContentType.COMIC)))
+        assertEquals(RowActions(null, listOf(A.DELETE, A.PIN)), rowActions(row(DONE).copy(source = TORRENT_SOURCE)))
+        assertEquals(RowActions(null, listOf(A.DELETE, A.PIN)), rowActions(row(DONE).copy(source = TELEGRAM_SOURCE)))
     }
 
     @Test fun unavailableCannotResume() {

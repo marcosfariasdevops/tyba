@@ -224,7 +224,7 @@ fun SectionContent(model: SettingsModel, section: SettingsSection, shown: Settin
 
         SettingsSection.HISTORY -> HistorySection(model, shown, slots)
 
-        SettingsSection.TRACKERS -> TrackersSection(model, shown)
+        SettingsSection.TRACKERS -> TrackersSection(model, shown, slots)
 
         SettingsSection.TELEGRAM -> TelegramSection(model, shown)
 
@@ -241,6 +241,8 @@ fun SectionContent(model: SettingsModel, section: SettingsSection, shown: Settin
         SettingsSection.ARCHIVE -> ArchiveSection(model, shown)
 
         SettingsSection.MANUAL -> ManualDownloadsSection(model, shown)
+
+        SettingsSection.DOWNLOAD_SUBTITLES -> DownloadSubtitlesSection(model, shown)
 
         SettingsSection.CHAPTERS -> DownloadChaptersSection(model, shown)
 

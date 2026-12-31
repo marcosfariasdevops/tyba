@@ -91,7 +91,7 @@ private fun <T> List<T>.sorted(sort: MediaSort, title: (T) -> String, creator: (
 }
 
 /** Whether this row is an item of [family]: a series standing for its entries is not one, nor is the episode of one a video. */
-private fun ItemRow.isOf(family: FeedKind): Boolean = itemKind == ItemKind.MEDIA && type.feedKind(isSeriesMedia(follow = null)) == family
+private fun ItemRow.isOf(family: FeedKind): Boolean = itemKind != ItemKind.SERIES && type.feedKind(isSeriesMedia(follow = null)) == family
 
 // why: the page offers what was played last, not a second History
 private const val RECENT_MAX = 50
@@ -127,7 +127,7 @@ internal data class KeptFrom(val items: List<PlayItem> = emptyList(), val downlo
 
 /** What is kept from [source] among the user's [playlists] with their [entries] and the [downloads]; a card of a series is no item. */
 internal fun keptFrom(source: String, playlists: List<PlaylistSummary>, entries: List<PlaylistEntry>, downloads: List<DownloadEntry>): KeptFrom {
-    val rows = KeptRows(playlists, entries, downloads) { it.source == source && it.itemKind == ItemKind.MEDIA }
+    val rows = KeptRows(playlists, entries, downloads) { it.source == source && it.itemKind != ItemKind.SERIES }
     val likes = playlists.filter { it.playlist.builtin == BuiltinPlaylist.LIKED }.mapTo(HashSet()) { it.playlist.id }
     return KeptFrom(rows.all, rows.downloaded.map { it.toPlayItem() }, rows.listed.filter { it.playlistId in likes }.mapTo(HashSet()) { it.itemId })
 }

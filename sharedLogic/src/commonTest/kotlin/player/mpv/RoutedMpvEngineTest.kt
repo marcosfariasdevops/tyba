@@ -153,6 +153,38 @@ class RoutedMpvEngineTest {
         assertEquals(List(2) { "async sub-add \"/c/t.vtt\" auto" }, mpv.commands)
     }
 
+    // why: mpv shows a subtitle that it reads again, so one that is not in use waits until it is picked
+    @Test fun newLinesAreReadAtOnceForTheCaptionsInUseAndElseWhenTheyArePicked() {
+        val route = FakeMpvRoute()
+        val e = engine(route)
+        e.load(file())
+        e.addSubtitles(late, emptyList())
+        // the file is read once mpv is told of it
+        e.updateSubtitles(late, emptyList())
+        mpv.playing(1.0)
+        repeat(3) { e.poll() }
+        e.updateSubtitles(late, emptyList())
+        e.selectSubtitle(null)
+        assertTrue(mpv.commands.none { it.startsWith("async sub-reload") })
+        val id = e.state.value.subtitleTracks.single().id
+        e.selectSubtitle(id)
+        assertEquals(1, mpv.commands.count { it == "async sub-reload $id" })
+        e.updateSubtitles(late, emptyList())
+        assertEquals(2, mpv.commands.count { it == "async sub-reload $id" })
+        // nothing new
+        e.selectSubtitle(id)
+        assertEquals(2, mpv.commands.count { it == "async sub-reload $id" })
+        // a file opened again reads them anew
+        e.selectSubtitle(null)
+        e.updateSubtitles(late, emptyList())
+        route.proxy = "http://tyba:two@127.0.0.1:2"
+        e.poll()
+        mpv.playing(1.0)
+        repeat(2) { e.poll() }
+        e.selectSubtitle(e.state.value.subtitleTracks.single().id)
+        assertEquals(2, mpv.commands.count { it.startsWith("async sub-reload") })
+    }
+
     // why: mpv loads every sub-files entry before it plays the file, so one server that never answers would hold the video
     @Test fun theSubtitlesOfASourceAreAddedOnceItsFileIsOpen() {
         val e = engine()

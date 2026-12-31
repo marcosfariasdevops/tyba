@@ -280,7 +280,8 @@ fun ChannelScreen(route: ChannelRoute, onPlay: (PlayItem) -> Unit, onView: (Medi
     // why: DetailPage masks the page itself; a dialog opened over it has to mask the name too
     val gate = LocalContentGate.current
     val rating = gate.creatorRating(route.source, route.creatorId)
-    val blurred = gate.visibility(route.source, rating) == ContentVisibility.BLUR
+    val visibility = gate.visibility(route.source, rating)
+    val blurred = visibility == ContentVisibility.BLUR
     val nav = LocalShell.current.nav
     val uri = LocalUriHandler.current
     val prefs = koinInject<PrefStore>()
@@ -474,6 +475,8 @@ fun ChannelScreen(route: ChannelRoute, onPlay: (PlayItem) -> Unit, onView: (Medi
         )
     }
 
+    // why: a channel the gate hides has nothing over it either, which would name it
+    if (visibility == ContentVisibility.HIDE) return
     if (state.linking && !blurred) AddToMediaLinkScreen(sub?.asMember() ?: ChannelRoute(route.source, route.creatorId, info?.name ?: route.name, avatar).asMember()) { viewModel.showLinking(false) }
     if (state.subscribing) {
         val creator = CreatorRef(route.creatorId, info?.name ?: route.name.orEmpty(), info?.avatar ?: route.avatar)

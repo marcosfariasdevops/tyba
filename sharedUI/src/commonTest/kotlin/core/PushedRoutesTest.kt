@@ -5,7 +5,11 @@ import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.serialization.NavBackStackSerializer
 import androidx.savedstate.serialization.decodeFromSavedState
 import androidx.savedstate.serialization.encodeToSavedState
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ItemKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.MediaFilter
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerService
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import kotlinx.serialization.PolymorphicSerializer
@@ -18,6 +22,7 @@ class PushedRoutesTest : UiTest() {
     private fun samples(): List<PushedRoute> = listOf(
         ChannelRoute("s", "c"),
         SeriesRoute("s", "id"),
+        FilmRoute("s", "id", "Film", "https://f.test/id"),
         MediaLinkRoute(1),
         RemotePlaylistRoute("s", "p", "t"),
         TagRoute("s", "t", "Tag"),
@@ -37,6 +42,7 @@ class PushedRoutesTest : UiTest() {
             mapOf(
                 "ChannelRoute" to "channel",
                 "SeriesRoute" to "series",
+                "FilmRoute" to "film",
                 "MediaLinkRoute" to "mediaLink",
                 "RemotePlaylistRoute" to "remotePlaylist",
                 "TagRoute" to "tag",
@@ -47,6 +53,13 @@ class PushedRoutesTest : UiTest() {
             ),
             pushedKinds.associate { it.type.simpleName.orEmpty() to it.name },
         )
+    }
+
+    @Test fun aFilmsRouteKeepsWhatItsCardKnew() {
+        val film = PlayItem("s", "id", ContentType.VIDEO, "Film", "https://f.test/id", "c", "Studio", "https://f.test/id.jpg", 6_720, sourceId = "home", kind = ItemKind.WORK, contentRating = ContentRating.EROTICA)
+        assertEquals(film, film.filmRoute().item())
+        val saved = film.copy(kind = ItemKind.MEDIA)
+        assertEquals(saved, saved.filmRoute().item(), "a film the user saved is not one its source marked")
     }
 
     @Test fun placePagesAreNamedByTheirPlace() {

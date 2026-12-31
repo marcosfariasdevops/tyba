@@ -26,6 +26,8 @@ import androidx.lifecycle.viewModelScope
 import androidx.window.core.layout.WindowSizeClass
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.artwork.ArtworkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.BackupRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.ForeignImports
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.TrackerLists
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LocalBookRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.bookmarks.BookmarkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.BrowseRepository
@@ -73,6 +75,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.SubscriptionRepo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.JsseSyncSockets
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncSockets
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.Telegram
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tolink.ToLinkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.AddedTorrents
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.FakeTorrentEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentCovers
@@ -85,8 +88,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.MetadataTranslator
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslationHistories
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslationProviders
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslationUsage
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.DeviceLanguages
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.DeviceSpeed
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.upcoming.UpcomingRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.SavedViewRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.voice.VoiceModels
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.voice.VoiceTyping
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkSourceRepository
 import io.gitlab.marcosfariasdev.tyba.sharedui.book.BookReaderViewModel
@@ -109,6 +116,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalNotices
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalSfwSwitch
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalTitleLanguages
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalVoiceTyping
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.NavState
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Navigator
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Notices
@@ -231,6 +239,7 @@ internal fun testSettingsViewModel(graph: TestGraph, levels: Levels = VideoDim()
     channels = graph.channels,
     gatekeeper = graph.gatekeeper,
     backup = graph.backup,
+    foreignImports = graph.get(),
     groups = graph.groups,
     subscriptions = graph.subscriptions,
     extensions = graph.extensions,
@@ -342,6 +351,8 @@ internal fun testAppModule(graph: TestGraph, player: PlayerUi, defaultDispatcher
     single<ChannelRepository> { graph.channels }
     single<SubscriptionRepository> { graph.subscriptions }
     single<BackupRepository> { graph.backup }
+    single<ForeignImports> { graph.get() }
+    single<TrackerLists> { graph.get() }
     single { graph.gatekeeper }
     single<BuiltInSourceRegistry> { graph.get() }
     single { graph.tunnelControl }
@@ -364,6 +375,7 @@ internal fun testAppModule(graph: TestGraph, player: PlayerUi, defaultDispatcher
     single<SeriesRepository> { graph.seriesRepository }
     single<PlaylistRepository> { graph.playlistRepository }
     single<TrackingRepository> { graph.tracking }
+    single<ToLinkRepository> { graph.get() }
     single<ArtworkRepository> { graph.artwork }
     single<UpcomingRepository> { graph.get() }
     single<LocalBookRepository> { graph.localBooks }
@@ -381,10 +393,14 @@ internal fun testAppModule(graph: TestGraph, player: PlayerUi, defaultDispatcher
     single { graph.db.textVariants() }
     single { graph.db }
     single<TranslationProviders> { graph.get() }
+    single<DeviceSpeed> { graph.get() }
+    single<DeviceLanguages> { graph.get() }
     single<TranslationHistories> { graph.get() }
     single<TranslationUsage> { graph.get() }
     single<AiAssistant> { graph.get() }
     single<MetadataTranslator> { graph.get() }
+    single<VoiceModels> { graph.get() }
+    single<VoiceTyping> { graph.get() }
     single { graph.watchTogether }
     single { graph.workReader }
     single<CoroutineDispatcher>(IoDispatcher) { graph.ioDispatcher }
@@ -482,6 +498,8 @@ internal fun TestHost(
     val titleLanguages = remember(koin) { koin.koin.get<TitleLanguagesUseCase>() }
     val translator = remember(koin) { koin.koin.get<MetadataTranslator>() }
     val translates by translator.available.collectAsStateWithLifecycle(false)
+    val voice = remember(koin) { koin.koin.get<VoiceTyping>() }
+    val dictates by remember(voice) { voice.offered }.collectAsStateWithLifecycle(false)
     val sfwToggle = remember(koin) { koin.koin.get<ContentGateUseCase>().sfw() }
     val sfw by sfwToggle.collectAsState(SfwToggle())
     KoinIsolatedContext(koin) {
@@ -492,6 +510,7 @@ internal fun TestHost(
             LocalGridMargin provides shell.window.windowMargin,
             LocalTitleLanguages provides titleLanguages,
             LocalMetadataTranslator provides translator.takeIf { translates },
+            LocalVoiceTyping provides voice.takeIf { dictates },
             LocalSfwSwitch provides SfwSwitch(sfw) { on -> runBlocking { graph.prefs.set(SfwModePref, on) } },
         ) { Surface { content() } }
     }

@@ -24,7 +24,6 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -56,6 +55,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.AdaptiveDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Mosaic
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlaylistNameDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.VoiceTextField
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.dialogFits
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.playlistLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.reduceMotion
@@ -119,7 +119,7 @@ private fun PickerBody(state: SaveToPlaylistUiState, query: String, actions: Pic
     Column(modifier) {
         Text(stringResource(CoreRes.string.playlists_save_to), style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
         if (mine != null && mine.size > PICKER_SEARCH_AFTER) {
-            OutlinedTextField(
+            VoiceTextField(
                 query,
                 actions.onFilter,
                 Modifier.fillMaxWidth().padding(top = Spacing.md),

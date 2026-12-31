@@ -37,8 +37,11 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.normalizedExternalIds
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SourceRelay
 import io.ktor.http.Url
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -66,6 +69,8 @@ private val PRELUDE = """
 (() => {
   const h = globalThis.__host;
   delete globalThis.__host;
+  // why: read before the bundle runs, which could put something else in the global
+  const EngineError = globalThis.InternalError;
   const http = Object.freeze({
     async fetch(url, opts = {}) {
       const req = { url: String(url), method: opts.method ?? "GET", headers: opts.headers ?? {}, body: opts.body ?? null };
@@ -119,7 +124,7 @@ private val PRELUDE = """
   // why: QuickJS rejects an async call that ran out of memory with null, or with an InternalError whose message found no memory either and
   // is no string; both would reach Kotlin without the reason
   const outOfMemory = (e) => {
-    try { return e === null || (e instanceof InternalError && typeof e.message !== "string"); } catch (unreadable) { return true; }
+    try { return e === null || (e instanceof EngineError && typeof e.message !== "string"); } catch (unreadable) { return true; }
   };
   globalThis.__tybaCall = async (fn, args) => {
     const ext = globalThis.extension;
@@ -189,6 +194,14 @@ internal class HostFailures {
     }
 }
 
+// why: the engine throws an error that a script named after a Throwable class as that class, so a script could pass its own error off as
+// the VM running out of memory, which callers rethrow, or as a cancelled call. An Error of the app itself in here also ends only this call;
+// a cancellation counts only when the coroutine is no longer active
+private suspend inline fun <reified T> QuickJs.evaluateScript(extensionId: String, code: String, file: String): T = runCatching { evaluate<T>(code, file) }.getOrElse { e ->
+    val scripted = e !is Exception || (e is CancellationException && currentCoroutineContext().isActive)
+    throw if (scripted) ExtensionRejected("$extensionId threw ${e::class.simpleName}: ${e.message}") else e
+}
+
 /** An extension in its own QuickJS engine (docs/extensions.md): each call is a function of its bundle, whose answer goes through the host's rules. */
 public class QuickJsRuntime internal constructor(
     public val manifest: Manifest,
@@ -248,7 +261,7 @@ public class QuickJsRuntime internal constructor(
 
     private suspend fun implements(fn: String): Boolean = withContext(dispatcher) {
         try {
-            js.evaluate<Boolean>("typeof globalThis.extension?.[${lenientJson.encodeToString(fn)}] === \"function\"", "has.js")
+            js.evaluateScript<Boolean>(manifest.id, "typeof globalThis.extension?.[${lenientJson.encodeToString(fn)}] === \"function\"", "has.js")
         } catch (e: QuickJsInterruptedException) {
             throw ExtensionTimedOut("${manifest.id}.$fn timed out")
         }
@@ -396,7 +409,7 @@ public class QuickJsRuntime internal constructor(
                 withTimeoutOrNull(callTimeoutMillis) {
                     try {
                         this@QuickJsRuntime.languages.current = languages
-                        js.evaluate<String>("await __tybaCall(${lenientJson.encodeToString(fn)}, $argv)", "call.js")
+                        js.evaluateScript<String>(manifest.id, "await __tybaCall(${lenientJson.encodeToString(fn)}, $argv)", "call.js")
                     } catch (e: QuickJsInterruptedException) {
                         // why: a synchronous loop never suspends, so withTimeoutOrNull cannot end it; the engine's own deadline does
                         null
@@ -610,7 +623,7 @@ public class QuickJsRuntime internal constructor(
                 }
                 js.evaluate<Any?>(PRELUDE, "prelude.js")
                 try {
-                    js.evaluate<Any?>(ext.code, "${ext.manifest.id}.js")
+                    js.evaluateScript<Any?>(ext.manifest.id, ext.code, "${ext.manifest.id}.js")
                 } catch (e: QuickJsInterruptedException) {
                     throw ExtensionRejected("${ext.manifest.id}: load timed out")
                 }

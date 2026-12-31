@@ -10,6 +10,7 @@ import androidx.room.OnConflictStrategy
 import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Transaction
+import androidx.room.Upsert
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
@@ -66,7 +67,8 @@ public data class TranslationCache(@PrimaryKey val cacheKey: String, val history
 
 @Dao
 public interface TranslationHistoryDao {
-    @Insert public suspend fun insert(entry: TranslationHistory)
+    /** Adds [entry], or puts it in the place of the one with its id, as subtitles do whose translation goes on. */
+    @Upsert public suspend fun put(entry: TranslationHistory)
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     public suspend fun putCache(entry: TranslationCache)
@@ -74,7 +76,7 @@ public interface TranslationHistoryDao {
     /** Commit a new generation and its current cache mapping together. Cache reads never create history. */
     @Transaction
     public suspend fun record(entry: TranslationHistory, cacheKey: String) {
-        insert(entry)
+        put(entry)
         putCache(TranslationCache(cacheKey, entry.id))
     }
 

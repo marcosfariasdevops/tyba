@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.browse
 
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
 import io.gitlab.marcosfariasdev.tyba.extensionapi.FeedSection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Page
@@ -70,6 +71,8 @@ public class RoomBrowseRepository(
     override suspend fun sections(source: String, sourceId: String?): List<FeedSection> = sourceCalls.callSource(source, sourceId) { rt -> rt.feeds().ifEmpty { listOf(FeedSection("", "")) } }
 
     override suspend fun sectionPage(source: String, section: String, cursor: String?, sourceId: String?): Page<Item> = sourceCalls.callSource(source, sourceId) { it.feed(cursor, section.ifEmpty { null }) }
+
+    override suspend fun detail(source: String, itemId: String, sourceId: String?): Detail = sourceCalls.callSource(source, sourceId) { it.detail(itemId) }
 
     // shortcut: one slow source holds the page until its call timeout; a screen searches through searchScoped, which tells what came in
     override suspend fun searchAll(query: String, sources: List<String>, cursors: Map<String, String>?): SearchPage {

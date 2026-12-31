@@ -40,6 +40,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.PairRequest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.QrScanner
 import io.gitlab.marcosfariasdev.tyba.sharedui.torrents.TorrentRequest
+import io.gitlab.marcosfariasdev.tyba.voice.AndroidMicrophoneAccess
 import io.gitlab.marcosfariasdev.tyba.watch.WatchSessionService
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
@@ -79,6 +80,8 @@ class MainActivity : FragmentActivity() {
         notificationAnswer = null
     }
 
+    private val microphone = registerForActivityResult(ActivityResultContracts.RequestPermission()) { get<AndroidMicrophoneAccess>().answered(it) }
+
     // why: use the same inboxes as opened links so the dialogs wait for an unlock
     private val scanned = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
         r.data?.getStringExtra(ScanActivity.EXTRA_TEXT)?.let { link ->
@@ -114,6 +117,7 @@ class MainActivity : FragmentActivity() {
             Diagnostics.watchPlayback(ui.controller.nowPlaying, get<CoroutineScope>(AppScope))
         }.also { player = it }
         platform.attach(this)
+        get<AndroidMicrophoneAccess>().asks = microphone
         val l = lock ?: AppLock.following(prefs, clock, get<CoroutineScope>(AppScope), get()).also { lock = it }
         val auth = AndroidOsAuth(this)
         val reach = AndroidBackgroundReach(this, ::requestNotifications).also { backgroundReach = it }
@@ -207,6 +211,11 @@ class MainActivity : FragmentActivity() {
         super.onResume()
         // why: the system's battery dialog only pauses the activity, so its answer is read here and not in onStart
         backgroundReach?.refresh()
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        get<AndroidMicrophoneAccess>().run { if (asks === microphone) asks = null }
     }
 
     override fun onStop() {

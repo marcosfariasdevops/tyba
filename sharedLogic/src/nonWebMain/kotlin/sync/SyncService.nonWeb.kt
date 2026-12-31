@@ -59,12 +59,6 @@ private const val READ_TIMEOUT_MILLIS = 90_000
 // why: until a peer is admitted it holds an unadmitted slot (per address and overall), so a silent stranger must lose it quickly
 private const val GREETING_TIMEOUT_MILLIS = 15_000
 
-private const val PAIRING_TIMEOUT_MILLIS = 180_000
-
-private const val CONNECT_TIMEOUT_MILLIS = 4_000
-
-private const val PRUNE_EVERY_MILLIS = 6 * 60 * 60 * 1000L
-
 /** How long [SyncService.syncNow] and [SyncService.stop] let the restart Bye take before they close the connection anyway. */
 private const val RESTART_BYE_MILLIS = 2_000L
 
@@ -73,8 +67,6 @@ internal const val RELAY_RECONNECT_MILLIS = 8_000L
 
 /** How long a rejected connection lets the peer read Bye and close first before closing the socket. */
 private const val REJECT_DRAIN_MILLIS = 500
-
-private const val REJECT_DRAIN_FRAMES = 8
 
 /** [onClosed] runs at each [close]. [onAdmitted] runs once, when the peer is [admit]ted or the connection closes before. */
 private class Connection(val socket: TlsSocket, val dialed: Boolean, ioDispatcher: CoroutineDispatcher, private val onClosed: () -> Unit, onAdmitted: () -> Unit = {}) {
@@ -756,8 +748,7 @@ public class SyncService(
                     // why: a session that stop() ended is no failed dial either, and a wait for its peer would hold up the next start
                     val restart = bye == BYE_RESTART || c.peerId in restarting || !isRunning
                     if (c.dialed && !restart && sessionFailed(bye != null, threw, clock() - started)) backoff.failed(c.peerId) else backoff.succeeded(c.peerId)
-                    val current = sessions.removeIf(c.peerId, c)
-                    records.disconnected(c.peerId, current)
+                    val current = records.disconnected(c.peerId) { sessions.removeIf(c.peerId, c) }
                     if (current && (restarting.remove(c.peerId) || restart)) kick.trySend(Unit)
                 }
             }.onFailure { e ->
@@ -852,3 +843,11 @@ public class SyncService(
         }
     }
 }
+
+private const val PAIRING_TIMEOUT_MILLIS = 180_000
+
+private const val CONNECT_TIMEOUT_MILLIS = 4_000
+
+private const val PRUNE_EVERY_MILLIS = 6 * 60 * 60 * 1000L
+
+private const val REJECT_DRAIN_FRAMES = 8
