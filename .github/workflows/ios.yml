@@ -104,7 +104,7 @@ jobs:
         # the simulator's app the debug one. A release link optimises the whole program, which ran out of a heap of 5 GB (#1691) and then of 9 GB
         # (#2489), so the device's build gets 13 GB: more than the runner's memory of 7 GB, and the system swaps the rest. The Intel runner has
         # 14 GB, but Kotlin 2.5 has no compiler for it
-        # why: that link takes an hour with Kotlin 2.5 and took two with 2.4 (125 min for the same code), and it grows with the app, so the device's job has five, and a pull request
+        # why: that link takes an hour with Kotlin 2.5 and took two with 2.4 (125 min for nearly the same code), and it grows with the app, so the device's job has five, and a pull request
         # builds the simulator's app alone, the night both
         include: ${{ fromJSON(inputs.upload && '[{"sdk":"iphoneos","target":"IosArm64","configuration":"Release","runner":"macos-26","heap":"13g","timeout":300}]'
           || github.event_name == 'pull_request' && '[{"sdk":"iphonesimulator","target":"IosSimulatorArm64","configuration":"Debug","runner":"macos-15","heap":"5g","timeout":120}]'
