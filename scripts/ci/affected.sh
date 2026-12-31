@@ -33,7 +33,8 @@ named() {
 sharedui=$(named sharedUI)
 sharedlogic=$(named sharedLogic)
 desktop=$(named desktopApp)
-if [ -d iosApp ]; then iosapp=iosApp; else iosapp=app/iosApp; fi
+# why: the build file, not the folder, which stays behind with an ignored build/ in a checkout that built iOS before the move
+if [ -f iosApp/build.gradle.kts ]; then iosapp=iosApp; else iosapp=app/iosApp; fi
 
 # The Gradle path of a module's directory: a/b -> :a:b
 gradle() { echo ":$1" | tr / :; }
