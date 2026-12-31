@@ -59,7 +59,7 @@ private fun problemsIn(root: SemanticsNode, rules: LayoutRules): List<String> {
     val all = listOf(root) + root.descendants()
     val texts = all.mapNotNull { node ->
         val results = mutableListOf<TextLayoutResult>()
-        node.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(results)
+        val _ = node.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(results)
         results.firstOrNull()?.takeIf { it.layoutInput.text.isNotBlank() && it.lineCount > 0 && node.placed() }?.let { Shown(node, it) }
     }
     return texts.flatMap { cutOff(it, rules) } + overlaps(texts.filter { it.node.boundsInRoot.width > 1 && it.node.boundsInRoot.height > 1 }) + all.mapNotNull(::offCenter)

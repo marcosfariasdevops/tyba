@@ -35,13 +35,12 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.UrlTarget
 import io.gitlab.marcosfariasdev.tyba.extensionapi.WebViewRequest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.normalizedExternalIds
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingUnlessCancelled
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SourceRelay
 import io.ktor.http.Url
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -197,8 +196,8 @@ internal class HostFailures {
 // why: the engine throws an error that a script named after a Throwable class as that class, so a script could pass its own error off as
 // the VM running out of memory, which callers rethrow, or as a cancelled call. An Error of the app itself in here also ends only this call;
 // a cancellation counts only when the coroutine is no longer active
-private suspend inline fun <reified T> QuickJs.evaluateScript(extensionId: String, code: String, file: String): T = runCatching { evaluate<T>(code, file) }.getOrElse { e ->
-    val scripted = e !is Exception || (e is CancellationException && currentCoroutineContext().isActive)
+private suspend inline fun <reified T> QuickJs.evaluateScript(extensionId: String, code: String, file: String): T = runCatchingUnlessCancelled { evaluate<T>(code, file) }.getOrElse { e ->
+    val scripted = e !is Exception || e is CancellationException
     throw if (scripted) ExtensionRejected("$extensionId threw ${e::class.simpleName}: ${e.message}") else e
 }
 
