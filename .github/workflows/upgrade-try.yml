@@ -1,0 +1,70 @@
+name: upgrade-try
+
+# Temporary, for #835: the library that 0.23.0 writes, opened and synced by this branch. Never merged.
+on:
+  push:
+    branches: [ci/835-upgrade]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: upgrade-try
+  cancel-in-progress: true
+
+jobs:
+  upgrade:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: v0.23.0
+          path: build/old
+      - uses: ./.github/actions/gradle
+        with:
+          fallback-job: goldens
+      - name: old
+        run: |
+          mkdir -p "$RUNNER_TEMP/up"
+          cd build/old
+          XDG_DATA_HOME="$RUNNER_TEMP/up/data" XDG_CACHE_HOME="$RUNNER_TEMP/up/cache" ./gradlew --console=plain -q :desktopApp:hotSeed
+          find "$RUNNER_TEMP/up/data" -name "tyba.db*"
+          python3 - "$RUNNER_TEMP/up" <<'P'
+          import glob, sqlite3, sys
+          d = sys.argv[1]
+          src = sqlite3.connect(glob.glob(d + "/data/**/tyba.db", recursive=True)[0])
+          for i in range(30):
+              src.execute("INSERT INTO tracked (source, seriesId, type, title, url, status, progress, repeats, notes, addedAtMillis, updatedAtMillis, tags) VALUES ('m', ?, 'COMIC', 'T', 'u', 'CURRENT', 3, 0, 'n', 1, 2, 'x')", (f"s{i}",))
+              src.execute("INSERT INTO pending_progress (source, seriesId, chapterUrl, number, title, finished, page, addedAtMillis) VALUES ('m', ?, '/1', 1.0, 'Ch 1', 1, 0, 1)", (f"s{i}",))
+          src.commit()
+          for name in ("before.db", "upgraded.db"):
+              out = sqlite3.connect(f"{d}/{name}")
+              src.backup(out)
+              out.close()
+          print("version", src.execute("PRAGMA user_version").fetchone()[0])
+          P
+      - name: new
+        run: |
+          UPGRADE_DIR="$RUNNER_TEMP/up" ./gradlew --console=plain :sharedLogic:jvmTest --tests "*UpgradeTry*" -i 2>&1 | grep "UPGRADE \|FAILED\|PASSED\|^e: \|AssertionError\|IllegalState\|BUILD" || true
+          python3 - "$RUNNER_TEMP/up" <<'P'
+          import sqlite3, sys
+          d = sys.argv[1]
+          a, b = (sqlite3.connect(f"{d}/{n}") for n in ("before.db", "upgraded.db"))
+          print("version", b.execute("PRAGMA user_version").fetchone()[0], b.execute("PRAGMA integrity_check").fetchone()[0], b.execute("PRAGMA foreign_key_check").fetchall())
+          bad = b.execute("PRAGMA user_version").fetchone()[0] != 63
+          for (t,) in a.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT IN ('room_master_table','android_metadata') ORDER BY 1").fetchall():
+              cols = ",".join('"%s"' % c[1] for c in a.execute(f'PRAGMA table_info("{t}")'))
+              rows = lambda db: set(map(repr, db.execute(f'SELECT {cols} FROM "{t}"')))
+              old, new = rows(a), rows(b)
+              lost = old - new
+              print(f"{t}: {len(old)} rows, {len(new)} after, {len(lost)} changed or lost")
+              if lost and not t.startswith("sync_"):
+                  bad = True
+                  print("   ", sorted(lost)[:2])
+          sys.exit(bad)
+          P

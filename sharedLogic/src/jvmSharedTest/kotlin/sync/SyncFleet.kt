@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
 
+import androidx.room.Room
 import androidx.room.useReaderConnection
 import androidx.room.useWriterConnection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
@@ -7,6 +8,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Group
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.GroupMember
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PendingWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Playlist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PlaylistEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PlaylistFolder
@@ -16,13 +18,20 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SyncPeer
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Tables
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.tyba
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import java.io.File
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 // why: a row's time is the later of the real clock and one tick past the database's, so setting that one far enough ahead before each
 // action stamps the actions in the order of the history, however fast they run
@@ -31,8 +40,7 @@ private const val SETTLE_ROUNDS = 12
 private val NAMES = listOf("Mix", "mix ", "Tunes")
 
 /** One device: its database and, between restarts, its store and switches. */
-private class SimDevice(val id: String, private val scope: TestScope, private val start: Long) {
-    val db: TybaDatabase = testDatabase()
+private class SimDevice(val id: String, private val scope: TestScope, private val start: Long, val db: TybaDatabase = testDatabase()) {
     val peers = mutableListOf<String>()
     private val prefs = PrefStore(db, scope.backgroundScope)
     val off = mutableSetOf<Switch>()
@@ -384,5 +392,54 @@ private class Person(private val db: TybaDatabase, private val model: SyncModel)
                 model.take(Box.GROUP, group.id, it)
             }
         }
+    }
+}
+
+class UpgradeTry {
+    private suspend fun rows(db: TybaDatabase, table: SyncedTable): List<String> = db.useReaderConnection { c ->
+        val columns = c.usePrepared("PRAGMA table_info(${quoted(table.name)})") { st -> buildList { while (st.step()) add(st.getText(1)) } }
+        val row = columns.joinToString { "R.${quoted(it)}" }
+        c.usePrepared("SELECT json_array($row) FROM ${quoted(table.name)} R WHERE 1${table.keepFor("R")} ORDER BY 1") { st -> buildList { while (st.step()) add(st.getText(0)) } }
+    }
+
+    @Test fun theLibraryOfThePreviousReleaseUpgradesAndSyncs() = runTest {
+        val dir = File(System.getenv("UPGRADE_DIR"))
+        val now = System.currentTimeMillis()
+        val old = SimDevice("a", this, now, Room.databaseBuilder<TybaDatabase>(File(dir, "upgraded.db").path).tyba(Dispatchers.Unconfined))
+        val fresh = SimDevice("b", this, now, Room.databaseBuilder<TybaDatabase>(File(dir, "fresh.db").path).tyba(Dispatchers.Unconfined))
+        val ends = listOf(old, fresh)
+        old.peers += "b"
+        fresh.peers += "a"
+        for (d in ends) {
+            d.store.start(d.id)
+            d.peers.forEach { d.db.sync().putPeer(SyncPeer(it)) }
+        }
+        var round = 0
+        do {
+            check(++round <= 12) { "never quiet" }
+            val pipe = Pipe()
+            val up = List(2) { CompletableDeferred<Unit>() }
+            val sessions = listOf(old.session("b", pipe.a, 200, up[0]), fresh.session("a", pipe.b, 200, up[1]))
+            testScheduler.runCurrent()
+            check(up.all { it.isCompleted }) { "stalled" }
+            pipe.cut()
+            testScheduler.runCurrent()
+            sessions.forEach { it.await() }
+            val moved = (pipe.fromA + pipe.fromB).filterIsInstance<Message.Changes>().sumOf { it.changes.size }
+            println("UPGRADE round $round moved $moved")
+            if (round == 1) fresh.db.pendingWorks().upsertAll(listOf(PendingWork("w", "Mihon", ContentType.COMIC, "W", addedAtMillis = now, updatedAtMillis = now)))
+        } while (moved > 0 || round < 2)
+        var total = 0
+        for (table in Tables.synced) {
+            val mine = rows(old.db, table)
+            val theirs = rows(fresh.db, table)
+            println("UPGRADE ${table.name}: ${mine.size} and ${theirs.size}")
+            total += mine.size
+            // why: the fixtures' extensions have no signature a peer accepts, so they stay on the device that has them (docs/sync.md)
+            if (table.name != "extensions" && table.name != "grants") assertEquals(mine, theirs, table.name)
+        }
+        assertTrue(total > 50, "the library is empty")
+        assertEquals(listOf("w"), old.db.pendingWorks().listAll().map { it.id })
+        ends.forEach { it.db.close() }
     }
 }
