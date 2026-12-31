@@ -308,6 +308,7 @@ class SourcesScreenTest : UiTest() {
         val installs = PressedInstalls(graph)
         installs.result = { entry, _ -> asks(entry, setOf("elsewhere.example.org")) }
         show(graph, installs)
+        await("source-open-books")
         press("source-install-elsewhere")
         awaitText(s(Res.string.ext_approve_install, "Elsewhere"))
         onNodeWithText(s(Res.string.ext_from_origin, "other.test")).assertExists()
@@ -346,6 +347,8 @@ class SourcesScreenTest : UiTest() {
         setContent { TestApp(graph, testPlayerUi(graph), firstRun = true) }
         await("first-run-next")
         onNodeWithTag("first-run-next").performClick()
+        // why: the app's start adds the official repo, whose rows come above this one and move its button away from a press under way
+        await("source-open-books")
         press("source-install-elsewhere")
         onNodeWithText(s(Res.string.onboarding_skip)).performClick()
         await("first-run", there = false)
