@@ -8,10 +8,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ExternalId
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ExternalIdOrigin
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PendingProgress
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PendingWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Repo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackerRecord
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.WAITING_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.WorkSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.tagList
@@ -314,6 +316,20 @@ class MihonImportTest {
         assertEquals(listOf<Any?>("Mine", TrackStatus.PAUSED, 80, 2), listOf(saved.title, saved.status, saved.score, saved.progress))
         assertEquals(0, l.backup.importMihon(p, skipped).pendingChapters, "the same file again adds nothing")
         assertEquals(2, l.db.tracked().get("b.ext", "x")!!.progress)
+    }
+
+    @Test fun aWorkSavedNowTakesInTheOneThatWaitsSinceAnotherFile() = runTest {
+        val l = graph()
+        val p = l.preview()
+        val listed = PendingWork("list", "MyAnimeList", ContentType.COMIC, "Alpha", externalIds = "mal:1234", status = TrackStatus.CURRENT, progress = 5, tags = "Mine", addedAtMillis = 1, updatedAtMillis = 1)
+        l.db.pendingWorks().upsertAll(listOf(listed, listed.copy(id = "video", type = ContentType.VIDEO)))
+        l.db.trackerRecords().upsertAll(listOf(TrackerRecord(WAITING_SOURCE, "list", "mal", "1234", null, "Waited", "", 1, 0.0, 1.0, 0, null, null, 1)))
+        l.backup.importMihon(p, l.mapping(p))
+        assertTrue(l.db.trackerRecords().forWork("ms.ext", "alpha").single { it.service == "mal" }.title != "Waited", "the record of the file read now stays")
+        assertEquals(listOf("video"), l.db.pendingWorks().listAll().map { it.id }.filter { it == "list" || it == "video" }, "the same number is another title among videos")
+        val alpha = assertNotNull(l.db.tracked().get("ms.ext", "alpha"))
+        assertEquals(5, alpha.progress, "what only the list counted")
+        assertTrue("Mine" in alpha.tagList)
     }
 
     @Test fun aSourceMappedLaterTakesItsWorksOffTheList() = runTest {

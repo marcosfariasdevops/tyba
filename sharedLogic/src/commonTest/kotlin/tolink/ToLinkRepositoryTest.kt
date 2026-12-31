@@ -8,13 +8,16 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ExternalId
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ExternalIdOrigin
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InstalledExtension
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.MemberKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PendingProgress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PendingWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Repo
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackerRecord
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.WAITING_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.WorkSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.tagList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Keys
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MaxContentRatingPref
@@ -98,6 +101,8 @@ class ToLinkRepositoryTest {
     private suspend fun TestGraph.wait(vararg works: PendingWork) = db.pendingWorks().upsertAll(works.toList())
 
     private val harbor = LinkTarget("a.ext", "h", ContentType.COMIC, "Harbor (2024)", "https://a.test/title/h", entries = 14)
+
+    private val harborKey = LocalKeys.member(MemberKey("a.ext", SubscriptionKind.SERIES, "h"))
 
     @Test fun aSeriesWithTheSameCatalogueIdIsOffered() = runTest {
         val l = testGraph()
@@ -269,9 +274,30 @@ class ToLinkRepositoryTest {
         assertEquals(listOf<Any?>("Harbor (2024)", TrackStatus.CURRENT, 80, 3, 14, "2026-05-03", "n", 1), listOf(row.title, row.status, row.score, row.progress, row.total, row.startedOn, row.notes, row.repeats))
         assertEquals(listOf("Sea"), row.tagList)
         assertEquals(listOf(1.0, 2.0, 3.0), l.db.pendingProgress().forWork("a.ext", "h").mapNotNull { it.number }.sorted())
-        assertEquals("7", l.db.externalIds().get(LocalKeys.tracked("a.ext", "h"), "mal")?.id)
+        assertNull(l.db.externalIds().get(LocalKeys.tracked("a.ext", "h"), "mal"), "a linked work is pushed, and nothing says what the service has")
+        assertEquals(ExternalId(harborKey, "mal", "7", ExternalIdOrigin.USER, false, 0), l.db.externalIds().get(harborKey, "mal")?.copy(updatedAtMillis = 0))
         assertEquals(emptyList(), l.list())
         assertTrue(l.toLink.isSaved("a.ext", "h"))
+    }
+
+    @Test fun aListReadAgainFindsTheWorkThatWasLinked() = runTest {
+        val l = testGraph()
+        l.wait(waiting(ids = "anilist:3\nmal:7"))
+        l.toLink.link(mapOf("w" to harbor))
+        val placed = placeWorks(l.db, listOf(new("w", mapOf("mal" to "7"), listOf(mark("/c/4", 4.0)))), 2)
+        assertEquals(listOf(setOf("w"), 1, 0), listOf(placed.filled, placed.marks, placed.added))
+        assertEquals(emptyList(), l.list())
+        assertEquals(4, l.db.tracked().get("a.ext", "h")?.progress)
+    }
+
+    @Test fun aListReadAgainFindsTheWorkThatALinkedSeriesWasJoinedTo() = runTest {
+        val l = testGraph()
+        l.wait(waiting())
+        l.toLink.link(mapOf("w" to harbor))
+        l.db.tracked().upsert(TrackedWork("b.ext", "x", ContentType.COMIC, "Mine", addedAtMillis = 1, updatedAtMillis = 1))
+        l.db.workSources().upsertAll(listOf("b.ext" to "x", "a.ext" to "h").mapIndexed { i, (source, id) -> WorkSource(source, id, "b.ext", "x", i, id, "", null, ContentType.COMIC, 1) })
+        assertEquals(setOf("w"), placeWorks(l.db, listOf(new("w", mapOf("mal" to "7"))), 2).filled)
+        assertEquals(emptyList(), l.list())
     }
 
     @Test fun theMarksAndTheRecordsOfTheFileMoveToTheSeries() = runTest {
@@ -282,7 +308,16 @@ class ToLinkRepositoryTest {
         l.toLink.link(mapOf("w" to harbor))
         assertEquals(listOf("a.ext" to "/c/9"), l.db.pendingProgress().list().map { it.source to it.chapterUrl })
         assertEquals(listOf("a.ext" to "h"), l.db.trackerRecords().list().map { it.source to it.seriesId })
+        assertEquals(true, l.db.externalIds().get(LocalKeys.tracked("a.ext", "h"), "mal")?.confirmed, "the record says what the service has")
         assertEquals(1, l.db.tracked().get("a.ext", "h")?.progress)
+    }
+
+    @Test fun aRecordOfAnotherEntryLinksNothing() = runTest {
+        val l = testGraph()
+        l.wait(waiting())
+        l.db.trackerRecords().upsertAll(listOf(TrackerRecord(WAITING_SOURCE, "w", "mal", "99", null, "Harbor", "", 1, 8.0, 9.0, 12, null, null, 5)))
+        l.toLink.link(mapOf("w" to harbor))
+        assertNull(l.db.externalIds().get(LocalKeys.tracked("a.ext", "h"), "mal"))
     }
 
     private suspend fun TestGraph.saveHarbor(): TrackedWork {
@@ -307,6 +342,8 @@ class ToLinkRepositoryTest {
         val l = testGraph()
         val saved = l.saveHarbor()
         l.wait(waiting(), waiting("new", "New", ids = "mal:9"))
+        val said = ExternalId(harborKey, "mal", "7", ExternalIdOrigin.EXTENSION, false, 1)
+        l.db.externalIds().put(said)
         val before = l.list()
         val linked = l.toLink.link(mapOf("w" to harbor, "new" to harbor.copy(seriesId = "n")))
         assertEquals(emptyList(), l.list())
@@ -314,7 +351,7 @@ class ToLinkRepositoryTest {
         assertEquals(before, l.list())
         assertEquals(listOf(saved), l.db.tracked().list())
         assertEquals(listOf("/c/1"), l.db.pendingProgress().list().map { it.chapterUrl })
-        assertEquals(emptyList(), l.db.externalIds().list())
+        assertEquals(listOf(said), l.db.externalIds().list())
     }
 
     @Test fun aLinkedWorkThatChangedSinceIsNotUndone() = runTest {

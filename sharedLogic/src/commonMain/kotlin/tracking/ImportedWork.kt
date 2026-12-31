@@ -3,7 +3,9 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ExternalId
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ExternalIdOrigin
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.MemberKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PendingProgress
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackerRecord
@@ -41,14 +43,15 @@ internal data class ImportedWork(
     val records: List<TrackerRecord> = emptyList(),
 )
 
-/** What [saveImported] wrote: the [row], the one it took the place of, and what is new beside it. */
-internal class SavedImport(val row: TrackedWork, val old: TrackedWork?, val marks: List<PendingProgress>, val ids: List<ExternalId>, val oldRecords: List<TrackerRecord>, val records: List<TrackerRecord>)
+/** What [saveImported] wrote: the [row], the one it took the place of, and what is new beside it; [oldIds] had the places of some of the [ids]. */
+internal class SavedImport(val row: TrackedWork, val old: TrackedWork?, val marks: List<PendingProgress>, val ids: List<ExternalId>, val oldIds: List<ExternalId>, val oldRecords: List<TrackerRecord>, val records: List<TrackerRecord>)
 
 /**
  * Saves [work] as the series [key], in the caller's transaction. A series saved already keeps what it has: only its tags are added to, and a
  * score or a date it lacks filled. The caller ends with [recountImported], since the marks count as progress.
  *
- * [picked] is false where the series was found by another id of the work and nobody chose it: an id it lacks then comes only with a record of its service.
+ * An id links the work to its service only when a record of that entry came with it. Of a work the user [picked] a series for, the others are kept
+ * as ids of the series, which are not pushed, so that the same list read again finds it.
  */
 internal suspend fun saveImported(db: TybaDatabase, key: WorkKey, work: ImportedWork, now: Long, picked: Boolean = true): SavedImport {
     val home = db.workSources().homeKey(key.source, key.seriesId)
@@ -70,17 +73,21 @@ internal suspend fun saveImported(db: TybaDatabase, key: WorkKey, work: Imported
 
     val localKey = LocalKeys.tracked(home.source, home.seriesId)
     val linked = db.externalIds().of(localKey).associate { it.scheme to it.id }
-    val recorded = work.records.map { it.service }.toSet()
+    val recorded = work.records.map { it.service to it.remoteId }.toSet()
     // why: a linked work is pushed (ADR 0005), and with no record of the service's own entry the push would put the state here over it
-    val ids = work.ids.filterKeys { it !in linked && (picked || it in recorded) }.map { (scheme, id) -> ExternalId(localKey, scheme, id, ExternalIdOrigin.USER, confirmed = true, updatedAtMillis = now) }
+    val (links, others) = work.ids.filterKeys { it !in linked }.entries.partition { it.toPair() in recorded }
+    val seriesKey = LocalKeys.member(MemberKey(key.source, SubscriptionKind.SERIES, key.seriesId))
+    val of = if (picked) db.externalIds().of(seriesKey).associateBy { it.scheme } else emptyMap()
+    val ids = links.map { (scheme, id) -> ExternalId(localKey, scheme, id, ExternalIdOrigin.USER, confirmed = true, updatedAtMillis = now) } +
+        others.filter { picked && of[it.key]?.origin != ExternalIdOrigin.USER }.map { (scheme, id) -> ExternalId(seriesKey, scheme, id, ExternalIdOrigin.USER, confirmed = false, updatedAtMillis = now) }
     ids.forEach { db.externalIds().put(it) }
 
     // why: a record of another title than the one the work is linked to would be sent to that one
-    val known = linked + ids.associate { it.scheme to it.id }
+    val known = linked + links.associate { it.key to it.value }
     val records = work.records.filter { r -> home == key || known[r.service].let { it == null || it == r.remoteId } }.map { it.copy(source = home.source, seriesId = home.seriesId, updatedAtMillis = now) }
     val oldRecords = db.trackerRecords().forWork(home.source, home.seriesId)
     db.trackerRecords().upsertAll(records)
-    return SavedImport(row, old, marks.filterIndexed { i, _ -> written[i] != NOT_WRITTEN }, ids, oldRecords, records)
+    return SavedImport(row, old, marks.filterIndexed { i, _ -> written[i] != NOT_WRITTEN }, ids, ids.filter { it.localKey == seriesKey }.mapNotNull { of[it.scheme] }, oldRecords, records)
 }
 
 /** This work without the marks of entries that the work of the series [key] has finished already, on any of its sources, so linking or importing it there counts none twice. */

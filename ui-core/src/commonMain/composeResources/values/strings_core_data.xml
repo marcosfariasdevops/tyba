@@ -18,7 +18,7 @@
     <string name="data_export_group">Subscriptions to export</string>
     <string name="data_export_group_hint">All of them, or the ones in one group</string>
     <string name="data_export_csv">Export subscriptions as YouTube CSV</string>
-    <string name="data_export_csv_hint">YouTube channels only, for FreeTube, Grayjay, LibreTube and others</string>
+    <string name="data_export_csv_hint">YouTube channels only, for FreeTube, LibreTube and others</string>
     <string name="data_export_newpipe">Export subscriptions as NewPipe JSON</string>
     <string name="data_export_newpipe_hint">YouTube channels only, for NewPipe and apps that read its file</string>
     <string name="data_export_comics">Export comics to Mihon</string>

@@ -216,6 +216,11 @@ class VideoAppImportsTest {
         }
     }
 
+    @Test fun aViewInThePlaceOfATableIsNotRead() {
+        val endless = "CREATE VIEW streams AS WITH RECURSIVE n(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM n) SELECT x FROM n"
+        assertEquals(emptyList(), read("backup.bin", backup("DROP TABLE streams", endless)).second.history)
+    }
+
     // FreeTube
 
     private val freeTubeHistory = listOf(

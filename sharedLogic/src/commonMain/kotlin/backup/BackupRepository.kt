@@ -39,6 +39,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.SubscriptionRepo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.systemTimeZone
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tolink.NewWaiting
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tolink.placeWorks
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tolink.takeInSaved
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tolink.takeOffList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.recountImported
@@ -385,6 +386,7 @@ internal class RoomBackupRepository(
                 recountImported(db, written)
                 // why: a source mapped now may be the one a work of an earlier import waits for
                 takeOffList(db, resolved.map { preview.waitingIdOf(it.work) })
+                if (resolved.isNotEmpty()) takeInSaved(db, now)
                 placeWorks(db, left.map { (waiting, _) -> waiting }, now)
             }
         }

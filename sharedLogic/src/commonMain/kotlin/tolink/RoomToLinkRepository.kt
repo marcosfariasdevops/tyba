@@ -107,6 +107,7 @@ internal class RoomToLinkRepository(
                 if (saved.old == null) db.tracked().delete(source, seriesId) else db.tracked().upsert(saved.old)
                 db.pendingProgress().delete(saved.marks)
                 saved.ids.forEach { db.externalIds().delete(it.localKey, it.scheme) }
+                saved.oldIds.forEach { db.externalIds().put(it) }
                 if (saved.records.isNotEmpty()) {
                     db.trackerRecords().deleteForWork(source, seriesId)
                     db.trackerRecords().upsertAll(saved.oldRecords)

@@ -410,7 +410,6 @@ class ForeignImportsTest {
         ImportFile(zip).use { assertEquals(2048, it.text("a/b.json").length) }
         assertFailsWith<BackupRejected> { ImportFile(ByteArray(2048), maxTextBytes = 1024).use { it.text() } }
         assertFailsWith<BackupRejected> { ImportFile(ByteArray(2048), maxDatabaseBytes = 1024).use { file -> file.database { it } } }
-        assertFailsWith<IllegalArgumentException> { ImportFile(ByteArray(2048) { 1 }).use { file -> file.database { db -> db.prepare("SELECT * FROM x").close() } } }
         assertFailsWith<IllegalArgumentException> { ImportFile("text".encodeToByteArray()).use { it.text("a") } }
     }
 

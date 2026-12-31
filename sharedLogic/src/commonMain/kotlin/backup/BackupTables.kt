@@ -405,7 +405,7 @@ internal object BackupTables {
             "pendingWorks", BackupSection.TITLES, "pending_works", BPendingWork.serializer(), MergeRule.NEWER,
             page = { first, last -> db.pendingWorks().page(first, last) }, toWire = { it.toWire() }, toEntity = { w, _ -> w.toEntity() },
             key = { it.id }, time = { it.updatedAtMillis }, deleteAll = { db.pendingWorks().deleteAll() }, write = { db.pendingWorks().upsertAll(it) },
-            among = { rows -> rows.map { it.id }.chunked(SAVEPOINT_ROWS).flatMap { db.pendingWorks().among(it) } },
+            among = { rows -> rows.map { it.id }.chunked(SAVEPOINT_ROWS).flatMap { db.pendingWorks().among(it) } }, replaceEmptiesAbsent = true,
         ),
         rowTable(
             "trackerRecords", BackupSection.TITLES, "tracker_records", BTrackerRecord.serializer(), MergeRule.NEWER,
