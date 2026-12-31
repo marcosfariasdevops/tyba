@@ -20,21 +20,36 @@ if [ "${1:-}" = --all-if-affected ]; then
 fi
 [ $# -eq 1 ] || { echo "usage: $0 [--all-if-affected] <git range> | - | --all" >&2; exit 2; }
 
-# The modules, from settings.gradle.kts: include(":a", ":b") -> "a b"
-modules=$(sed -n 's/^include(\(.*\))/\1/p' settings.gradle.kts | tr -d '": ' | tr ',' ' ')
+# The modules' directories, from settings.gradle.kts: include(":a", ":b:c") -> "a b/c"
+modules=$(sed -n 's/^include(\(.*\))/\1/p' settings.gradle.kts | tr -d '" ' | sed 's/^://; s/,:/ /g; s|:|/|g')
+
+# The directory of the module with that name. why: the benchmark runs this script on commits from before the modules moved into app/ and
+# core/ (#2396, scripts/ci/fixed-commit.sh)
+named() {
+    for m in $modules; do [ "${m##*/}" = "$1" ] && { echo "$m"; return; }; done
+    echo "affected.sh: settings.gradle.kts has no module $1" >&2
+    exit 1
+}
+sharedui=$(named sharedUI)
+sharedlogic=$(named sharedLogic)
+desktop=$(named desktopApp)
+if [ -d iosApp ]; then iosapp=iosApp; else iosapp=app/iosApp; fi
+
+# The Gradle path of a module's directory: a/b -> :a:b
+gradle() { echo ":$1" | tr / :; }
 
 # What a path touches: "none", "all" or the module directories it belongs to.
 touches() {
     case $1 in
-        # why: :sharedUI:aboutFiles bundles these into Settings > About
-        CHANGELOG.md | LICENSE | scripts/release/changelog.sh) echo sharedUI ;;
+        # why: :app:sharedUI:aboutFiles bundles these into Settings > About
+        CHANGELOG.md | LICENSE | scripts/release/changelog.sh) echo "$sharedui" ;;
         # why: desktopApp's tests seed the fixture extensions from here (ComicFixtureTest)
-        harness/fixtures/*) echo harness desktopApp ;;
+        harness/fixtures/*) echo "harness $desktop" ;;
         # why: a directory's AGENTS.md holds agent rules for work there; no Gradle task reads it (#983)
         */AGENTS.md) echo none ;;
         # why: only a build with -Pios includes it, so the other jobs read only its Kotlin, in :architecture's Konsist rules, and the ios
         # job checks it (#1689)
-        iosApp/*) echo architecture ios ;;
+        "$iosapp"/*) echo architecture ios ;;
         # why: the home page is an Astro project that .github/workflows/site.yml builds and tests (#1715)
         site/* | .github/workflows/site.yml) echo none ;;
         # why: the CI job's own scripts decide what runs, so a change to them runs everything
@@ -53,8 +68,7 @@ touches() {
         .github/ISSUE_TEMPLATE/* | .github/*.md) echo none ;;
         .gitignore | .gitattributes | .gitleaks.toml | .pr_agent.toml | .antigravityignore) echo none ;;
         */*)
-            dir=${1%%/*}
-            for m in $modules; do [ "$m" = "$dir" ] && { echo "$m"; return; }; done
+            for m in $modules; do case $1 in "$m"/*) echo "$m"; return ;; esac; done
             echo all
             ;;
         *.md) echo none ;;
@@ -62,11 +76,11 @@ touches() {
     esac
 }
 
-# The modules a module's build file depends on: projects.fooBar accessors and ":foo" paths (baselineprofile's targetProjectPath).
+# The modules a module's build file depends on: projects.a.fooBar accessors and ":a:foo" paths (baselineprofile's targetProjectPath).
 deps() {
     for m in $modules; do
-        accessor=$(echo "$m" | awk -F- '{ s = $1; for (i = 2; i <= NF; i++) s = s toupper(substr($i, 1, 1)) substr($i, 2); print s }')
-        grep -qE "projects\.$accessor\b|\":$m\"" "$1/build.gradle.kts" && [ "$m" != "$1" ] && echo "$m"
+        accessor=$(echo "$m" | awk -F- '{ s = $1; for (i = 2; i <= NF; i++) s = s toupper(substr($i, 1, 1)) substr($i, 2); gsub("/", "\\.", s); print s }')
+        grep -qE "projects\.$accessor\b|\"$(gradle "$m")\"" "$1/build.gradle.kts" && [ "$m" != "$1" ] && echo "$m"
     done
     return 0
 }
@@ -74,23 +88,24 @@ deps() {
 # compile_tasks <module>: its main and test Kotlin compilations for the JVM and Android, named after its convention plugin (#964)
 compile_tasks() {
     f=$1/build.gradle.kts
+    p=$(gradle "$1")
     # why: tyba.ui.library applies tyba.kmp.library (build-logic), so a UI module compiles the same tasks
     if grep -qE 'id\("tyba\.(kmp|ui)\.library"\)' "$f"; then
         # why: only a module that calls enableAndroidHostTest(...) (build-logic) compiles commonTest for Android
         if grep -q 'enableAndroidHostTest(' "$f"; then
-            echo ":$1:compileKotlinJvm :$1:compileTestKotlinJvm :$1:compileAndroidMain :$1:compileAndroidHostTest"
+            echo "$p:compileKotlinJvm $p:compileTestKotlinJvm $p:compileAndroidMain $p:compileAndroidHostTest"
         else
-            echo ":$1:compileKotlinJvm :$1:compileTestKotlinJvm :$1:compileAndroidMain"
+            echo "$p:compileKotlinJvm $p:compileTestKotlinJvm $p:compileAndroidMain"
         fi
     elif grep -qE 'id\("tyba\.kmp"\)' "$f"; then
-        echo ":$1:compileKotlinJvm :$1:compileTestKotlinJvm"
+        echo "$p:compileKotlinJvm $p:compileTestKotlinJvm"
     elif grep -qE 'id\("tyba\.jvm"\)' "$f"; then
-        echo ":$1:compileKotlin :$1:compileTestKotlin"
+        echo "$p:compileKotlin $p:compileTestKotlin"
     elif grep -qE 'id\("tyba\.android\.application"\)' "$f"; then
-        echo ":$1:compileDebugKotlin :$1:compileDebugUnitTestKotlin"
+        echo "$p:compileDebugKotlin $p:compileDebugUnitTestKotlin"
     elif grep -qE 'id\("tyba\.android\.test"\)' "$f"; then
         # why: the baselineprofile module has no unit tests, and its sources build only for the app's release variants
-        echo ":$1:compileNonMinifiedReleaseKotlin"
+        echo "$p:compileNonMinifiedReleaseKotlin"
     else
         # why: a module of an unknown kind would compile nothing in the light gate, silently
         echo "affected.sh: no compile tasks known for $1's convention plugin" >&2
@@ -101,15 +116,15 @@ compile_tasks() {
 # android_tasks <module>: the Android unit tests its check task runs (#1505)
 android_tasks() {
     if grep -q 'enableAndroidHostTest(' "$1/build.gradle.kts"; then
-        echo " :$1:testAndroidHostTest"
+        echo " $(gradle "$1"):testAndroidHostTest"
     elif grep -qE 'id\("tyba\.android\.application"\)' "$1/build.gradle.kts"; then
-        echo " :$1:test"
+        echo " $(gradle "$1"):test"
     fi
 }
 
 # golden_tasks <module>: the golden verification its check task runs (#1505)
 golden_tasks() {
-    if grep -q '"verifyScreenshots"' "$1/build.gradle.kts"; then echo " :$1:verifyScreenshots"; fi
+    if grep -q '"verifyScreenshots"' "$1/build.gradle.kts"; then echo " $(gradle "$1"):verifyScreenshots"; fi
 }
 
 # why: the light gate runs no check, so the static job holds the extension contract to its ABI dumps (#2397, ADR 0004), and the ios job
@@ -121,11 +136,11 @@ if grep -q 'abiValidation(' extension-api/build.gradle.kts 2>/dev/null; then abi
 # needs macOS (.github/workflows/ios.yml). The other modules' formatting is in spotless= already (#1689). The tests that ios.yml runs compile
 # here too, for the device's target, whose main code is compiled already (#1934); in the benchmark's older commits they only build on the JVM
 ios_tests=
-if [ -d sharedLogic/src/iosTest ]; then ios_tests=":extension-api:compileTestKotlinIosArm64 :sharedLogic:compileTestKotlinIosArm64"; fi
-ios_work="-Pios :iosApp:spotlessCheck detektIosChecks :iosApp:compileKotlinIosArm64${ios_tests:+ $ios_tests}${abi:+ $abi}"
+if [ -d "$sharedlogic/src/iosTest" ]; then ios_tests=":extension-api:compileTestKotlinIosArm64 $(gradle "$sharedlogic"):compileTestKotlinIosArm64"; fi
+ios_work="-Pios $(gradle "$iosapp"):spotlessCheck detektIosChecks $(gradle "$iosapp"):compileKotlinIosArm64${ios_tests:+ $ios_tests}${abi:+ $abi}"
 ios_detekt="-Pios detektIosChecks"
 # why: the benchmark runs this script on commits from before iosApp, where Gradle knows none of these tasks (scripts/ci/fixed-commit.sh)
-[ -f iosApp/build.gradle.kts ] || { ios_work=; ios_detekt=; }
+[ -f "$iosapp/build.gradle.kts" ] || { ios_work=; ios_detekt=; }
 
 # why: --no-renames lists both sides of a move, so the module a file leaves is checked too
 case $1 in
@@ -206,7 +221,7 @@ while [ $grew = 1 ]; do
 done
 
 # why: iosApp is no module of the list above, so the closure cannot name it; every module it is built from reaches it through sharedUI
-case $affected in *" sharedUI "*) ios=$ios_work ;; esac
+case $affected in *" $sharedui "*) ios=$ios_work ;; esac
 
 # why: ArchitectureTest (Konsist, in :architecture) reads every module's sources, so :architecture always runs; it joins after the
 # closure, since no module's build file names it
@@ -216,14 +231,15 @@ affected="$affected architecture "
 spotless='' static='' check='' lint='' compile='' android='' goldens=''
 for m in $modules; do
     case $affected in *" $m "*) ;; *) continue ;; esac
-    spotless="$spotless :$m:spotlessCheck"
-    static="$static :$m:detektChecks"
-    check="$check :$m:check"
+    p=$(gradle "$m")
+    spotless="$spotless $p:spotlessCheck"
+    static="$static $p:detektChecks"
+    check="$check $p:check"
     compile="$compile $(compile_tasks "$m")"
     android="$android$(android_tasks "$m")"
     goldens="$goldens$(golden_tasks "$m")"
     # why: only the Android library and app conventions add Android lint, so only those modules have a lint task
-    grep -qE 'id\("tyba\.(kmp\.library|ui\.library|android\.application)"\)' "$m/build.gradle.kts" && lint="$lint :$m:lint"
+    grep -qE 'id\("tyba\.(kmp\.library|ui\.library|android\.application)"\)' "$m/build.gradle.kts" && lint="$lint $p:lint"
 done
 echo "spotless=${spotless# }"
 case $affected in *" extension-api "*) ;; *) abi= ;; esac

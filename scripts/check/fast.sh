@@ -79,11 +79,11 @@ fi
 
 # why: the same files Spotless's kotlin and kotlinGradle targets cover in each subproject (build.gradle.kts), in build-logic's convention
 # project (#756) and the root project's build scripts; spikes are no subprojects, so CI formats nothing there
-# why: the pattern also takes an include behind a condition, as iosApp's `if (...) include(":iosApp")`: CI's ios job checks its format (#1750)
-modules=$(sed -n 's/^\(if (.*) \)\{0,1\}include(\(.*\))$/\2/p' settings.gradle.kts | tr -d '": ' | tr ',' '\n' | paste -sd '|' -)
+# why: the pattern also takes an include behind a condition, as iosApp's `if (...) include(":app:iosApp")`: CI's ios job checks its format (#1750)
+modules=$(sed -n 's/^\(if (.*) \)\{0,1\}include(\(.*\))$/\2/p' settings.gradle.kts | tr -d '" ' | tr ',' '\n' | sed 's/^://' | tr : / | paste -sd '|' -)
 [ -n "$modules" ] || { echo "fast.sh: found no one-line include(...) in settings.gradle.kts, so it cannot tell which Kotlin files Spotless checks" >&2; exit 1; }
 files=$({ git diff --name-only --diff-filter=d "$base" -- '*.kt' '*.kts'; git ls-files --others --exclude-standard -- '*.kt' '*.kts'; } |
-    grep -E "^(build\.gradle\.kts|settings\.gradle\.kts|(build-logic/convention|$(printf '%s' "$modules" | tr -d ':'))/(src/.*\.kt|[^/]*\.gradle\.kts))$" || true)
+    grep -E "^(build\.gradle\.kts|settings\.gradle\.kts|(build-logic/convention|$modules)/(src/.*\.kt|[^/]*\.gradle\.kts))$" || true)
 
 ktlint() {
     if [ "$version" != "$pinned" ]; then

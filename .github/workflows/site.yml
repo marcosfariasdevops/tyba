@@ -4,10 +4,10 @@ name: site
 # release.yml and ios.yml start it after a release, since the page reads the version and the download links at build time.
 on:
   pull_request:
-    paths: ['site/**', .github/workflows/site.yml, iosApp/Tyba/Info.plist, scripts/release/fdroid-repo.sh, 'packaging/fdroid/**']
+    paths: ['site/**', .github/workflows/site.yml, app/iosApp/Tyba/Info.plist, scripts/release/fdroid-repo.sh, 'packaging/fdroid/**']
   push:
     branches: [dev]
-    paths: ['site/**', .github/workflows/site.yml, iosApp/Tyba/Info.plist, scripts/release/fdroid-repo.sh, 'packaging/fdroid/**']
+    paths: ['site/**', .github/workflows/site.yml, app/iosApp/Tyba/Info.plist, scripts/release/fdroid-repo.sh, 'packaging/fdroid/**']
   workflow_dispatch:
 
 concurrency:

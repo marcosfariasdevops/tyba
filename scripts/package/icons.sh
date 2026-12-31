@@ -1,5 +1,5 @@
 #!/bin/sh
-# Regenerates the Windows and macOS app icons that nativeDistributions in desktopApp/build.gradle.kts packages, and the iOS app's, from the
+# Regenerates the Windows and macOS app icons that nativeDistributions in app/desktopApp/build.gradle.kts packages, and the iOS app's, from the
 # Flatpak's SVG.
 # Run it after the SVG changes and commit the output. Needs ImageMagick 7 (magick).
 # Usage: sh scripts/package/icons.sh
@@ -22,6 +22,6 @@ for entry in ic07:128 ic08:256 ic09:512 ic10:1024; do
 done
 { printf icns; be32 $(($(wc -c < "$WORK/body") + 8)); cat "$WORK/body"; } > packaging/macos/tyba.icns
 # why: iOS cuts the corners itself and takes no transparency, so the SVG's rounded corners are filled with its own colour
-IOS=iosApp/Tyba/Assets.xcassets/AppIcon.appiconset/icon.png
+IOS=app/iosApp/Tyba/Assets.xcassets/AppIcon.appiconset/icon.png
 magick -background '#7B2FF7' -density 768 "$SVG" -resize 1024x1024 -flatten -alpha off -strip "PNG24:$IOS"
 echo packaging/windows/tyba.ico packaging/macos/tyba.icns "$IOS"

@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="desktopApp/src/main/resources/tyba.svg" alt="tyba" width="96" height="96" />
+  <img src="app/desktopApp/src/main/resources/tyba.svg" alt="tyba" width="96" height="96" />
   <h1>tyba</h1>
   <p>
     Um app de código aberto para vídeos, lives, podcasts, quadrinhos, livros e audiolivros.<br />
@@ -144,11 +144,11 @@ O repositório oficial não tem scrapers: nada que contorne paywall, DRM ou logi
 Precisa do JDK 25, do Android SDK (`local.properties` com `sdk.dir`), com o NDK para o APK, e do [Rust](https://rustup.rs).
 
 ```sh
-./gradlew :desktopApp:run             # app desktop
-./gradlew :androidApp:assembleDebug   # APK em androidApp/build/outputs/apk/debug
+./gradlew :app:desktopApp:run             # app desktop
+./gradlew :app:androidApp:assembleDebug   # APK em app/androidApp/build/outputs/apk/debug
 sh scripts/package/flatpak.sh         # gera, instala e roda o Flatpak (--bundle grava build/tyba.flatpak)
 TYBA_APPIMAGE_DEPS=1 sh scripts/package/appimage.sh tyba.AppImage   # no Ubuntu 24.04: o AppImage
-./gradlew :desktopApp:packageReleaseDistributionForCurrentOS   # no Windows ou no macOS: o MSI ou o DMG desse sistema
+./gradlew :app:desktopApp:packageReleaseDistributionForCurrentOS   # no Windows ou no macOS: o MSI ou o DMG desse sistema
 ```
 
 O build do Flatpak precisa do `org.flatpak.Builder`; ele instala do Flathub o runtime `org.gnome.Platform//51` e o `org.gnome.Sdk//51`. O MSI de Windows e o DMG de macOS são gerados no próprio sistema; o Gradle baixa o WiX de que o MSI precisa.

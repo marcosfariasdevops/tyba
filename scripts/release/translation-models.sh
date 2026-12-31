@@ -3,7 +3,7 @@
 #   GH_TOKEN=<token> GH_REPO=<owner>/<repo> sh scripts/release/translation-models.sh
 set -eu
 . "$(dirname "$0")/publish-models.sh"
-read_manifest sharedLogic/src/commonMain/kotlin/translation/device/ModelManifest.kt
+read_manifest core/sharedLogic/src/commonMain/kotlin/translation/device/ModelManifest.kt
 
 git init -q "$work/upstream"
 git -C "$work/upstream" fetch -q --depth 1 https://github.com/dkaraush/tinytranslate "$commit"

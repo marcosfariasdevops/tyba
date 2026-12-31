@@ -1,4 +1,4 @@
-Tyba (GPL-3.0-or-later) contains these libraries as scripts/package/device-library.sh builds them with sharedLogic/speech. Their source is
+Tyba (GPL-3.0-or-later) contains these libraries as scripts/package/device-library.sh builds them with core/sharedLogic/speech. Their source is
 unchanged. All three are under the Apache License 2.0, whose text follows; the last two may also be used under the MIT licence.
 
 TinyASR c2e03f26442a                   Apache-2.0          https://github.com/dkaraush/tinyasr

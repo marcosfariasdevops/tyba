@@ -17,13 +17,13 @@ case $(uname -m) in
   *) arch=x86_64 sha=2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d ;;
 esac
 
-./gradlew --console=plain -PappVersion="$(sh scripts/release/version.sh)" :desktopApp:createReleaseDistributable
+./gradlew --console=plain -PappVersion="$(sh scripts/release/version.sh)" :app:desktopApp:createReleaseDistributable
 build=build/appimage
 dir=$build/AppDir
 # why: a local build keeps the natives until the script that makes them changes
 cmp -s scripts/package/libmpv.sh "$build/natives/licenses/libmpv.sh" || { rm -rf "$build/natives"; sh scripts/package/libmpv.sh "$build/natives"; }
 rm -rf "$dir" && mkdir -p "$dir/usr/share/metainfo"
-cp -a desktopApp/build/compose/binaries/main-release/app/tyba "$dir/tyba"
+cp -a app/desktopApp/build/compose/binaries/main-release/app/tyba "$dir/tyba"
 cp -a "$build/natives" "$dir/natives"
 mkdir -p "$dir/usr/share/licenses"
 mv "$dir/natives/licenses" "$dir/usr/share/licenses/tyba"

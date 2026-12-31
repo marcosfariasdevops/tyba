@@ -17,11 +17,11 @@ FAST=
 [ "${1:-}" = --fast ] && { FAST=1; shift; }
 if [ -n "$FAST" ] && [ "${1:-}" = --bundle ]; then echo "--bundle is what ships, so it keeps ProGuard: drop --fast" >&2; exit 2; fi
 if [ -n "$FAST" ]; then
-  ./gradlew -PappVersion="$VERSION" :desktopApp:createDistributable
-  DIST=desktopApp/build/compose/binaries/main/app/tyba
+  ./gradlew -PappVersion="$VERSION" :app:desktopApp:createDistributable
+  DIST=app/desktopApp/build/compose/binaries/main/app/tyba
 else
-  ./gradlew -PappVersion="$VERSION" :desktopApp:createReleaseDistributable
-  DIST=desktopApp/build/compose/binaries/main-release/app/tyba
+  ./gradlew -PappVersion="$VERSION" :app:desktopApp:createReleaseDistributable
+  DIST=app/desktopApp/build/compose/binaries/main-release/app/tyba
 fi
 # why: the manifest reads the app from one place; hard links make the copy instant
 rm -rf build/flatpak-input && mkdir -p build/flatpak-input && cp -al "$DIST" build/flatpak-input/tyba

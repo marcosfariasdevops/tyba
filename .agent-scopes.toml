@@ -9,24 +9,24 @@ read = ["build-logic", "gradle"]
 check = "tyba-gradle :extension-api:compileKotlinJvm --offline -q"
 
 [scope.logic]
-write = ["sharedLogic"]
+write = ["core/sharedLogic"]
 read = ["extension-api", "testing", "build-logic", "gradle", "docs"]
-check = "tyba-gradle :sharedLogic:compileKotlinJvm --offline -q"
+check = "tyba-gradle :core:sharedLogic:compileKotlinJvm --offline -q"
 
 [scope.ui]
-write = ["sharedUI", "ui-core", "feature-reader", "feature-player", "feature-subscriptions", "feature-settings"]
-read = ["sharedLogic", "extension-api", "testing", "build-logic", "gradle", "docs"]
-check = "tyba-gradle :sharedUI:compileKotlinJvm --offline -q"
+write = ["app/sharedUI", "app/ui-core", "app/feature"]
+read = ["core/sharedLogic", "extension-api", "testing", "build-logic", "gradle", "docs"]
+check = "tyba-gradle :app:sharedUI:compileKotlinJvm --offline -q"
 
 [scope.desktop]
-write = ["desktopApp", "desktop-webview"]
-read = ["sharedUI", "ui-core", "sharedLogic", "extension-api", "build-logic", "gradle", "packaging", "docs"]
-check = "tyba-gradle :desktopApp:compileKotlin --offline -q"
+write = ["app/desktopApp", "app/desktop-webview"]
+read = ["app/sharedUI", "app/ui-core", "core/sharedLogic", "extension-api", "build-logic", "gradle", "packaging", "docs"]
+check = "tyba-gradle :app:desktopApp:compileKotlin --offline -q"
 
 [scope.android]
-write = ["androidApp"]
-read = ["sharedUI", "ui-core", "sharedLogic", "extension-api", "build-logic", "gradle", "docs"]
-check = "tyba-gradle :androidApp:compileDebugKotlin --offline -q"
+write = ["app/androidApp"]
+read = ["app/sharedUI", "app/ui-core", "core/sharedLogic", "extension-api", "build-logic", "gradle", "docs"]
+check = "tyba-gradle :app:androidApp:compileDebugKotlin --offline -q"
 
 [scope.scripts]
 write = ["scripts"]

@@ -6,11 +6,11 @@ import kotlin.test.assertTrue
 
 /** ADR 0002: commonTest runs on both targets, so JDK imports and references live in platform test fixtures. */
 class CommonTestJdkImportsTest {
-    private val path = "sharedLogic/src/commonTest/kotlin/player/ControllerTest.kt"
+    private val path = "core/sharedLogic/src/commonTest/kotlin/player/ControllerTest.kt"
 
     @Test fun commonTestImportsNoJdkApis() {
         val files = Konsist.scopeFromProject().files.filter { Regex("""(?:^|/)src/commonTest/""").containsMatchIn(it.path) }
-        assertTrue(files.any { "/sharedLogic/" in it.path } && files.any { "/sharedUI/" in it.path }, "commonTest scope needs sharedLogic and sharedUI")
+        assertTrue(files.any { "/core/sharedLogic/" in it.path } && files.any { "/app/sharedUI/" in it.path }, "commonTest scope needs sharedLogic and sharedUI")
         assertTrue(files.none { "/jvmSharedTest/" in it.path || "/jvmTest/" in it.path || "/androidHostTest/" in it.path }, "commonTest excluded a platform set")
         val found = files.flatMap { commonTestJdkViolations(it.path, it.text) }
         assertTrue(found.isEmpty(), "Move JVM fixtures to jvmSharedTest or use common APIs: $found")
@@ -62,9 +62,9 @@ class CommonTestJdkImportsTest {
         assertTrue(commonTestJdkViolations(path, source).isEmpty())
         val platform = "import java.io.File\nval f = java.io.File(\"x\")"
         for (p in listOf(
-            "sharedLogic/src/jvmSharedTest/kotlin/book/ReadEpubTest.kt",
-            "sharedLogic/src/jvmTest/kotlin/fuzz/ParserFuzzTest.kt",
-            "sharedUI/src/androidHostTest/kotlin/TestHost.android.kt",
+            "core/sharedLogic/src/jvmSharedTest/kotlin/book/ReadEpubTest.kt",
+            "core/sharedLogic/src/jvmTest/kotlin/fuzz/ParserFuzzTest.kt",
+            "app/sharedUI/src/androidHostTest/kotlin/TestHost.android.kt",
         )) {
             assertTrue(commonTestJdkViolations(p, platform).isEmpty(), p)
         }

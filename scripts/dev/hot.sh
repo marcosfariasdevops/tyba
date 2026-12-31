@@ -31,11 +31,11 @@ start)
     mkdir -p "$dir/data" "$dir/cache"
     cd "$root"
     # why: the Kotlin daemon keeps its run files under XDG_DATA_HOME, so compiling after the export would start a second one
-    sh scripts/dev/tyba-gradle --console=plain -q :desktopApp:testClasses
+    sh scripts/dev/tyba-gradle --console=plain -q :app:desktopApp:testClasses
     export XDG_DATA_HOME="$dir/data" XDG_CACHE_HOME="$dir/cache" TYBA_FIXTURE=1
-    sh scripts/dev/tyba-gradle --console=plain -q :desktopApp:hotSeed
+    sh scripts/dev/tyba-gradle --console=plain -q :app:desktopApp:hotSeed
     # why: hotRun would hold tyba-gradle's lock while the window is open, so no reload could run, and its timeout would kill the window
-    sh scripts/dev/tyba-gradle --console=plain :desktopApp:hotRunAsync --mainClass io.gitlab.marcosfariasdev.tyba.desktop.MainKt \
+    sh scripts/dev/tyba-gradle --console=plain :app:desktopApp:hotRunAsync --mainClass io.gitlab.marcosfariasdev.tyba.desktop.MainKt \
         --stdout "$dir/stdout.txt" --stderr "$dir/stderr.txt"
     sleep "${TYBA_HOT_SETTLE:-5}"
     up=$(pids "$dir/data")

@@ -1,4 +1,4 @@
-import infoPlist from "../../../iosApp/Tyba/Info.plist?raw";
+import infoPlist from "../../../app/iosApp/Tyba/Info.plist?raw";
 import { altStoreSource } from "../altstore.ts";
 import { githubReleases } from "../release.ts";
 

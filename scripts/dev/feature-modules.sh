@@ -12,17 +12,17 @@ cd "$(git rev-parse --show-toplevel)"
 base=io.gitlab.marcosfariasdev.tyba.sharedui
 
 # why: these stay reachable from a feature module, which depends on ui-core alone
-allowed="resources $(for d in ui-core/src/*Main/kotlin/*/; do [ -d "$d" ] && basename "$d"; done | sort -u | tr '\n' ' ')"
-packages=$(for d in sharedUI/src/*Main/kotlin/*/; do [ -d "$d" ] && basename "$d"; done | sort -u | grep -vx shell || true)
+allowed="resources $(for d in app/ui-core/src/*Main/kotlin/*/; do [ -d "$d" ] && basename "$d"; done | sort -u | tr '\n' ' ')"
+packages=$(for d in app/sharedUI/src/*Main/kotlin/*/; do [ -d "$d" ] && basename "$d"; done | sort -u | grep -vx shell || true)
 
 [ "$(git rev-parse --is-shallow-repository)" = false ] || echo "warning: shallow clone, so the commit counts may be too low" >&2
 echo "sharedUI packages, commits in the last $days days"
 printf '%-16s %5s %6s %7s  %s\n' package files lines commits "imports that keep it in sharedUI"
 for p in $packages; do
-    set -- sharedUI/src/*Main/kotlin/"$p"
+    set -- app/sharedUI/src/*Main/kotlin/"$p"
     files=$(find "$@" -name '*.kt' | wc -l)
     lines=$(find "$@" -name '*.kt' -exec cat {} + | wc -l)
-    commits=$(git log --since="$days days ago" --format=%H -- ":(glob)sharedUI/src/*Main/kotlin/$p/**" | wc -l)
+    commits=$(git log --since="$days days ago" --format=%H -- ":(glob)app/sharedUI/src/*Main/kotlin/$p/**" ":(glob)sharedUI/src/*Main/kotlin/$p/**" | wc -l)
     imports=$(find "$@" -name '*.kt' -exec cat {} + | awk -v base="$base." -v own="$p" -v allowed="$allowed" '
         BEGIN { split(allowed, a, " "); for (i in a) skip[a[i]] = 1; skip[own] = 1 }
         $1 == "import" && index($2, base) == 1 {

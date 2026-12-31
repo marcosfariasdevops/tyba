@@ -27,7 +27,7 @@ public data class FakeInteractiveCall(
     val storageDir: Path,
 )
 
-/** In-memory fake [WebViewBackend] for `:sharedLogic`, `:sharedUI`, and `:harness` tests. */
+/** In-memory fake [WebViewBackend] for `:core:sharedLogic`, `:app:sharedUI`, and `:harness` tests. */
 public class FakeWebViewBackend(
     override var available: Boolean = true,
     public var onLoadHeadless: suspend (policy: WebViewPolicy, proxy: WebViewProxy, request: WebViewRequest, cookies: List<WebViewCookie>, storageDir: Path) -> WebViewLoadOutcome =

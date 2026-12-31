@@ -157,7 +157,7 @@ jobs:
         env:
           BASE_REF: ${{ inputs.base-ref || github.base_ref }}
         run: |
-          if [ -n "$BASE_REF" ] && git diff --quiet "origin/$BASE_REF...HEAD" -- iosApp/tunnel scripts/ios/tunnel.sh; then
+          if [ -n "$BASE_REF" ] && git diff --quiet "origin/$BASE_REF...HEAD" -- app/iosApp/tunnel scripts/ios/tunnel.sh; then
             echo "tunnel.sh: nothing it reads changed, skipped"
           else
             sh scripts/ios/tunnel.sh test
@@ -286,9 +286,8 @@ jobs:
         with:
           name: reports-static
           path: |
-            */build/reports
-            build-logic/convention/build/reports
-            */build/outputs/roborazzi
+            **/build/reports
+            **/build/outputs/roborazzi
           if-no-files-found: ignore
           retention-days: 7
       - if: ${{ success() }}
@@ -345,9 +344,8 @@ jobs:
         with:
           name: reports-tests
           path: |
-            */build/reports
-            build-logic/convention/build/reports
-            */build/outputs/roborazzi
+            **/build/reports
+            **/build/outputs/roborazzi
           if-no-files-found: ignore
           retention-days: 7
       - if: ${{ success() }}
@@ -383,7 +381,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: reports-android-tests
-          path: '*/build/reports'
+          path: '**/build/reports'
           if-no-files-found: ignore
           retention-days: 7
       - if: ${{ success() }}
@@ -433,8 +431,8 @@ jobs:
         with:
           name: reports-goldens
           path: |
-            */build/reports
-            */build/outputs/roborazzi
+            **/build/reports
+            **/build/outputs/roborazzi
           if-no-files-found: ignore
           retention-days: 7
       - if: ${{ success() }}
@@ -470,8 +468,8 @@ jobs:
         with:
           name: reports-lint
           path: |
-            */build/reports
-            */build/outputs/roborazzi
+            **/build/reports
+            **/build/outputs/roborazzi
           if-no-files-found: ignore
           retention-days: 7
       - if: ${{ success() }}
@@ -524,7 +522,7 @@ jobs:
         env:
           TASKS: ${{ needs.checks.outputs.compile }}
           SIDE: ${{ matrix.side }}
-          # why: ui-tests runs the other half of :sharedUI:jvmTest (#2249)
+          # why: ui-tests runs the other half of :app:sharedUI:jvmTest (#2249)
           UI_TEST_SHARD: '1'
         # why: each JVM test compilation names its module's JVM test task (jvmTest in a KMP module, test in a JVM one); Android host
         # tests and coverage stay on the milestone's pull request into dev (#1450)
@@ -546,15 +544,14 @@ jobs:
         with:
           name: reports-compile-${{ matrix.side }}
           path: |
-            */build/reports
-            build-logic/convention/build/reports
+            **/build/reports
           if-no-files-found: ignore
           retention-days: 7
       # why: the two sides share the job's cache keys, so the JVM one, which the next push's tests come from, saves
       - if: ${{ success() && matrix.side == 'jvm' }}
         uses: ./.github/actions/gradle-save
 
-  # why: :sharedUI:jvmTest was most of compile-jvm's time, so half of it runs here (#2249). A job of its own, not a side of compile, so it
+  # why: :app:sharedUI:jvmTest was most of compile-jvm's time, so half of it runs here (#2249). A job of its own, not a side of compile, so it
   # saves cache entries of its own: a shard's result is in no other job's
   # why: its name must not start with "compile-", which is the prefix compile's caches are restored and deleted by
   ui-tests:
@@ -592,7 +589,9 @@ jobs:
       - name: test
         env:
           UI_TEST_SHARD: '0'
-        run: ./gradlew --continue :sharedUI:jvmTest
+          COMPILE: ${{ needs.checks.outputs.compile }}
+        # why: the task comes from the compile tasks, since the benchmark builds commits from before the module moved into app/ (#2396)
+        run: ./gradlew --continue "$(printf '%s\n' $COMPILE | sed -n 's/:sharedUI:compileTestKotlinJvm$/:sharedUI:jvmTest/p')"
       # why: a failed test leaves its report in the build directories, which the log does not show
       - name: reports
         if: ${{ failure() }}
@@ -600,7 +599,7 @@ jobs:
         with:
           name: reports-ui-tests
           path: |
-            */build/reports
+            **/build/reports
           if-no-files-found: ignore
           retention-days: 7
       - if: ${{ success() }}
@@ -639,7 +638,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: reports-ios
-          path: '*/build/reports'
+          path: '**/build/reports'
           if-no-files-found: ignore
           retention-days: 7
 

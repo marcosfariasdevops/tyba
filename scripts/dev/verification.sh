@@ -138,14 +138,14 @@ user_home=${GRADLE_USER_HOME:-$HOME/.gradle}
 export GRADLE_USER_HOME="$home"
 write "$@" --continue resolveAllDependencies resolveDetached :build-logic:convention:resolveAllDependencies
 # what CI, the nightly and the release run
-plan "$@" check coverageRatchet spotlessCheck detektChecks lint koverXmlReport :build-logic:convention:check :sharedLogic:pitest \
-    :androidApp:assembleDebug :androidApp:assembleRelease :androidApp:releaseApks :desktopApp:proguardReleaseJars \
-    :desktopApp:createDistributable :desktopApp:createReleaseDistributable :desktopApp:packageReleaseDistributionForCurrentOS
-# why: only -Pios adds :iosApp and the iOS targets of the shared modules, with the Kotlin/Native compiler and the iOS libraries
+plan "$@" check coverageRatchet spotlessCheck detektChecks lint koverXmlReport :build-logic:convention:check :core:sharedLogic:pitest \
+    :app:androidApp:assembleDebug :app:androidApp:assembleRelease :app:androidApp:releaseApks :app:desktopApp:proguardReleaseJars \
+    :app:desktopApp:createDistributable :app:desktopApp:createReleaseDistributable :app:desktopApp:packageReleaseDistributionForCurrentOS
+# why: only -Pios adds :app:iosApp and the iOS targets of the shared modules, with the Kotlin/Native compiler and the iOS libraries
 write "$@" -Pios --continue resolveAllDependencies
-plan "$@" -Pios :iosApp:spotlessCheck detektIosChecks :iosApp:compileKotlinIosArm64 :iosApp:compileKotlinIosSimulatorArm64 \
-    :iosApp:linkReleaseFrameworkIosArm64 :iosApp:linkDebugFrameworkIosSimulatorArm64 \
-    :extension-api:linkDebugTestIosSimulatorArm64 :sharedLogic:linkDebugTestIosSimulatorArm64
+plan "$@" -Pios :app:iosApp:spotlessCheck detektIosChecks :app:iosApp:compileKotlinIosArm64 :app:iosApp:compileKotlinIosSimulatorArm64 \
+    :app:iosApp:linkReleaseFrameworkIosArm64 :app:iosApp:linkDebugFrameworkIosSimulatorArm64 \
+    :extension-api:linkDebugTestIosSimulatorArm64 :core:sharedLogic:linkDebugTestIosSimulatorArm64
 
 f=gradle/verification-metadata.xml
 # why: a key server can miss a key in one of the two passes and serve it in the other; the key then ends up both ignored and trusted,

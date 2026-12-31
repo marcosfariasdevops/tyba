@@ -53,7 +53,7 @@ for j in configure compile static lint ios; do
     done
 done
 
-ui=$(printf '%s' "$work" | jq -c '.compile = ":sharedUI:compileKotlinJvm :sharedUI:compileTestKotlinJvm"')
+ui=$(printf '%s' "$work" | jq -c '.compile = ":app:sharedUI:compileKotlinJvm :app:sharedUI:compileTestKotlinJvm"')
 # shellcheck disable=SC2086 # pairs of words
 expect pass "light gate, sharedUI's tests" milestone/1-a "$(needs success "$ui" $light)"
 for r in skipped cancelled failure missing; do

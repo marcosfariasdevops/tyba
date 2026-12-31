@@ -119,7 +119,13 @@ class KmpPlugin : Plugin<Project> {
     }
 }
 
-/** [KmpPlugin] plus the Android library target, namespaced `io.gitlab.marcosfariasdev.tyba.<project name, lowercase, no dashes>`. */
+/**
+ * `io.gitlab.marcosfariasdev.tyba.` and the module's Gradle path without `app` or `core`, in lowercase letters: `:core:sharedLogic` is `sharedlogic` and
+ * `:app:feature:player` is `featureplayer`, the names they had before they moved into those folders (#2396).
+ */
+internal fun Project.basePackage(): String = "io.gitlab.marcosfariasdev.tyba." + path.removePrefix(":app:").removePrefix(":core:").filter(Char::isLetterOrDigit).lowercase()
+
+/** [KmpPlugin] plus the Android library target, namespaced by [basePackage]. */
 class KmpLibraryPlugin : Plugin<Project> {
     override fun apply(target: Project) {
         with(target) {
@@ -147,7 +153,7 @@ class KmpLibraryPlugin : Plugin<Project> {
             tasks.matching { it.name.startsWith("lint") && "Jvm" in it.name }.configureEach { enabled = false }
             extensions.configure<KotlinMultiplatformExtension> {
                 targets.withType(KotlinMultiplatformAndroidLibraryTarget::class.java).configureEach {
-                    namespace = "io.gitlab.marcosfariasdev.tyba." + project.name.lowercase().replace("-", "")
+                    namespace = project.basePackage()
                     compileSdk { catalogRelease(project) }
                     minSdk = catalogVersion("android-minSdk")
                     lint { strictLint(project) }
@@ -258,7 +264,7 @@ class ComposePlugin : Plugin<Project> {
             pluginManager.apply("org.jetbrains.compose")
             // why: the multiplatform UI modules share one stability file at the root, so a class one module marks stable stays stable where
             // another module reads it; the app modules have no shared UI types to mark
-            // why: only a Kotlin Multiplatform module has Material 3 on its compile classpath (:ui-core, the feature modules, :sharedUI); in an app module the opt-in marker is unresolved, a warning that fails the build
+            // why: only a Kotlin Multiplatform module has Material 3 on its compile classpath (:app:ui-core, the feature modules, :app:sharedUI); in an app module the opt-in marker is unresolved, a warning that fails the build
             pluginManager.withPlugin("org.jetbrains.kotlin.multiplatform") {
                 extensions.configure<ComposeCompilerGradlePluginExtension> {
                     stabilityConfigurationFiles.add(layout.settingsDirectory.file("config/compose/stability.conf"))

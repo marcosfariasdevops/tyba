@@ -120,7 +120,7 @@ class CommonMainJdkImportsTest {
     }
 
     @Test fun jvmCollectionCallDetectorCoversAliasesMultilineCallsAndPortableCode() {
-        val path = "sharedLogic/src/commonMain/kotlin/Sample.kt"
+        val path = "core/sharedLogic/src/commonMain/kotlin/Sample.kt"
         val positive = """
             package sample
             import kotlin.collections.sortedMapOf as sortedAlias
@@ -147,7 +147,7 @@ class CommonMainJdkImportsTest {
         """.trimIndent()
         val found = jvmCollectionCallViolations(path, positive)
         assertEquals(14, found.size, found.joinToString("\n"))
-        assertTrue(found.all { Regex("""sharedLogic/src/commonMain/kotlin/Sample\.kt:\d+: """).containsMatchIn(it) }, found.toString())
+        assertTrue(found.all { Regex("""core/sharedLogic/src/commonMain/kotlin/Sample\.kt:\d+: """).containsMatchIn(it) }, found.toString())
         assertEquals(6, found.count { ": JVM sortedMapOf call" in it }, found.toString())
         assertEquals(5, found.count { ": JVM toSortedMap call" in it }, found.toString())
         assertEquals(2, found.count { ": JVM Map.putIfAbsent call" in it }, found.toString())

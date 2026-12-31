@@ -27,7 +27,7 @@ esac
 EOF
 chmod +x "$FAKE_GH/bin/curl"
 
-dir=sharedLogic/src/commonMain/kotlin/voice
+dir=core/sharedLogic/src/commonMain/kotlin/voice
 mkdir -p "$dir"
 line() { echo "        $1 $(wc -c < "$upstream/models/$1") $(sha256sum < "$upstream/models/$1" | cut -d' ' -f1)"; }
 # manifest <release> <revision>

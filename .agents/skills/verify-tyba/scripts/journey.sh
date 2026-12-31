@@ -25,7 +25,7 @@ mkdir -p build/verify
 exec 8>build/verify/journey.lock
 flock 8
 printf 'file=%s\nout=%s\njfr=%s\n' "$journey" "$out" "$jfr" > build/verify/journey-request.properties
-sh scripts/dev/tyba-gradle :desktopApp:journey --console=plain > "$out/gradle.log" 2>&1 || rc=$?
+sh scripts/dev/tyba-gradle :app:desktopApp:journey --console=plain > "$out/gradle.log" 2>&1 || rc=$?
 flock -u 8
 cat "$out/transcript.txt" 2>/dev/null || { echo "no transcript: the journey never started, see $out/gradle.log"; tail -30 "$out/gradle.log"; rc=1; }
 echo "evidence: $out"

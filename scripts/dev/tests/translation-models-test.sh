@@ -18,7 +18,7 @@ git -C "$upstream" config uploadpack.allowAnySHA1InWant true
 export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0="url.file://$upstream.insteadOf" GIT_CONFIG_VALUE_0=https://github.com/dkaraush/tinytranslate
 
 new_repo
-dir=sharedLogic/src/commonMain/kotlin/translation/device
+dir=core/sharedLogic/src/commonMain/kotlin/translation/device
 mkdir -p "$dir"
 line() { echo "        $1 $(wc -c < "$upstream/models/$1") $(sha256sum < "$upstream/models/$1" | cut -d' ' -f1)"; }
 {

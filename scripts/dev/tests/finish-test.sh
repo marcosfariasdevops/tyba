@@ -125,7 +125,7 @@ for case in "draft|true|$approve|head" "no review|false||head" \
     case $rest in *"|"*) author=${rest#*|} ;; esac
     new_repo
     gh_rule 0 'pr view 9 *' "$(answer "$(pr_json OPEN "$draft" feat/9-x head "$review" "$commit" "$author")")"
-    diff_rule sharedLogic/src/commonMain/kotlin/a/Foo.kt
+    diff_rule core/sharedLogic/src/commonMain/kotlin/a/Foo.kt
     gh_rule 0 'pr edit *' "true"
     gh_rule 0 'pr merge *' "true"
     sh "$finish" 9 > /dev/null 2>&1 && code=0 || code=$?
@@ -180,7 +180,7 @@ expect "a work pull request into a milestone asks nothing about the milestone" !
 # Risk no longer waits for a person: a high-risk approval merges too, and the pull request is labelled risk:high
 new_repo
 gh_rule 0 'pr view 9 *' "$(answer "$(pr_json OPEN false feat/9-x head 'Verdict: approve, reviewed by M (V), round 1, risk high' head)")"
-diff_rule sharedLogic/src/commonMain/kotlin/a/Foo.kt
+diff_rule core/sharedLogic/src/commonMain/kotlin/a/Foo.kt
 gh_rule 0 'pr edit *' "true"
 gh_rule 0 'pr merge *' "true"
 sh "$finish" 9 > /dev/null 2>&1 && code=0 || code=$?
@@ -251,7 +251,7 @@ for case in "light|1" "deep|0"; do
 done
 
 # A later round needs only the tier of what changed since a review at the pull request's tier (#1088)
-for case in "sharedLogic/src/jvmTest/kotlin/a/FooTest.kt|0" ".github/workflows/y.yml|1"; do
+for case in "core/sharedLogic/src/jvmTest/kotlin/a/FooTest.kt|0" ".github/workflows/y.yml|1"; do
     new_repo
     base_has_tier
     git checkout -q -b feat/9-x
@@ -289,7 +289,7 @@ sh "$finish" 9 > /dev/null 2>&1 && code=0 || code=$?
 expect "a light approval under an old base copy of a deep head exits 1" [ "$code" = 1 ]
 
 # A milestone base cut before the rounds prints no review=, so dev's copy, the one the reviewer runs, decides the round (#1097)
-for case in "sharedLogic/src/jvmTest/kotlin/a/FooTest.kt|0" ".github/workflows/y.yml|1"; do
+for case in "core/sharedLogic/src/jvmTest/kotlin/a/FooTest.kt|0" ".github/workflows/y.yml|1"; do
     new_repo
     base_has_tier
     git checkout -q -b milestone/3-kmp

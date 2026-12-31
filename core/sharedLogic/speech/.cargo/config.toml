@@ -1,0 +1,7 @@
+# why: where the rest of the build's output is, which git and Gradle's inputs leave out
+[build]
+target-dir = "../../../build/speech/cargo"
+
+# why: TinyASR's 32-bit ARM code is NEON assembly, which Rust leaves off for this target and the NDK's C compiler turns on
+[target.armv7-linux-androideabi]
+rustflags = ["-C", "target-feature=+neon"]

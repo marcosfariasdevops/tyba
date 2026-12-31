@@ -33,16 +33,16 @@ is "a topic doc" "$(change docs/testing.md)" skip
 is "a translated README" "$(change README.pt-BR.md)" skip
 is "the changelog" "$(change CHANGELOG.md)" skip
 is "an issue template" "$(change .github/ISSUE_TEMPLATE/bug.yml)" skip
-is "an English string" "$(change sharedUI/src/commonMain/composeResources/values/strings.xml '    <string name="a">Old</string>' '    <string name="a">New</string>')" skip
-is "a translated string with the same placeholders" "$(change androidApp/src/main/res/values-pt/strings.xml '    <string name="a">%1$s de %2$d</string>' '    <string name="a">%1$s em %2$d</string>')" skip
-zh=sharedUI/src/commonMain/composeResources/values-zh/strings.xml
+is "an English string" "$(change app/sharedUI/src/commonMain/composeResources/values/strings.xml '    <string name="a">Old</string>' '    <string name="a">New</string>')" skip
+is "a translated string with the same placeholders" "$(change app/androidApp/src/main/res/values-pt/strings.xml '    <string name="a">%1$s de %2$d</string>' '    <string name="a">%1$s em %2$d</string>')" skip
+zh=app/sharedUI/src/commonMain/composeResources/values-zh/strings.xml
 is "a new string without a placeholder" "$(printf 'diff --git a/%s b/%s\n--- a/%s\n+++ b/%s\n@@ -1 +1,2 @@\n+    <string name="b">B</string>\n' "$zh" "$zh" "$zh" "$zh")" skip
 is "a new string with a placeholder" "$(printf 'diff --git a/%s b/%s\n--- a/%s\n+++ b/%s\n@@ -1 +1,2 @@\n+    <string name="b">%%1$s</string>\n' "$zh" "$zh" "$zh" "$zh")" standard
-is "a topic string file" "$(change sharedUI/src/commonMain/composeResources/values-pt/strings_about.xml '    <string name="a">Velho</string>' '    <string name="a">Novo</string>')" skip
-is "a strings file below a values directory" "$(change sharedUI/src/commonMain/composeResources/values/x/strings.xml)" standard
-is "a topic string file whose placeholder changed" "$(change sharedUI/src/commonMain/composeResources/values/strings_about.xml '    <string name="a">%1$s</string>' '    <string name="a">%2$s</string>')" standard
-is "a string whose placeholder changed" "$(change sharedUI/src/commonMain/composeResources/values/strings.xml '    <string name="a">%1$s</string>' '    <string name="a">%1$d</string>')" standard
-is "a string that lost a placeholder" "$(change androidApp/src/main/res/values-zh/strings.xml '    <string name="a">%1$s %2$s</string>' '    <string name="a">%1$s</string>')" standard
+is "a topic string file" "$(change app/sharedUI/src/commonMain/composeResources/values-pt/strings_about.xml '    <string name="a">Velho</string>' '    <string name="a">Novo</string>')" skip
+is "a strings file below a values directory" "$(change app/sharedUI/src/commonMain/composeResources/values/x/strings.xml)" standard
+is "a topic string file whose placeholder changed" "$(change app/sharedUI/src/commonMain/composeResources/values/strings_about.xml '    <string name="a">%1$s</string>' '    <string name="a">%2$s</string>')" standard
+is "a string whose placeholder changed" "$(change app/sharedUI/src/commonMain/composeResources/values/strings.xml '    <string name="a">%1$s</string>' '    <string name="a">%1$d</string>')" standard
+is "a string that lost a placeholder" "$(change app/androidApp/src/main/res/values-zh/strings.xml '    <string name="a">%1$s %2$s</string>' '    <string name="a">%1$s</string>')" standard
 
 # Release notes and translations in the metainfo and the desktop file change nothing that runs, so they are not deep, but any other
 # line of those files, or a block tag left unclosed, still is
@@ -70,24 +70,24 @@ is "a metainfo moved" "$(printf 'diff --git a/%s b/packaging/x.metainfo.xml\nren
 
 # What changed decides, not only where (#1088): a migration test is a test, a pure move adds no tier unless one of its paths is deep, a
 # module's dependency lines are code, and an ADR edit outside its decision and status is code
-is "a migration test" "$(change sharedLogic/src/commonTest/kotlin/core/MigrationTest.kt)" light
-is "a migration test by its name" "$(change sharedLogic/src/jvmTest/kotlin/a/Migration27To28Test.kt)" light
-is "a schema in test resources" "$(change sharedLogic/src/commonTest/resources/schemas/a/1.json)" light
+is "a migration test" "$(change core/sharedLogic/src/commonTest/kotlin/core/MigrationTest.kt)" light
+is "a migration test by its name" "$(change core/sharedLogic/src/jvmTest/kotlin/a/Migration27To28Test.kt)" light
+is "a schema in test resources" "$(change core/sharedLogic/src/commonTest/resources/schemas/a/1.json)" light
 # move <from> <to> [<similarity>]: a rename as git diff --find-renames and gh pr diff print it
 move() {
     printf 'diff --git a/%s b/%s\nsimilarity index %s\nrename from %s\nrename to %s\n' "$1" "$2" "${3:-100%}" "$1" "$2"
 }
-is "a pure move of code" "$(move sharedLogic/src/commonMain/kotlin/library/A.kt sharedLogic/src/commonMain/kotlin/feed/A.kt)" light
-is "a pure move of a resource" "$(move sharedUI/src/commonMain/composeResources/drawable/a.xml sharedUI/src/commonMain/composeResources/drawable-night/a.xml)" light
-is "a pure move and a code change" "$(move sharedLogic/src/commonMain/kotlin/library/A.kt sharedLogic/src/commonMain/kotlin/feed/A.kt; change sharedLogic/src/commonMain/kotlin/a/Foo.kt)" standard
-is "a move that changes content" "$(move sharedLogic/src/commonMain/kotlin/library/A.kt sharedLogic/src/commonMain/kotlin/feed/A.kt 92%)" standard
+is "a pure move of code" "$(move core/sharedLogic/src/commonMain/kotlin/library/A.kt core/sharedLogic/src/commonMain/kotlin/feed/A.kt)" light
+is "a pure move of a resource" "$(move app/sharedUI/src/commonMain/composeResources/drawable/a.xml app/sharedUI/src/commonMain/composeResources/drawable-night/a.xml)" light
+is "a pure move and a code change" "$(move core/sharedLogic/src/commonMain/kotlin/library/A.kt core/sharedLogic/src/commonMain/kotlin/feed/A.kt; change core/sharedLogic/src/commonMain/kotlin/a/Foo.kt)" standard
+is "a move that changes content" "$(move core/sharedLogic/src/commonMain/kotlin/library/A.kt core/sharedLogic/src/commonMain/kotlin/feed/A.kt 92%)" standard
 is "a pure move into the workflows" "$(move docs/a.yml .github/workflows/a.yml)" deep
-is "a pure move out of build-logic" "$(move build-logic/convention/src/main/kotlin/A.kt sharedLogic/src/commonMain/kotlin/A.kt)" deep
-is "a module dependency line" "$(add sharedLogic/build.gradle.kts '            implementation(libs.ktor.client.core)' '            api(projects.extensionApi)')" standard
-is "a removed module dependency line" "$(change sharedUI/build.gradle.kts '            implementation(libs.a)' '            implementation(libs.b)')" standard
-is "a module plugin line" "$(add sharedLogic/build.gradle.kts '    alias(libs.plugins.kover)')" deep
-is "a detekt plugin dependency" "$(add sharedLogic/build.gradle.kts '    detektPlugins(libs.detekt.formatting)')" deep
-is "a dependency and another build line" "$(add sharedLogic/build.gradle.kts '            implementation(libs.a)' '    jvmToolchain(21)')" deep
+is "a pure move out of build-logic" "$(move build-logic/convention/src/main/kotlin/A.kt core/sharedLogic/src/commonMain/kotlin/A.kt)" deep
+is "a module dependency line" "$(add core/sharedLogic/build.gradle.kts '            implementation(libs.ktor.client.core)' '            api(projects.extensionApi)')" standard
+is "a removed module dependency line" "$(change app/sharedUI/build.gradle.kts '            implementation(libs.a)' '            implementation(libs.b)')" standard
+is "a module plugin line" "$(add core/sharedLogic/build.gradle.kts '    alias(libs.plugins.kover)')" deep
+is "a detekt plugin dependency" "$(add core/sharedLogic/build.gradle.kts '    detektPlugins(libs.detekt.formatting)')" deep
+is "a dependency and another build line" "$(add core/sharedLogic/build.gradle.kts '            implementation(libs.a)' '    jvmToolchain(21)')" deep
 is "a dependency line in the root build file" "$(add build.gradle.kts '    implementation(libs.a)')" deep
 is "a dependency line of the extension API" "$(add extension-api/build.gradle.kts '    api(libs.kotlinx.coroutines.core)')" deep
 is "a migration test in build-logic" "$(change build-logic/convention/src/test/kotlin/MigrationTest.kt)" deep
@@ -115,24 +115,24 @@ is "a list added around an unchanged url" "$(printf 'diff --git a/%s b/%s\n--- a
 is "a block tag open across hunks" "$(printf 'diff --git a/%s b/%s\n--- a/%s\n+++ b/%s\n@@ -1 +1,2 @@\n+  <ul>\n@@ -9 +10,2 @@\n+  </ul>\n' $meta $meta $meta $meta)" deep
 
 is "the root AGENTS.md" "$(change AGENTS.md)" light
-is "a nested AGENTS.md" "$(change sharedUI/AGENTS.md)" light
+is "a nested AGENTS.md" "$(change app/sharedUI/AGENTS.md)" light
 is "a skill" "$(change .agents/skills/tyba-flow/SKILL.md)" light
 is "a dev script" "$(change scripts/dev/start.sh)" light
-is "a test" "$(change sharedLogic/src/jvmTest/kotlin/a/FooTest.kt)" light
+is "a test" "$(change core/sharedLogic/src/jvmTest/kotlin/a/FooTest.kt)" light
 is "the testing module" "$(change testing/src/commonMain/kotlin/a/FakeFoo.kt)" light
 
-is "shared code" "$(change sharedLogic/src/commonMain/kotlin/a/Foo.kt)" standard
-is "a screen" "$(change sharedUI/src/commonMain/kotlin/a/FooScreen.kt)" standard
+is "shared code" "$(change core/sharedLogic/src/commonMain/kotlin/a/Foo.kt)" standard
+is "a screen" "$(change app/sharedUI/src/commonMain/kotlin/a/FooScreen.kt)" standard
 is "an unknown root file" "$(change foo.bin)" standard
 
 is "an ADR" "$(change docs/adr/0017-github-forge.md)" deep
 is "the extension API" "$(change extension-api/src/commonMain/kotlin/a/Api.kt)" deep
-is "a Room schema" "$(change sharedLogic/schemas/a.TybaDatabase/28.json)" deep
-is "a Room migration" "$(change sharedLogic/src/commonMain/kotlin/a/Migration27To28.kt)" deep
+is "a Room schema" "$(change core/sharedLogic/schemas/a.TybaDatabase/28.json)" deep
+is "a Room migration" "$(change core/sharedLogic/src/commonMain/kotlin/a/Migration27To28.kt)" deep
 is "build-logic" "$(change build-logic/convention/src/main/kotlin/a.kt)" deep
-is "the iOS app's permissions" "$(change iosApp/Tyba/Info.plist)" deep
+is "the iOS app's permissions" "$(change app/iosApp/Tyba/Info.plist)" deep
 is "the iOS player libraries" "$(change scripts/ios/libmpv.sh)" deep
-is "a module build file" "$(change sharedLogic/build.gradle.kts)" deep
+is "a module build file" "$(change core/sharedLogic/build.gradle.kts)" deep
 is "the version catalog" "$(change gradle/libs.versions.toml)" deep
 is "a workflow" "$(change .github/workflows/ci.yml)" deep
 is "a CI script" "$(change scripts/ci/affected.sh)" deep
@@ -152,18 +152,18 @@ is "a packaging script" "$(change scripts/package/flatpak.sh)" deep
 
 # A diff it cannot read is code, never skip
 is "a coloured diff" "$(printf '\033[1;37mdiff --git a/docs/a.md b/docs/a.md\033[m\n')" standard
-is "a path with a space" "$(printf 'diff --git a/sharedLogic/x.md docs/Y.kt b/sharedLogic/x.md docs/Y.kt\n')" standard
+is "a path with a space" "$(printf 'diff --git a/core/sharedLogic/x.md docs/Y.kt b/core/sharedLogic/x.md docs/Y.kt\n')" standard
 is "a quoted path" "$(printf 'diff --git "a/docs/a\\tb.md" "b/docs/a\\tb.md"\n')" standard
 is "text with no diff header" "+ some line" standard
 
-is "docs and code" "$(change docs/testing.md; change sharedLogic/src/commonMain/kotlin/a/Foo.kt)" standard
-is "code and a workflow" "$(change sharedLogic/src/commonMain/kotlin/a/Foo.kt; change .github/workflows/ci.yml)" deep
-is "a doc moved into code" "$(printf 'diff --git a/docs/a.md b/sharedLogic/src/commonMain/kotlin/a/A.kt\nrename from docs/a.md\nrename to sharedLogic/src/commonMain/kotlin/a/A.kt\n')" standard
+is "docs and code" "$(change docs/testing.md; change core/sharedLogic/src/commonMain/kotlin/a/Foo.kt)" standard
+is "code and a workflow" "$(change core/sharedLogic/src/commonMain/kotlin/a/Foo.kt; change .github/workflows/ci.yml)" deep
+is "a doc moved into code" "$(printf 'diff --git a/docs/a.md b/core/sharedLogic/src/commonMain/kotlin/a/A.kt\nrename from docs/a.md\nrename to core/sharedLogic/src/commonMain/kotlin/a/A.kt\n')" standard
 
 out=$(printf '%s\n' "$(change .agents/skills/tyba-flow/SKILL.md; change docs/testing.md)" | sh "$tier" -)
 expect "light names reviewer-light" has "$out" "agent=reviewer-light"
 expect "the reason names the deciding path" has "$out" "reason=.agents/skills/tyba-flow/SKILL.md"
-expect "standard names reviewer" has "$(printf '%s\n' "$(change sharedLogic/src/commonMain/kotlin/a/Foo.kt)" | sh "$tier" -)" "agent=reviewer
+expect "standard names reviewer" has "$(printf '%s\n' "$(change core/sharedLogic/src/commonMain/kotlin/a/Foo.kt)" | sh "$tier" -)" "agent=reviewer
 "
 expect "deep names reviewer-deep" has "$(printf '%s\n' "$(change docs/adr/0001-a.md)" | sh "$tier" -)" "agent=reviewer-deep"
 out=$(printf '%s\n' "$(change docs/testing.md)" | sh "$tier" -)
@@ -177,7 +177,7 @@ expect "a git range is read from git" [ "$(sh "$tier" HEAD~1..HEAD | sed -n 's/^
 
 # --pr reads gh pr diff and labels the pull request with its tier; a failed label does not fail it
 new_repo
-gh_rule 0 'pr diff 9*' "printf '%s\n' '$(change sharedLogic/src/commonMain/kotlin/a/Foo.kt)'"
+gh_rule 0 'pr diff 9*' "printf '%s\n' '$(change core/sharedLogic/src/commonMain/kotlin/a/Foo.kt)'"
 gh_rule 0 'pr edit 9 *' "true"
 out=$(sh "$tier" --pr 9) && code=0 || code=$?
 expect "--pr exits 0" [ "$code" = 0 ]
@@ -231,8 +231,8 @@ round() {
     gh_rule 0 'pr edit 9 *' "true"
     out=$(sh "$tier" --pr 9 2> /dev/null) || true
 }
-code=sharedLogic/src/commonMain/kotlin/a/Foo.kt
-test=sharedLogic/src/jvmTest/kotlin/a/FooTest.kt
+code=core/sharedLogic/src/commonMain/kotlin/a/Foo.kt
+test=core/sharedLogic/src/jvmTest/kotlin/a/FooTest.kt
 flow=.github/workflows/x.yml
 round $code $test "[]"
 expect "--pr reads the diff from git" ! gh_called 'pr diff*'

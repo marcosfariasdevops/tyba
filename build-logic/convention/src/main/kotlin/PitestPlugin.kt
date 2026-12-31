@@ -19,7 +19,7 @@ import org.jetbrains.kotlin.gradle.targets.jvm.KotlinJvmTarget
 
 /**
  * Mutation testing with PIT over a Kotlin Multiplatform module's jvm target: `./gradlew :<module>:pitest [-Ppitest.packages=history.*,sync.*]
- * [-Ppitest.targetTests=*HandoffTest] [-Ppitest.threshold=50]`. Packages are under `io.gitlab.marcosfariasdev.tyba.<project name, lowercase, no dashes>`;
+ * [-Ppitest.targetTests=*HandoffTest] [-Ppitest.threshold=50]`. Packages are under the module's [basePackage];
  * below the threshold's percentage of killed mutants it fails. Reports to build/reports/pitest.
  */
 // why: info.solidsoft.pitest only registers its tasks on the java and Android plugins, so it does nothing on a Kotlin Multiplatform module; this runs PIT's command line over the jvm target instead
@@ -33,14 +33,14 @@ class PitestPlugin : Plugin<Project> {
             for (alias in listOf("pitest-command-line", "pitest-junit5", "junit-jupiter-engine", "junit-platform-launcher")) {
                 dependencies.add(pitestDependencies.name, libs.findLibrary(alias).get())
             }
-            val basePackage = "io.gitlab.marcosfariasdev.tyba." + name.lowercase().replace("-", "")
+            val basePackage = basePackage()
             pluginManager.withPlugin("org.jetbrains.kotlin.multiplatform") {
                 val kotlin = extensions.getByType<KotlinMultiplatformExtension>()
                 kotlin.targets.withType(KotlinJvmTarget::class.java).configureEach {
                     val jvm = this
                     tasks.register<JavaExec>("pitest") {
                         group = "verification"
-                        description = "Mutates :${project.name}'s jvm classes and reports the mutants its jvmTest tests do not kill."
+                        description = "Mutates ${project.path}'s jvm classes and reports the mutants its jvmTest tests do not kill."
                         classpath = files(pitest)
                         mainClass.set("org.pitest.mutationtest.commandline.MutationCoverageReport")
                         val main = jvm.compilations.getByName("main")

@@ -6,15 +6,15 @@ name: device-libraries
 on:
   pull_request:
     paths:
-      - 'sharedLogic/device-libraries/**'
-      - 'sharedLogic/speech/**'
-      - 'sharedLogic/translation/**'
-      - 'sharedLogic/src/commonMain/kotlin/translation/device/DeviceTranslator.kt'
-      - 'sharedLogic/src/commonMain/kotlin/translation/device/TinyTranslateAdapter.kt'
-      - 'sharedLogic/src/jvmSharedMain/kotlin/translation/device/**'
-      - 'sharedLogic/src/jvmTest/kotlin/translation/device/**'
-      - 'sharedLogic/src/jvmSharedMain/kotlin/voice/JniTinyAsr.jvmShared.kt'
-      - 'sharedLogic/src/jvmTest/kotlin/voice/JniTinyAsrTest.kt'
+      - 'core/sharedLogic/device-libraries/**'
+      - 'core/sharedLogic/speech/**'
+      - 'core/sharedLogic/translation/**'
+      - 'core/sharedLogic/src/commonMain/kotlin/translation/device/DeviceTranslator.kt'
+      - 'core/sharedLogic/src/commonMain/kotlin/translation/device/TinyTranslateAdapter.kt'
+      - 'core/sharedLogic/src/jvmSharedMain/kotlin/translation/device/**'
+      - 'core/sharedLogic/src/jvmTest/kotlin/translation/device/**'
+      - 'core/sharedLogic/src/jvmSharedMain/kotlin/voice/JniTinyAsr.jvmShared.kt'
+      - 'core/sharedLogic/src/jvmTest/kotlin/voice/JniTinyAsrTest.kt'
       - 'scripts/package/device-library.sh'
       - 'scripts/package/SpeechSmoke.java'
       - 'scripts/package/TranslationSmoke.java'
@@ -51,7 +51,7 @@ jobs:
       - name: checks
         run: |
           for crate in translation speech device-libraries; do
-            cd "$GITHUB_WORKSPACE/sharedLogic/$crate"
+            cd "$GITHUB_WORKSPACE/core/sharedLogic/$crate"
             rustup component add rustfmt clippy
             cargo fmt --check
             cargo clippy --locked --all-targets -- -D warnings
@@ -59,13 +59,13 @@ jobs:
       - name: test
         run: |
           for library in translation speech; do
-            cd "$GITHUB_WORKSPACE/sharedLogic/$library"
+            cd "$GITHUB_WORKSPACE/core/sharedLogic/$library"
             cargo test --release --locked -- --include-ignored
           done
       - name: kotlin
         run: |
           for library in translation speech; do sh scripts/package/device-library.sh "$library" desktop "build/$library/desktop"; done
-          ./gradlew --console=plain :sharedLogic:jvmTest --tests '*.translation.device.*' --tests '*.voice.JniTinyAsrTest' \
+          ./gradlew --console=plain :core:sharedLogic:jvmTest --tests '*.translation.device.*' --tests '*.voice.JniTinyAsrTest' \
             -PtranslationLibrary="$PWD/build/translation/desktop/libtybatranslation.so" -PtranslationModels="$TYBA_TRANSLATION_MODELS" \
             -PspeechLibrary="$PWD/build/speech/desktop/libtybaspeech.so" -PspeechModels="$TYBA_SPEECH_MODELS"
 
@@ -162,5 +162,5 @@ jobs:
           xcrun simctl bootstatus "$udid" >/dev/null
           export CARGO_TARGET_AARCH64_APPLE_IOS_SIM_RUNNER="xcrun simctl spawn $udid"
           for library in translation speech; do
-            (cd "sharedLogic/$library" && cargo test --release --locked --target aarch64-apple-ios-sim --test '*' -- --include-ignored)
+            (cd "core/sharedLogic/$library" && cargo test --release --locked --target aarch64-apple-ios-sim --test '*' -- --include-ignored)
           done

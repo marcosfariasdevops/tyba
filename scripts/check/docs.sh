@@ -26,7 +26,7 @@ fi
 misses=$(mktemp)
 trap 'rm -f "$misses"' EXIT
 
-generated=' androidApp/src/release/generated '
+generated=' app/androidApp/src/release/generated '
 vendored=$(sed -n 's|^    "\([^"]*\)": {$|.agents/skills/\1/|p' skills-lock.json)
 tops=$(git ls-files | sed -n 's|^\([^/]*\)/.*|\1|p' | sort -u | tr '\n' ' ')
 
@@ -54,6 +54,8 @@ git ls-files '*.md' | grep -v -e '^CHANGELOG\.md$' -e '/composeResources/' -e '^
                 if (("/" span "/") ~ /\/build\//) continue
                 first = span; sub(/\/.*$/, "", first)
                 if (index(tops, " " first " ") == 0) continue
+                # why: the docs also write `core/Theme.kt` for a file of a module'"'"'s own `core` package
+                if (first == "core" && span !~ /^core\/sharedLogic(\/|$)/) continue
                 skip = 0
                 n = split(generated, g, " ")
                 for (i = 1; i <= n; i++) if (index(span, g[i]) == 1) skip = 1

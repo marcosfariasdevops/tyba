@@ -40,7 +40,7 @@ expect "review-gate does not edit PR labels" ! gh_called 'pr edit*'
 # Standard tier without review fails and names reviewer
 setup_gate_repo
 gh_rule 0 'pr view 9 *' "$(answer "$(pr_json dev abc1234 '' '')")"
-diff_rule sharedLogic/src/commonMain/kotlin/a/Foo.kt
+diff_rule core/sharedLogic/src/commonMain/kotlin/a/Foo.kt
 out=$(sh scripts/check/review-gate.sh --pr 9 --head abc1234 2>&1) && code=0 || code=$?
 expect "standard tier without review exits 1" [ "$code" = 1 ]
 expect "missing review names reviewer" has "$out" "reviewer"
@@ -48,28 +48,28 @@ expect "missing review names reviewer" has "$out" "reviewer"
 # Request changes fails
 setup_gate_repo
 gh_rule 0 'pr view 9 *' "$(answer "$(pr_json dev abc1234 'Verdict: request changes, reviewed by M (V), round 1, risk low, tier standard, commit abc1234' abc1234)")"
-diff_rule sharedLogic/src/commonMain/kotlin/a/Foo.kt
+diff_rule core/sharedLogic/src/commonMain/kotlin/a/Foo.kt
 sh scripts/check/review-gate.sh --pr 9 --head abc1234 > /dev/null 2>&1 && code=0 || code=$?
 expect "request changes exits 1" [ "$code" = 1 ]
 
 # Untrusted external PR author (authorAssociation NONE) cannot self-approve on a public repo
 setup_gate_repo
 gh_rule 0 'pr view 9 *' "$(answer "$(pr_json dev abc1234 'Verdict: approve, reviewed by M (V), round 1, risk low, tier standard, commit abc1234' abc1234 me NONE)")"
-diff_rule sharedLogic/src/commonMain/kotlin/a/Foo.kt
+diff_rule core/sharedLogic/src/commonMain/kotlin/a/Foo.kt
 sh scripts/check/review-gate.sh --pr 9 --head abc1234 > /dev/null 2>&1 && code=0 || code=$?
 expect "external PR author self-approval exits 1" [ "$code" = 1 ]
 
 # Untrusted non-author reviewer fails
 setup_gate_repo
 gh_rule 0 'pr view 9 *' "$(answer "$(pr_json dev abc1234 'Verdict: approve, reviewed by M (V), round 1, risk low, tier standard, commit abc1234' abc1234 stranger NONE)")"
-diff_rule sharedLogic/src/commonMain/kotlin/a/Foo.kt
+diff_rule core/sharedLogic/src/commonMain/kotlin/a/Foo.kt
 sh scripts/check/review-gate.sh --pr 9 --head abc1234 > /dev/null 2>&1 && code=0 || code=$?
 expect "untrusted reviewer exits 1" [ "$code" = 1 ]
 
 # Approved by OWNER on matching short head passes and preserves short SHA in output
 setup_gate_repo
 gh_rule 0 'pr view 9 *' "$(answer "$(pr_json dev abc1234 'Verdict: approve, reviewed by M (V), round 1, risk low, tier standard, commit abc1234' abc1234 me OWNER)")"
-diff_rule sharedLogic/src/commonMain/kotlin/a/Foo.kt
+diff_rule core/sharedLogic/src/commonMain/kotlin/a/Foo.kt
 out=$(sh scripts/check/review-gate.sh --pr 9 --head abc1234 2>&1) && code=0 || code=$?
 expect "author approval on head exits 0" [ "$code" = 0 ]
 expect "author approval mentions approved" has "$out" "approved at standard for head abc1234"
@@ -77,14 +77,14 @@ expect "author approval mentions approved" has "$out" "approved at standard for 
 # Approved by collaborator passes
 setup_gate_repo
 gh_rule 0 'pr view 9 *' "$(answer "$(pr_json dev abc1234 'Verdict: approve, reviewed by M (V), round 1, risk low, tier standard, commit abc1234' abc1234 helper COLLABORATOR)")"
-diff_rule sharedLogic/src/commonMain/kotlin/a/Foo.kt
+diff_rule core/sharedLogic/src/commonMain/kotlin/a/Foo.kt
 sh scripts/check/review-gate.sh --pr 9 --head abc1234 > /dev/null 2>&1 && code=0 || code=$?
 expect "collaborator approval exits 0" [ "$code" = 0 ]
 
 # Stale commit in verdict fails
 setup_gate_repo
 gh_rule 0 'pr view 9 *' "$(answer "$(pr_json dev abc1234 'Verdict: approve, reviewed by M (V), round 1, risk low, tier standard, commit deadbeef' abc1234)")"
-diff_rule sharedLogic/src/commonMain/kotlin/a/Foo.kt
+diff_rule core/sharedLogic/src/commonMain/kotlin/a/Foo.kt
 sh scripts/check/review-gate.sh --pr 9 --head abc1234 > /dev/null 2>&1 && code=0 || code=$?
 expect "verdict naming another commit exits 1" [ "$code" = 1 ]
 
@@ -100,7 +100,7 @@ done
 # Non-verdict review first line fails
 setup_gate_repo
 gh_rule 0 'pr view 9 *' "$(answer "$(pr_json dev abc1234 'Looks good to me' abc1234)")"
-diff_rule sharedLogic/src/commonMain/kotlin/a/Foo.kt
+diff_rule core/sharedLogic/src/commonMain/kotlin/a/Foo.kt
 sh scripts/check/review-gate.sh --pr 9 --head abc1234 > /dev/null 2>&1 && code=0 || code=$?
 expect "non-verdict review exits 1" [ "$code" = 1 ]
 

@@ -59,7 +59,7 @@ work_with() { # <library> <class of its smoke test>
         grep -q ' works on ' "$work/said" || { echo "$abi: the $1 library did not work" >&2; "$adb" logcat -d -b crash | tail -30 >&2; exit 1; }
     done
     for target in aarch64-linux-android armv7-linux-androideabi; do
-        test=$(cd "sharedLogic/$1" && cargo test -q --release --locked --no-run --target "$target" --test '*' --message-format=json | jq -r '.executable // empty')
+        test=$(cd "core/sharedLogic/$1" && cargo test -q --release --locked --no-run --target "$target" --test '*' --message-format=json | jq -r '.executable // empty')
         "$adb" push "$test" "$device/$target" >/dev/null
         # why: the translator hands the PC's processor flags to a program that reads them as ARM's, so the libraries find instructions the
         # translator lacks; f32 keeps them from it. The arm64 runners of Linux and macOS run those

@@ -16,13 +16,13 @@ source_file() {
 }
 
 new_repo
-source_file ui-core/src/commonMain/kotlin/core/Core.kt
-source_file sharedUI/src/commonMain/kotlin/App.kt feed.Feed
-source_file sharedUI/src/commonMain/kotlin/shell/Frame.kt feed.Feed
-source_file sharedUI/src/commonMain/kotlin/tag/Tag.kt core.Core resources.Res tag.Other
-source_file sharedUI/src/commonMain/kotlin/feed/Feed.kt tag.Tag player.Player uiModule
-source_file sharedUI/src/jvmMain/kotlin/feed/FeedJvm.kt tag.Tag
-source_file sharedUI/src/jvmTest/kotlin/tag/TagTest.kt feed.Feed
+source_file app/ui-core/src/commonMain/kotlin/core/Core.kt
+source_file app/sharedUI/src/commonMain/kotlin/App.kt feed.Feed
+source_file app/sharedUI/src/commonMain/kotlin/shell/Frame.kt feed.Feed
+source_file app/sharedUI/src/commonMain/kotlin/tag/Tag.kt core.Core resources.Res tag.Other
+source_file app/sharedUI/src/commonMain/kotlin/feed/Feed.kt tag.Tag player.Player uiModule
+source_file app/sharedUI/src/jvmMain/kotlin/feed/FeedJvm.kt tag.Tag
+source_file app/sharedUI/src/jvmTest/kotlin/tag/TagTest.kt feed.Feed
 git add -A
 git commit -q -m "feat: packages"
 

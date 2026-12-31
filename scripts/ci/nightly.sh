@@ -27,7 +27,7 @@ player player.* 65 watch.WatchPlaybackTest
 rest network.*,extension.*,download.*,diagnostics.*,integrations.* 0
 '
 
-# Whether job $1 has changed inputs, including modules in $2... (true if nothing is recorded or the commit is gone)
+# Whether job $1 has changed inputs, including modules in $2... (:a:b as a:b) (true if nothing is recorded or the commit is gone)
 changed() {
     job=$1
     shift
@@ -41,7 +41,7 @@ changed() {
             .github/actions/flatpak .github/workflows/nightly.yml .github/workflows/release.yml) || exit 1
         [ -z "$paths" ] || return 0
         paths=$(git diff --no-renames --name-only "$range") || exit 1
-        paths=$(printf '%s\n' "$paths" | sed -e '/^[^/]*\/src\/[^/]*Test\//d' -e '/^[^/]*\/src\/androidMain\//d' -e '/^desktopApp\/src\/test\//d' -e '/^desktop-webview\/src\/test\//d')
+        paths=$(printf '%s\n' "$paths" | sed -e '/\/src\/[^/]*Test\//d' -e '/\/src\/androidMain\//d' -e '/\(desktopApp\|desktop-webview\)\/src\/test\//d')
         outputs=$(printf '%s\n' "$paths" | sh scripts/ci/affected.sh -) || exit 1
     else
         outputs=$(sh scripts/ci/affected.sh "$range") || exit 1
@@ -49,7 +49,7 @@ changed() {
     # why: iosApp is no module of affected.sh, which names what the iOS app is built from in a line of its own (#1689, #1690)
     if [ "$job" = ios ]; then
         # why: a detekt config change names detekt alone there, and changes nothing the app is built from
-        case $(printf '%s\n' "$outputs" | sed -n 's/^ios=//p') in *:iosApp:compileKotlin*) return 0 ;; esac
+        case $(printf '%s\n' "$outputs" | sed -n 's/^ios=//p') in *:app:iosApp:compileKotlin*) return 0 ;; esac
         # why: the gate runs nothing for the proofs' scripts and the workflow, which are what the night runs
         paths=$(git diff --no-renames --name-only "$range" -- scripts/ios scripts/package/device-library.sh .github/workflows/ios.yml) || exit 1
         [ -n "$paths" ]
@@ -82,7 +82,7 @@ pitest() {
     done | sort -n | cut -d' ' -f2-)
     while read -r name packages threshold extra; do
         case " ${PIT_GROUPS:-$name} " in *" $name "*) ;; *) continue ;; esac
-        if ! changed "pitest-$name" sharedLogic; then
+        if ! changed "pitest-$name" core:sharedLogic; then
             echo "pitest $name: sharedLogic unchanged since $(cat "$state/pitest-$name.sha"), skipped"
             continue
         fi
@@ -96,7 +96,7 @@ pitest() {
         touch "$state/pitest-$name.tried"
         t0=$(date +%s)
         code=0
-        timeout "$left" ./gradlew :sharedLogic:pitest -Ppitest.packages="$packages" -Ppitest.targetTests="$tests" \
+        timeout "$left" ./gradlew :core:sharedLogic:pitest -Ppitest.packages="$packages" -Ppitest.targetTests="$tests" \
             -Ppitest.threshold="$threshold" </dev/null || code=$?
         echo "pitest $name: exit $code after $(( $(date +%s) - t0 ))s"
         if [ $code -eq 124 ]; then

@@ -5,7 +5,7 @@ The project's page, <https://marcosfariasdevops.github.io/tyba/>, is an [Astro](
 ## Content
 
 - `site/src/components/Home.astro` is the whole page; `site/src/i18n.ts` holds its texts, one entry for each language. A test compares them.
-- Languages: English at the root, Brazilian Portuguese in `pt-br/` and Simplified Chinese in `zh-cn/`. A new language is an entry in `site/src/i18n.ts`, a page in `site/src/pages/`, a flag in `site/src/flags/` that `site/src/components/Flag.astro` lists, and its captures (`recordCaptures` in `sharedUI/build.gradle.kts`).
+- Languages: English at the root, Brazilian Portuguese in `pt-br/` and Simplified Chinese in `zh-cn/`. A new language is an entry in `site/src/i18n.ts`, a page in `site/src/pages/`, a flag in `site/src/flags/` that `site/src/components/Flag.astro` lists, and its captures (`recordCaptures` in `app/sharedUI/build.gradle.kts`).
 - The language menu shows a flag beside each language's own name. The flags come from country-flag-icons (MIT, `docs/licenses/country-flag-icons.txt`).
 - The carousel under the kinds of media lists other things the app does, with abstract drawings (`site/src/components/Art.astro`) instead of captures.
 - The texts name only what a release has. The captures are of the release it offers.
@@ -16,7 +16,7 @@ The project's page, <https://marcosfariasdevops.github.io/tyba/>, is an [Astro](
 
 ## AltStore and SideStore source
 
-The page serves `altstore.json`, which AltStore Classic and SideStore read to install and update the iPhone and iPad app; the iOS row has a button for each to add it. `site/src/altstore.ts` lists, newest first, the releases among the ten newest that have `tyba-<version>-ios.ipa`, so it follows each release with the rest of the page. The permissions it declares are the usage descriptions of `iosApp/Tyba/Info.plist`, since these apps refuse a file whose permissions differ. Its address never changes, because people's apps keep it. AltStore PAL is another format, for notarized apps, and the source does not serve it.
+The page serves `altstore.json`, which AltStore Classic and SideStore read to install and update the iPhone and iPad app; the iOS row has a button for each to add it. `site/src/altstore.ts` lists, newest first, the releases among the ten newest that have `tyba-<version>-ios.ipa`, so it follows each release with the rest of the page. The permissions it declares are the usage descriptions of `app/iosApp/Tyba/Info.plist`, since these apps refuse a file whose permissions differ. Its address never changes, because people's apps keep it. AltStore PAL is another format, for notarized apps, and the source does not serve it.
 
 ## F-Droid repository
 
@@ -28,7 +28,7 @@ The page serves Tyba's own F-Droid repository at `fdroid/repo`, which F-Droid cl
 
 ## App captures
 
-The captures are the app's own screens, drawn offscreen in the dark theme at twice the size, in each language. `./gradlew :sharedUI:recordCaptures` records them into `sharedUI/build/captures` (`SiteCapturesTest`, `SiteLibrary`); the Chinese ones need Noto Sans CJK. Every work in them is in the public domain and `site/covers.mjs` drew the covers.
+The captures are the app's own screens, drawn offscreen in the dark theme at twice the size, in each language. `./gradlew :app:sharedUI:recordCaptures` records them into `app/sharedUI/build/captures` (`SiteCapturesTest`, `SiteLibrary`); the Chinese ones need Noto Sans CJK. Every work in them is in the public domain and `site/covers.mjs` drew the covers.
 
 - Every release records them from its own code and attaches `tyba-<version>-captures.zip` (`.github/workflows/release.yml`). A failure there holds no package.
 - The page's build takes the captures of the release it offers (`npm run captures`). The ones in `site/src/assets` serve a release without any, and local work.
@@ -37,6 +37,6 @@ The captures are the app's own screens, drawn offscreen in the dark theme at twi
 
 ## Publishing
 
-`.github/workflows/site.yml` builds and tests the page on a pull request that touches `site/`, `iosApp/Tyba/Info.plist`, `scripts/release/fdroid-repo.sh` or `packaging/fdroid/`. On a push to `dev` that touches any of them, the same build goes to GitHub Pages, with the repository, but only when Pages is on for the repository (Settings > Pages > Source: GitHub Actions): that setting is what puts the site online or takes it down. The last job of `.github/workflows/release.yml` starts the workflow again, so the version and the links follow each release.
+`.github/workflows/site.yml` builds and tests the page on a pull request that touches `site/`, `app/iosApp/Tyba/Info.plist`, `scripts/release/fdroid-repo.sh` or `packaging/fdroid/`. On a push to `dev` that touches any of them, the same build goes to GitHub Pages, with the repository, but only when Pages is on for the repository (Settings > Pages > Source: GitHub Actions): that setting is what puts the site online or takes it down. The last job of `.github/workflows/release.yml` starts the workflow again, so the version and the links follow each release.
 
 To work on it: `npm ci`, `npm run dev` and `npm test` in `site/`, with Node 24.

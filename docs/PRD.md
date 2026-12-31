@@ -104,10 +104,10 @@ Out of scope: casting.
 - New uploads (off by default): notifies about new items, per channel muteable; notifications only decide whether an OS notification posts. A channel that posts on the same weekday at the same time is checked right after that slot. On the desktop, closing the window can minimize the app (to the system tray where there is one) instead of quitting.
 
 ## Testing
-- Unit tests in `:sharedLogic`: feed merge, archive eviction, imports, manifest and signature checks.
+- Unit tests in `:core:sharedLogic`: feed merge, archive eviction, imports, manifest and signature checks.
 - An extension harness runs an extension's JS against recorded HTTP responses, so CI never hits live sites.
 - The player is tested by hand on each GitHub release, guided by its changelog.
-- UI tests in `:sharedUI` run screens with Compose's test rules on the JVM; the `verify-tyba` skill drives the real desktop app for end-to-end checks.
+- UI tests in `:app:sharedUI` run screens with Compose's test rules on the JVM; the `verify-tyba` skill drives the real desktop app for end-to-end checks.
 
 ## Infrastructure
 - `tyba` is public on GitHub. The extension repository `tyba-official-extensions` is public and pre-added by the app ([docs/extensions.md](extensions.md)).

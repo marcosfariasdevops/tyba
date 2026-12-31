@@ -2,7 +2,7 @@
 import fs from "node:fs";
 
 const MATERIAL = JSON.parse(fs.readFileSync(new URL("../material-icons.json", import.meta.url)));
-const DRAWABLES = new URL("../../ui-core/src/commonMain/composeResources/drawable/", import.meta.url);
+const DRAWABLES = new URL("../../app/ui-core/src/commonMain/composeResources/drawable/", import.meta.url);
 
 // The app's own flag, read from its Android vector
 const flagLayers = (code) => {
