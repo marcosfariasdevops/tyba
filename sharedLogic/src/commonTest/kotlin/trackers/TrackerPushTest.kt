@@ -3,9 +3,13 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ExternalId
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ExternalIdOrigin
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PendingWork
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackerRecord
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.WorkSource
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tolink.LinkTarget
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tolink.ToLinkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackerPush
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.LocalKeys
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
@@ -152,6 +156,18 @@ class TrackerPushTest {
         assertEquals(1, calls.size)
         push()
         assertEquals(1, calls.size)
+    }
+
+    @Test fun aWorkLinkedFromAListIsNotPushed() = runBlocking {
+        signIn(anilist)
+        signIn(mal)
+        work("a", progress = 1)
+        val waiting = PendingWork("w", "AniList", ContentType.COMIC, "T", externalIds = "anilist:1\nmal:2", status = TrackStatus.COMPLETED, progress = 12, repeats = 2, addedAtMillis = 1, updatedAtMillis = 1)
+        library.db.pendingWorks().upsertAll(listOf(waiting, waiting.copy(id = "new", externalIds = "anilist:3\nmal:4")))
+        val target = LinkTarget("x", "a", ContentType.COMIC, "T", "")
+        assertEquals(2, library.get<ToLinkRepository>().link(mapOf("w" to target, "new" to target.copy(seriesId = "n"))).count)
+        push()
+        assertEquals(emptyList(), calls.map { it.body }, "it would put the state here over the entry of the service")
     }
 
     private fun record(score: Double, read: Double) = TrackerRecord("x", "a", "anilist", "1", null, "T", "", 1, score, read, 0, null, null, 1)

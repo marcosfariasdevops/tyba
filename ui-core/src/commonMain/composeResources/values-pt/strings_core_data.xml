@@ -18,7 +18,7 @@
     <string name="data_export_group">Inscrições a exportar</string>
     <string name="data_export_group_hint">Todas, ou só as de um grupo</string>
     <string name="data_export_csv">Exportar inscrições como CSV do YouTube</string>
-    <string name="data_export_csv_hint">Só canais do YouTube, para FreeTube, Grayjay, LibreTube e outros</string>
+    <string name="data_export_csv_hint">Só canais do YouTube, para FreeTube, LibreTube e outros</string>
     <string name="data_export_newpipe">Exportar inscrições como JSON do NewPipe</string>
     <string name="data_export_newpipe_hint">Só canais do YouTube, para o NewPipe e apps que leem o arquivo dele</string>
     <string name="data_export_comics">Exportar quadrinhos para o Mihon</string>

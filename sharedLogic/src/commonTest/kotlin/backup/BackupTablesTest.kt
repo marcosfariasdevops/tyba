@@ -159,7 +159,7 @@ private val coveredElsewhere = mapOf(
 )
 
 /** Tables a replace empties when the file is from before them: a join left over would hide a title of the backup in another work (ADR 0030). */
-private val emptiedWhenAbsent = setOf("workSources", "entryPlaces")
+private val emptiedWhenAbsent = setOf("workSources", "entryPlaces", "pendingWorks")
 
 private suspend fun TestGraph.rawRows(sql: String): Set<List<String?>> = db.useReaderConnection { c ->
     c.usePrepared(sql) { st ->

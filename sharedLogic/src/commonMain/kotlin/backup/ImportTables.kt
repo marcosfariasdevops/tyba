@@ -37,7 +37,8 @@ internal class ImportTables(private val db: SQLiteConnection, private val name: 
     fun has(table: String, needed: List<String>): Boolean {
         val columns = columns(table)
         if (columns.containsAll(needed)) return true
-        if (columns.isNotEmpty()) each("SELECT COUNT(*) FROM $table") { unreadable += it.getLong(0).toInt() }
+        // why: a view of a made-up file can have rows without end
+        if (columns.isNotEmpty()) each("SELECT COUNT(*) FROM (SELECT 1 FROM $table LIMIT $maxRows)") { unreadable += it.getLong(0).toInt() }
         return false
     }
 }

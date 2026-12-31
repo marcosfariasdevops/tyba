@@ -42,6 +42,12 @@ public interface ExternalIdDao {
     @Query("SELECT * FROM external_ids WHERE localKey LIKE 'tracked|%'")
     public fun observeTracked(): Flow<List<ExternalId>>
 
+    // why: keep the key in step with LocalKeys.member
+
+    /** The ids that the user's own pick gave a series, without linking the work to a service (`saveImported`). */
+    @Query("SELECT * FROM external_ids WHERE localKey LIKE 'member|SERIES|%' AND origin = 'USER'")
+    public suspend fun listPicked(): List<ExternalId>
+
     /** [observeTracked], read once. */
     @Query("SELECT * FROM external_ids WHERE localKey LIKE 'tracked|%'")
     public suspend fun listTracked(): List<ExternalId>

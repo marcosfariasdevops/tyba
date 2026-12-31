@@ -3,8 +3,12 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.tolink
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.SAVEPOINT_ROWS
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crypto.sha256Of
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ExternalId
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.MemberKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PendingProgress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PendingWork
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.WAITING_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.tagsText
@@ -48,12 +52,8 @@ internal class PlacedWorks(val filled: Set<String>, val marks: Int, val added: I
  */
 internal suspend fun placeWorks(db: TybaDatabase, works: List<NewWaiting>, now: Long): PlacedWorks {
     if (works.isEmpty()) return PlacedWorks(emptySet(), 0, 0)
-    val refs = db.externalIds().listTracked().groupBy { it.localKey }
-    // why: MyAnimeList numbers anime and manga apart, so one id can be of both
-    val homes = db.tracked().works().flatMap { row ->
-        refs[LocalKeys.tracked(row.source, row.seriesId)].orEmpty().map { (row.type.readable to ExternalRef(it.scheme, it.id)) to WorkKey(row.source, row.seriesId) }
-    }.toMap()
-    val placed = works.map { new -> new to new.ids.firstNotNullOfOrNull { (scheme, id) -> homes[new.type.readable to ExternalRef(scheme, id)] } }
+    val homes = savedByRef(db)
+    val placed = works.map { new -> new to homes.of(new.type, new.ids)?.let { WorkKey(it.source, it.seriesId) } }
     val saved = placed.mapNotNull { (new, home) ->
         home?.let {
             val work = new.read()
@@ -70,6 +70,41 @@ internal suspend fun placeWorks(db: TybaDatabase, works: List<NewWaiting>, now: 
     val filled = known.map { (new, _) -> new.id }
     takeOffList(db, filled)
     return PlacedWorks(filled.toSet(), saved.sumOf { it.marks.size }, addWaiting(db, waits.map { (new, _) -> new }, now))
+}
+
+/** The saved works by their ids in catalogues. */
+private suspend fun savedByRef(db: TybaDatabase): Map<Pair<Boolean, ExternalRef>, TrackedWork> {
+    val linked = db.externalIds().listTracked().groupBy { it.localKey }
+    val picked = db.externalIds().listPicked().groupBy { it.localKey }
+    val joined = if (picked.isEmpty()) emptyMap() else db.workSources().links().groupBy({ WorkKey(it.homeSource, it.homeSeriesId) }, { WorkKey(it.source, it.seriesId) })
+
+    // why: MyAnimeList numbers anime and manga apart, so one id can be of both
+    fun TrackedWork.refs(rows: List<ExternalId>) = rows.map { (type.readable to ExternalRef(it.scheme, it.id)) to this }
+    val works = db.tracked().works()
+    val byPick = works.flatMap { row ->
+        val home = WorkKey(row.source, row.seriesId)
+        row.refs((joined[home].orEmpty() + home).flatMap { picked[LocalKeys.member(MemberKey(it.source, SubscriptionKind.SERIES, it.seriesId))].orEmpty() })
+    }
+    // why: the links go last, so of two works with one id the one linked to the service takes it
+    return (byPick + works.flatMap { row -> row.refs(linked[LocalKeys.tracked(row.source, row.seriesId)].orEmpty()) }).toMap()
+}
+
+private fun Map<Pair<Boolean, ExternalRef>, TrackedWork>.of(type: ContentType, ids: Map<String, String>): TrackedWork? = ids.firstNotNullOfOrNull { (scheme, id) -> get(type.readable to ExternalRef(scheme, id)) }
+
+/** Takes the works off the list that have a catalogue id of a saved one, which they fill in, in the caller's transaction: an import can save a work that waits since another app's file. */
+internal suspend fun takeInSaved(db: TybaDatabase, now: Long) {
+    val works = db.pendingWorks().listAll()
+    if (works.isEmpty()) return
+    val homes = savedByRef(db)
+    val known = works.mapNotNull { work -> homes.of(work.type, work.ids)?.let { work.id to WorkKey(it.source, it.seriesId) } }.toMap()
+    val written = waitingRows(db, known.keys).mapNotNull { rows ->
+        val key = known.getValue(rows.work.id)
+        val home = db.tracked().get(key.source, key.seriesId) ?: return@mapNotNull null
+        val target = LinkTarget(home.source, home.seriesId, home.type, home.title, home.url, home.poster, home.total)
+        saveImported(db, key, rows.importedAs(target, home.progress, now).withoutFinished(db, key), now, picked = false).row
+    }
+    recountImported(db, written)
+    takeOffList(db, known.keys)
 }
 
 /**
