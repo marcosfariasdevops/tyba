@@ -216,9 +216,9 @@ class VideoAppImportsTest {
         }
     }
 
-    @Test fun aTableThatNeverEndsIsCountedUpToTheLimit() {
+    @Test fun aViewInThePlaceOfATableIsNotRead() {
         val endless = "CREATE VIEW streams AS WITH RECURSIVE n(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM n) SELECT x FROM n"
-        ImportFile(backup("DROP TABLE streams", endless)).use { file -> assertTrue(file.database("newpipe.db") { readNewPipe(it, maxRows = 50) }.unreadable >= 50) }
+        assertEquals(emptyList(), read("backup.bin", backup("DROP TABLE streams", endless)).second.history)
     }
 
     // FreeTube

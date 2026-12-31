@@ -29,16 +29,17 @@ internal class ImportTables(private val db: SQLiteConnection, private val name: 
     }
 
     /** The columns of [table]; empty when there is no such table. */
-    fun columns(table: String): Set<String> = db.prepare("PRAGMA table_info($table)").use { st ->
-        buildSet<String> { while (st.step()) add(st.getText(1)) }
+    fun columns(table: String): Set<String> = db.prepare("SELECT c.name FROM sqlite_master m JOIN pragma_table_info(m.name) c WHERE m.type = 'table' AND m.name = ? COLLATE NOCASE").use { st ->
+        // why: no app has a view in the place of a table, and one in a made-up file can have rows without end
+        st.bindText(1, table)
+        buildSet<String> { while (st.step()) add(st.getText(0)) }
     }
 
     /** Whether [table] is there with its [needed] columns. The rows of one without them count as unreadable, so the user is told. */
     fun has(table: String, needed: List<String>): Boolean {
         val columns = columns(table)
         if (columns.containsAll(needed)) return true
-        // why: a view of a made-up file can have rows without end
-        if (columns.isNotEmpty()) each("SELECT COUNT(*) FROM (SELECT 1 FROM $table LIMIT $maxRows)") { unreadable += it.getLong(0).toInt() }
+        if (columns.isNotEmpty()) each("SELECT COUNT(*) FROM $table") { unreadable += it.getLong(0).toInt() }
         return false
     }
 }

@@ -158,7 +158,7 @@ private val coveredElsewhere = mapOf(
     "secrets" to "needs a password: EncryptedBackupTest",
 )
 
-/** Tables a replace empties when the file is from before them: a join left over would hide a title of the backup in another work (ADR 0030). */
+/** Tables a replace empties when the file is from before them: a join left over would hide a title of the backup in another work (ADR 0030), and a work that waits would lose its marks. */
 private val emptiedWhenAbsent = setOf("workSources", "entryPlaces", "pendingWorks")
 
 private suspend fun TestGraph.rawRows(sql: String): Set<List<String?>> = db.useReaderConnection { c ->

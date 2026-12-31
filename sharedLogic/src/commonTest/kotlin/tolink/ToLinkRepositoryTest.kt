@@ -312,6 +312,14 @@ class ToLinkRepositoryTest {
         assertEquals(1, l.db.tracked().get("a.ext", "h")?.progress)
     }
 
+    @Test fun aRecordOfAnotherEntryLinksNothing() = runTest {
+        val l = testGraph()
+        l.wait(waiting())
+        l.db.trackerRecords().upsertAll(listOf(TrackerRecord(WAITING_SOURCE, "w", "mal", "99", null, "Harbor", "", 1, 8.0, 9.0, 12, null, null, 5)))
+        l.toLink.link(mapOf("w" to harbor))
+        assertNull(l.db.externalIds().get(LocalKeys.tracked("a.ext", "h"), "mal"))
+    }
+
     private suspend fun TestGraph.saveHarbor(): TrackedWork {
         val row = TrackedWork("a.ext", "h", ContentType.COMIC, "Mine", status = TrackStatus.PAUSED, score = 30, progress = 1, addedAtMillis = 1, updatedAtMillis = 1)
         db.tracked().upsert(row)

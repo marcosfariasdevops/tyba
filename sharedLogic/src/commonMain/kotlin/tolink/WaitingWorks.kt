@@ -101,7 +101,10 @@ internal suspend fun takeInSaved(db: TybaDatabase, now: Long) {
         val key = known.getValue(rows.work.id)
         val home = db.tracked().get(key.source, key.seriesId) ?: return@mapNotNull null
         val target = LinkTarget(home.source, home.seriesId, home.type, home.title, home.url, home.poster, home.total)
-        saveImported(db, key, rows.importedAs(target, home.progress, now).withoutFinished(db, key), now, picked = false).row
+        val work = rows.importedAs(target, home.progress, now).withoutFinished(db, key)
+        // why: a record the saved work has came with it now, after the one that waited
+        val kept = db.trackerRecords().forWork(key.source, key.seriesId).map { it.service }.toSet()
+        saveImported(db, key, work.copy(records = work.records.filter { it.service !in kept }), now, picked = false).row
     }
     recountImported(db, written)
     takeOffList(db, known.keys)

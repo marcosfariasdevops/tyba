@@ -50,7 +50,7 @@ internal class SavedImport(val row: TrackedWork, val old: TrackedWork?, val mark
  * Saves [work] as the series [key], in the caller's transaction. A series saved already keeps what it has: only its tags are added to, and a
  * score or a date it lacks filled. The caller ends with [recountImported], since the marks count as progress.
  *
- * An id links the work to its service only when a record of that service came with it. Of a work the user [picked] a series for, the others are kept
+ * An id links the work to its service only when a record of that entry came with it. Of a work the user [picked] a series for, the others are kept
  * as ids of the series, which are not pushed, so that the same list read again finds it.
  */
 internal suspend fun saveImported(db: TybaDatabase, key: WorkKey, work: ImportedWork, now: Long, picked: Boolean = true): SavedImport {
@@ -73,9 +73,9 @@ internal suspend fun saveImported(db: TybaDatabase, key: WorkKey, work: Imported
 
     val localKey = LocalKeys.tracked(home.source, home.seriesId)
     val linked = db.externalIds().of(localKey).associate { it.scheme to it.id }
-    val recorded = work.records.map { it.service }.toSet()
+    val recorded = work.records.map { it.service to it.remoteId }.toSet()
     // why: a linked work is pushed (ADR 0005), and with no record of the service's own entry the push would put the state here over it
-    val (links, others) = work.ids.filterKeys { it !in linked }.entries.partition { it.key in recorded }
+    val (links, others) = work.ids.filterKeys { it !in linked }.entries.partition { it.toPair() in recorded }
     val seriesKey = LocalKeys.member(MemberKey(key.source, SubscriptionKind.SERIES, key.seriesId))
     val of = if (picked) db.externalIds().of(seriesKey).associateBy { it.scheme } else emptyMap()
     val ids = links.map { (scheme, id) -> ExternalId(localKey, scheme, id, ExternalIdOrigin.USER, confirmed = true, updatedAtMillis = now) } +
