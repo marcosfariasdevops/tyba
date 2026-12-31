@@ -98,6 +98,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.withTags
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AdaptiveDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Tip
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.VoiceTextField
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.masked
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceImageModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
@@ -298,8 +299,8 @@ private fun TagsField(row: TrackedWork, known: List<String>, onChange: (TrackedW
             }
         }
     }
-    OutlinedTextField(
-        text, { text = it.replace("\n", "") }, Modifier.fillMaxWidth().testTag("tag-field"), singleLine = true,
+    VoiceTextField(
+        text, { text = it.replace("\n", "") }, Modifier.fillMaxWidth(), fieldModifier = Modifier.testTag("tag-field"), singleLine = true,
         label = { Text(stringResource(Res.string.lists_add)) }, supportingText = { Text(stringResource(Res.string.lists_field_hint)) },
         trailingIcon = { if (text.isNotBlank()) Tip(stringResource(Res.string.lists_add)) { IconButton({ add(text) }) { Icon(Icons.Default.Add, stringResource(Res.string.lists_add)) } } },
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { add(text) }),
@@ -433,7 +434,7 @@ private fun DetailItems(row: TrackedWork, onPickDate: (started: Boolean) -> Unit
         colors = colors,
     )
     AnimatedVisibility(notes) {
-        OutlinedTextField(
+        VoiceTextField(
             row.notes,
             { onChange(row.copy(notes = it)) },
             Modifier.fillMaxWidth().padding(horizontal = Spacing.xl).padding(bottom = Spacing.sm),

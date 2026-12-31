@@ -35,11 +35,11 @@ class SettingsGroupsTest : UiTest() {
             SettingsCategory.SOURCES to listOf(SettingsSection.SEARCH_KEYS, SettingsSection.HEALTH, SettingsSection.INSTALLED, SettingsSection.SOURCE_ORDER, SettingsSection.REPOS, SettingsSection.AVAILABLE, SettingsSection.MANUAL_INSTALL),
             SettingsCategory.INTEGRATIONS to listOf(SettingsSection.TRACKERS, SettingsSection.TELEGRAM, SettingsSection.SPONSORBLOCK, SettingsSection.DEARROW, SettingsSection.RYD, SettingsSection.ANISKIP),
             SettingsCategory.AI to listOf(SettingsSection.AI),
-            SettingsCategory.DOWNLOADS to listOf(SettingsSection.ARCHIVE, SettingsSection.MANUAL, SettingsSection.CHAPTERS, SettingsSection.LOCATION, SettingsSection.IMAGES, SettingsSection.METERED, SettingsSection.TORRENTS),
+            SettingsCategory.DOWNLOADS to listOf(SettingsSection.ARCHIVE, SettingsSection.MANUAL, SettingsSection.DOWNLOAD_SUBTITLES, SettingsSection.CHAPTERS, SettingsSection.LOCATION, SettingsSection.IMAGES, SettingsSection.METERED, SettingsSection.TORRENTS),
             SettingsCategory.DEVICES to listOf(SettingsSection.THIS_DEVICE, SettingsSection.PAIRED_DEVICES, SettingsSection.SYNC_DATA, SettingsSection.CONNECTION, SettingsSection.BACKUP, SettingsSection.TRANSFER),
             SettingsCategory.NETWORK to listOf(SettingsSection.NETWORK, SettingsSection.WIREGUARD),
             SettingsCategory.PRIVACY to listOf(SettingsSection.APP_LOCK, SettingsSection.SEARCH_PRIVACY),
-            SettingsCategory.ABOUT to listOf(SettingsSection.ABOUT),
+            SettingsCategory.ABOUT to listOf(SettingsSection.FIRST_STEPS, SettingsSection.ABOUT),
         ),
         SettingsCategory.entries.associateWith { it.sections },
     )
@@ -57,7 +57,7 @@ class SettingsGroupsTest : UiTest() {
     // why: the tile of a page that is one of another section's rows would show twice if it also stood at the end of the category
     @Test fun thePagesAmongRowsOpenFromTheRowsOfAnotherSection() = assertEquals(listOf(SettingsSection.SCREEN_LAYOUTS, SettingsSection.SHORTCUTS), SettingsSection.entries.filter { it.page?.amongRows == true })
 
-    @Test fun aSectionThatIsItsWholeCategoryIsNotNamedAgain() = assertEquals(listOf(SettingsSection.AI, SettingsSection.NETWORK, SettingsSection.ABOUT), SettingsSection.entries.filter { !it.named })
+    @Test fun aSectionThatIsItsWholeCategoryIsNotNamedAgain() = assertEquals(listOf(SettingsSection.AI, SettingsSection.NETWORK), SettingsSection.entries.filter { !it.named })
 
     @Test fun everySettingSitsInExactlyOneCategory() = Setting.all.forEach { s ->
         assertEquals(1, SettingsCategory.entries.count { s.section in it.sections }, s.id)

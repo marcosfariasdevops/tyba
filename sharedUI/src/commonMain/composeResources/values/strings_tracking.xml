@@ -95,6 +95,10 @@
         <item quantity="one">%1$d work</item>
         <item quantity="other">%1$d works</item>
     </plurals>
+    <plurals name="tracking_count_films">
+        <item quantity="one">%1$d film</item>
+        <item quantity="other">%1$d films</item>
+    </plurals>
     <plurals name="tracking_count_series">
         <item quantity="one">%1$d series</item>
         <item quantity="other">%1$d series</item>
@@ -115,4 +119,6 @@
         <item quantity="one">%1$d audiobook</item>
         <item quantity="other">%1$d audiobooks</item>
     </plurals>
+    <string name="tracking_continue_hint_title">Pick up where you left off</string>
+    <string name="tracking_continue_hint">What you started stays here. One tap goes back to the exact point.</string>
 </resources>

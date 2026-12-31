@@ -54,7 +54,10 @@
     <string name="groups_unban">Desbanir</string>
     <string name="groups_unban_a11y">Desbanir %1$s</string>
     <string name="groups_channel_search">Buscar canais</string>
-    <string name="groups_selected_count">%1$d selecionados</string>
+    <plurals name="groups_selected_count">
+        <item quantity="one">%1$d selecionado</item>
+        <item quantity="other">%1$d selecionados</item>
+    </plurals>
     <string name="groups_channels_none">Nenhum canal encontrado</string>
     <string name="groups_media_links">Links de mídia</string>
     <string name="groups_media_links_hint">Marcar um coloca no grupo os membros que você segue</string>

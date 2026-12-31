@@ -1,24 +1,17 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.settings
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material3.ButtonGroupDefaults
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.Icon
+import androidx.compose.material.icons.outlined.PhoneAndroid
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.ToggleButton
-import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -29,15 +22,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.SettingsRes
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_device_no_limit
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_device_no_limit_text
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_device_route
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_panel_allowed
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_panel_another
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_panel_blocked
@@ -109,6 +101,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.TileInset
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.groupTile
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberInstalledExtensions
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberPref
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.translatorName
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.ai_languages
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.ai_privacy
@@ -131,13 +124,17 @@ internal fun TranslationPage(model: SettingsModel, page: String, back: () -> Uni
         back()
         if (hit.isNotEmpty()) focus.toResults()
     }
+    val onDevice = { open.value = InPlace.AI + AiPage.DEVICE.name + hit }
     when (AiPage.entries.first { it.name == page.removePrefix(InPlace.AI).removeSuffix(InPlace.AI_HIT) }) {
-        AiPage.PROVIDER -> TranslationProviderScreen(models.provider(), leave)
-        AiPage.FIRST_PROVIDER -> TranslationProviderScreen(models.provider(), leave, first = true)
+        AiPage.PROVIDER -> TranslationProviderScreen(models.provider(), leave, onDevice)
+        AiPage.FIRST_PROVIDER -> TranslationProviderScreen(models.provider(), leave, onDevice, first = true)
+        AiPage.DEVICE -> DeviceTranslationScreen(models.device()) { open.value = InPlace.AI + AiPage.PROVIDER.name + hit }
+        AiPage.FIRST_DEVICE -> DeviceTranslationScreen(models.device(), leave)
         AiPage.OPTIONS -> SubPage(stringResource(CoreRes.string.ai_what), leave) { TranslationOptions(model) { open.value = InPlace.AI + AiPage.SOURCES.name + hit } }
         AiPage.SOURCES -> SubPage(stringResource(SettingsRes.string.ai_panel_sources), { open.value = InPlace.AI + AiPage.OPTIONS.name + hit }) { SourceChoices(model) }
         AiPage.LANGUAGES -> SubPage(stringResource(CoreRes.string.ai_languages), leave) { TitlesLanguageSection(model, SettingsSection.TITLES) }
         AiPage.USAGE -> SubPage(stringResource(CoreRes.string.ai_usage), leave) { TranslationLimits(model, rememberHubState()) }
+        AiPage.VOICE -> VoiceTypingScreen(models.voice(), model.prefs, leave)
         AiPage.PRIVACY -> SubPage(stringResource(CoreRes.string.ai_privacy), leave) { TranslationPrivacy(models.hub()) }
     }
 }
@@ -148,24 +145,15 @@ private fun rememberHubState(): TranslationHubState {
     return state ?: TranslationHubState()
 }
 
-/** What to translate: the modes of titles and descriptions, then the sources with a choice of their own. */
+/** What to translate: who translates each kind of text and when, then the sources with a choice of their own. */
 @Composable
 private fun TranslationOptions(model: SettingsModel, onSources: () -> Unit) {
     val target = rememberTargetLanguage(model.prefs)
-    SettingsGroup {
-        SettingRow(
-            stringResource(SettingsRes.string.ai_panel_first),
-            if (target == null) stringResource(SettingsRes.string.ai_panel_first_original) else stringResource(SettingsRes.string.ai_panel_first_target, target),
-            leading = { Icon(Icons.Outlined.Check, null) },
-        )
+    Box(Modifier.padding(start = GroupInset, end = GroupInset, bottom = Spacing.sm)) {
+        val first = if (target == null) stringResource(SettingsRes.string.ai_panel_first_original) else stringResource(SettingsRes.string.ai_panel_first_target, target)
+        ProviderNotice(Icons.Outlined.Check, stringResource(SettingsRes.string.ai_panel_first), first)
     }
-    BoxWithConstraints {
-        val wide = maxWidth >= WIDE
-        SettingsGroup {
-            ModeRow(Setting.aiTitles, model.prefs, wide)
-            ModeRow(Setting.aiDescriptions, model.prefs, wide)
-        }
-    }
+    TranslationChoices(model.prefs, LocalTranslationModels.current.hub())
     val sources = rememberSourceModes(model).orEmpty()
     if (sources.isEmpty() && !model.hasTelegram) return
     val (own, following) = sources.partition { it.mode.value != AI_FOR_SOURCE_DEFAULT }
@@ -174,36 +162,6 @@ private fun TranslationOptions(model: SettingsModel, onSources: () -> Unit) {
         own.forEach { key(it.id) { SourceModeRow(it, SettingsRes.string.ai_panel_same) } }
         if (model.hasTelegram) SettingRow(stringResource(CoreRes.string.settings_section_telegram), stringResource(SettingsRes.string.ai_panel_telegram), enabled = false)
         if (sources.isNotEmpty()) NavRow(stringResource(SettingsRes.string.ai_panel_another), pluralStringResource(SettingsRes.plurals.ai_panel_follow, following.size, following.size), onSources)
-    }
-}
-
-/** A mode as one segmented choice: at the end of the row when it is [wide], else under it. */
-@Composable
-private fun ModeRow(setting: Setting, prefs: PrefStore, wide: Boolean) {
-    val mode = rememberPref(prefs, setting.prefOf<String>())
-    if (wide) {
-        SettingRow(setting) { ModeButtons(mode, Modifier.width(MODES_WIDTH)) }
-    } else {
-        SettingRow(setting, supporting = { ModeButtons(mode, Modifier.fillMaxWidth().padding(top = Spacing.sm)) })
-    }
-}
-
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-private fun ModeButtons(mode: PrefState<String>, modifier: Modifier) = Row(modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
-    AI_MODES.forEachIndexed { i, (value, label) ->
-        ToggleButton(
-            mode.value == value,
-            { mode.set(value) },
-            Modifier.weight(1f).semantics { role = Role.RadioButton },
-            shapes = when (i) {
-                0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-                AI_MODES.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
-                else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
-            },
-            colors = ToggleButtonDefaults.toggleButtonColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHighest, contentColor = MaterialTheme.colorScheme.onSurfaceVariant),
-            contentPadding = PaddingValues(Spacing.sm),
-        ) { Text(stringResource(label), textAlign = TextAlign.Center) }
     }
 }
 
@@ -244,7 +202,10 @@ private fun SourceChoices(model: SettingsModel) {
 /** Usage and limits: the requests of today, what limits them, and those of the last 30 days. */
 @Composable
 private fun TranslationLimits(model: SettingsModel, state: TranslationHubState) {
-    UsageToday(model.prefs, state.today)
+    if (!state.onlyHere || state.today > 0) UsageToday(model.prefs, state.today)
+    if (state.translating.any { it.device != null }) {
+        Box(Modifier.padding(horizontal = GroupInset, vertical = Spacing.sm)) { ProviderNotice(Icons.Outlined.PhoneAndroid, stringResource(SettingsRes.string.ai_device_no_limit), stringResource(SettingsRes.string.ai_device_no_limit_text)) }
+    }
     SectionHeader(stringResource(SettingsRes.string.ai_panel_limits), GroupInset)
     SettingsGroup {
         ChoiceRow(Setting.aiDailyLimit, model.prefs, DAILY_LIMITS.map { it to wholeNumber(it) })
@@ -304,7 +265,8 @@ private fun TranslationPrivacy(vm: TranslationHubViewModel) {
 /** Where the text of one [provider] goes; an outside service has the switch of its consent, which asks before it gives it. */
 @Composable
 private fun RouteRow(provider: SavedProvider, onAllow: (Boolean) -> Unit) {
-    val icon = @Composable { ProviderIcon(provider.external) }
+    val icon = @Composable { ProviderIcon(provider) }
+    if (provider.device != null) return SettingRow(translatorName(provider.id, provider.name), stringResource(SettingsRes.string.ai_device_route), leading = icon)
     if (!provider.external) return SettingRow(provider.name, stringResource(SettingsRes.string.ai_panel_network), leading = icon)
     var asking by remember { mutableStateOf(false) }
     val since = provider.allowedAtMillis
@@ -312,7 +274,7 @@ private fun RouteRow(provider: SavedProvider, onAllow: (Boolean) -> Unit) {
         stringResource(SettingsRes.string.ai_panel_blocked, provider.host)
     } else {
         val allowed = stringResource(SettingsRes.string.ai_panel_allowed, localizedDate(dayOf(since), TextLength.MEDIUM))
-        if (provider.inUse) allowed else stringResource(SettingsRes.string.ai_panel_idle, allowed)
+        if (provider.inUse || provider.assists) allowed else stringResource(SettingsRes.string.ai_panel_idle, allowed)
     }
     SwitchRow(provider.name, hint, checked = since != null, leading = icon) { if (it) asking = true else onAllow(false) }
     if (asking) {
@@ -353,7 +315,3 @@ private fun ClearSavedText(enabled: Boolean, onClear: () -> Unit) {
 
 private val DAILY_LIMITS = listOf("10", "50", "100", "200", "500", "1000")
 private val LENGTHS = listOf("500", "1000", "2000", "4000", "8000")
-
-/** From this width on the modes stand beside their title. */
-private val WIDE = 560.dp
-private val MODES_WIDTH = 340.dp

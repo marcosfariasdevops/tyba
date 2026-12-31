@@ -156,6 +156,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaGrid
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaLinkRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaViewing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Mosaic
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.NextReleaseLine
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.OnScrim
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.RemotePlaylistRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SearchSpec
@@ -279,7 +280,8 @@ fun ChannelScreen(route: ChannelRoute, onPlay: (PlayItem) -> Unit, onView: (Medi
     // why: DetailPage masks the page itself; a dialog opened over it has to mask the name too
     val gate = LocalContentGate.current
     val rating = gate.creatorRating(route.source, route.creatorId)
-    val blurred = gate.visibility(route.source, rating) == ContentVisibility.BLUR
+    val visibility = gate.visibility(route.source, rating)
+    val blurred = visibility == ContentVisibility.BLUR
     val nav = LocalShell.current.nav
     val uri = LocalUriHandler.current
     val prefs = koinInject<PrefStore>()
@@ -400,6 +402,10 @@ fun ChannelScreen(route: ChannelRoute, onPlay: (PlayItem) -> Unit, onView: (Medi
             }
         },
         { layout, _ ->
+            // why: the media keeps its own order of days, which a line of another kind would push down
+            state.next?.takeIf { find == null && !showsMedia && it.visibility == ContentVisibility.SHOW }?.let { expected ->
+                item(key = "next-release", span = { GridItemSpan(maxLineSpan) }, contentType = "note") { NextReleaseLine(expected, Modifier.padding(horizontal = layout.inset, vertical = Spacing.sm)) }
+            }
             when {
                 showsWorks -> channelWorks(worksView, layout)
                 showsMedia -> channelMedia(mediaView, layout)
@@ -469,6 +475,8 @@ fun ChannelScreen(route: ChannelRoute, onPlay: (PlayItem) -> Unit, onView: (Medi
         )
     }
 
+    // why: a channel the gate hides has nothing over it either, which would name it
+    if (visibility == ContentVisibility.HIDE) return
     if (state.linking && !blurred) AddToMediaLinkScreen(sub?.asMember() ?: ChannelRoute(route.source, route.creatorId, info?.name ?: route.name, avatar).asMember()) { viewModel.showLinking(false) }
     if (state.subscribing) {
         val creator = CreatorRef(route.creatorId, info?.name ?: route.name.orEmpty(), info?.avatar ?: route.avatar)

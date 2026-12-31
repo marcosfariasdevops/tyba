@@ -11,7 +11,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DeviceState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Grant
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Repo
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ChallengeKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionUsage
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionUsageRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.IndexEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.InstallResult
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.OtherLanguagesPref
@@ -69,7 +72,7 @@ internal data class RelayDevice(val id: String, val name: String)
 /**
  * What an open extension's page shows besides its manifest (docs/ui.md): the rate limit, the relay route and the devices it can take, the titles language
  * of the source, the comment switches, the values of the declared settings by key ([settings]) with the secrets that have one ([secrets]) and those just
- * entered that [secretStore] refused, with the reason ([refusedSecrets]), and the WebView session.
+ * entered that [secretStore] refused, with the reason ([refusedSecrets]), the WebView session, and what it used ([usage]) as it was at [nowMillis].
  */
 internal data class ExtensionPageUi(
     val rate: RateLimit = RateLimit.Auto,
@@ -86,6 +89,9 @@ internal data class ExtensionPageUi(
     val secretStore: SecretBackend? = null,
     val webView: WebViewSessionSummary = WebViewSessionSummary(),
     val webViewAvailable: Boolean = false,
+    /** Null until it is read. */
+    val usage: ExtensionUsage? = null,
+    val nowMillis: Long = 0,
 )
 
 /**
@@ -123,6 +129,8 @@ internal class ExtensionsViewModel(
     private val sync: SyncService,
     private val relay: SourceRelay,
     private val device: DeviceState,
+    private val usage: ExtensionUsageRepository,
+    private val clock: () -> Long,
 ) : ViewModel() {
     private val page = handle.getMutableStateFlow(PAGE, "")
     private val open = handle.getMutableStateFlow(OPEN, "")
@@ -187,8 +195,8 @@ internal class ExtensionsViewModel(
             combine(prefs.prefState(AiEnabledPref), prefs.prefState(sourceAiPref(id))) { on, own -> own.takeIf { on } },
         ) { c, d, m, w, ai -> Live(c, d, m[id], w, ai) }
         val available = device.webView?.available == true
-        return combine(stored, live, refusedSecrets) { s, l, refused ->
-            ExtensionPageUi(s.rate, s.relay, l.devices, l.moved, s.titlesOwn, l.ai, l.comments, s.settings, s.secrets, refused, prefs.secretStore, l.webView, available)
+        return combine(stored, live, refusedSecrets, usage.usage(id)) { s, l, refused, used ->
+            ExtensionPageUi(s.rate, s.relay, l.devices, l.moved, s.titlesOwn, l.ai, l.comments, s.settings, s.secrets, refused, prefs.secretStore, l.webView, available, used, clock())
         }
     }
 
@@ -211,9 +219,11 @@ internal class ExtensionsViewModel(
 
     suspend fun addOfficialRepo() = extensions.addOfficialRepo()
 
-    suspend fun install(repoUrl: String, entry: IndexEntry, approved: Set<String>): InstallResult = extensions.install(repoUrl, entry, approved)
+    /** Installs [entry]; [approved] is what the person agreed to after an earlier call asked for it. */
+    suspend fun install(repoUrl: String, entry: IndexEntry, approved: InstallResult.NeedsApproval?): InstallResult = extensions.install(repoUrl, entry, approved?.domains.orEmpty(), approved?.hiddenBrowser == true)
 
-    suspend fun installUnsigned(ext: UnsignedExtension, approved: Set<String>): InstallResult = extensions.installUnsigned(ext, approved)
+    /** Installs [ext] with what the person agreed to in [approved]. */
+    suspend fun installUnsigned(ext: UnsignedExtension, approved: InstallResult.NeedsApproval): InstallResult = extensions.installUnsigned(ext, approved.domains, approved.hiddenBrowser)
 
     suspend fun uninstall(id: String) = extensions.uninstall(id)
 
@@ -276,7 +286,7 @@ internal class ExtensionsViewModel(
     }
 
     /** Opens [id]'s sign-in WebView and waits for it to close; true when the session was kept, false when it was cancelled. */
-    suspend fun openWebView(id: String, url: String? = null): Boolean = !extensions.openInteractiveWebView(id, url).cancelled
+    suspend fun openWebView(id: String, url: String? = null, challenge: ChallengeKind? = null): Boolean = !extensions.openInteractiveWebView(id, url, challenge).cancelled
 
     suspend fun clearWebView(id: String) = extensions.clearWebViewSession(id)
 

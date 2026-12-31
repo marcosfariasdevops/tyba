@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.navigation3.runtime.NavKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerService
@@ -40,6 +41,9 @@ class Navigator(
 
     /** The section that the Library shows next, whatever it was left on; the Library takes it. */
     var libraryFocus by mutableStateOf<LibrarySection?>(null)
+
+    /** The follow whose next release the Feed's Upcoming shows next; the Feed takes it. */
+    var upcomingFocus by mutableStateOf<SubKey?>(null)
 
     /** The page of the translations that Settings opens next; Settings takes it. */
     var translationFocus by mutableStateOf<TranslationFocus?>(null)
@@ -112,6 +116,12 @@ class Navigator(
         collapsing { select(Destination.Library) }
     }
 
+    /** Shows the next release of [follow] in the Feed's Upcoming. */
+    fun openUpcoming(follow: SubKey) {
+        upcomingFocus = follow
+        collapsing { select(Destination.Feed) }
+    }
+
     /** What is over the pages now: the player, a reader or the media viewer; null while the pages show. */
     val cover: Overlay? get() = overlays.open
 
@@ -127,6 +137,7 @@ class Navigator(
     fun openTelegramChannels() = open(TelegramChannelsRoute, singleTop = true)
     fun openChannel(r: ChannelRoute) = open(r)
     fun openSeries(r: SeriesRoute) = open(r)
+    fun openFilm(r: FilmRoute) = open(r)
 
     /** A followed channel's page, or a followed series' (ADR 0019). */
     fun openSubscription(sub: Subscription) = if (sub.kind == SubscriptionKind.SERIES) openSeries(SeriesRoute(sub.source, sub.creatorId, sub.name, sub.avatar)) else openChannel(ChannelRoute(sub.source, sub.creatorId, sub.name, sub.avatar))

@@ -5,6 +5,7 @@ import com.fleeksoft.ksoup.nodes.Element
 import com.fleeksoft.ksoup.nodes.Node
 import com.fleeksoft.ksoup.nodes.TextNode
 import com.fleeksoft.ksoup.parser.Parser
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.TranscriptCue
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -203,6 +204,12 @@ private fun bcc(t: String): List<Cue> {
         val txt = (o["content"] as? JsonPrimitive)?.contentOrNull ?: return@mapNotNull null
         Cue((s * 1000).roundToLong(), (e * 1000).roundToLong(), esc(txt))
     }
+}
+
+/** WebVTT with [cues], which are plain text. */
+internal fun cuesToWebVtt(cues: List<TranscriptCue>): String = buildString {
+    append("WEBVTT\n\n")
+    for (c in cues) append(stamp(c.startMillis)).append(" --> ").append(stamp(c.endMillis.coerceAtLeast(c.startMillis + 1))).append('\n').append(esc(c.text)).append("\n\n")
 }
 
 /** WebVTT for a Podcasting 2.0 JSON transcript (`segments` of startTime, endTime, body, speaker); a missing endTime runs to the next start. Throws SubtitleConversionFailed when nothing parses. */

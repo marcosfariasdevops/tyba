@@ -16,6 +16,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramKeyPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramSessionPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerService
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.trackerAccountPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslatedField
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.translationKeyPref
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -37,7 +38,8 @@ class SecretKeysTest {
         LockSecretKindPref.key,
         // why: the hostname of the relay in use, not the account
         TunnelProviderCurrentPref.key,
-    )
+        // why: the id of who translates each kind of text, not its key, which is a setting of its own
+    ) + TranslatedField.entries.map { it.provider.key }
 
     @Test fun theSecretSettingsAreExactlyTheListedOnes() {
         for (p in AllPrefs) assertEquals(p.key in secret, isSecretKey(p.key), p.key)

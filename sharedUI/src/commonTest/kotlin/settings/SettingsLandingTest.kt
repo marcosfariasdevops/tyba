@@ -87,6 +87,7 @@ class SettingsLandingTest : UiTest() {
 
     private fun SettingsSlots.withUpdates(rows: @Composable () -> Unit) = SettingsSlots(
         readAbout = readAbout,
+        onShowIntroduction = onShowIntroduction,
         readerDefaults = readerDefaults,
         sources = sources,
         devices = devices,
@@ -177,7 +178,7 @@ class SettingsLandingTest : UiTest() {
             val rows = listOf(
                 Setting.devicesName, Setting.devicesSync, Setting.devicesPair, Setting.syncNow, Setting.syncPause, Setting.devicesCheck,
                 Setting.devicesNetworkWifi, Setting.devicesNetworkAdd, Setting.devicesNetworkVpn, Setting.dataAutoInterval, Setting.dataAutoKeep, Setting.hiddenChannelsTitle,
-                Setting.aiTitles, Setting.aiDescriptions,
+                Setting.aiTitles, Setting.aiDescriptions, Setting.aiComments, Setting.aiSubtitles,
             )
             // why: a machine with no network but loopback has no address to show
             val addresses = if (localNetwork().any { ':' !in it.address }) listOf(Setting.devicesAddresses) else emptyList()

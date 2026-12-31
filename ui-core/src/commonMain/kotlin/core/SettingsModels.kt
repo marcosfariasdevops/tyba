@@ -43,6 +43,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.ext_available_title
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.ext_installed_title
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.ext_manual_section
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.ext_repos_title
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.first_steps_title
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.gestures_title
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.health_title
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.history_title
@@ -200,6 +201,7 @@ enum class SettingsSection(val category: SettingsCategory, val title: StringReso
     AI(SettingsCategory.AI, CoreRes.string.ai_section),
     ARCHIVE(SettingsCategory.DOWNLOADS, CoreRes.string.downloads_section_archive),
     MANUAL(SettingsCategory.DOWNLOADS, CoreRes.string.downloads_section_manual),
+    DOWNLOAD_SUBTITLES(SettingsCategory.DOWNLOADS, CoreRes.string.player_subtitles),
     CHAPTERS(SettingsCategory.DOWNLOADS, CoreRes.string.dlset_chapters),
     LOCATION(SettingsCategory.DOWNLOADS, CoreRes.string.dlset_location),
     IMAGES(SettingsCategory.DOWNLOADS, CoreRes.string.appearance_images),
@@ -215,6 +217,7 @@ enum class SettingsSection(val category: SettingsCategory, val title: StringReso
     WIREGUARD(SettingsCategory.NETWORK, CoreRes.string.net_wireguard_title, SectionPage(hint = null)),
     APP_LOCK(SettingsCategory.PRIVACY, CoreRes.string.lock_section),
     SEARCH_PRIVACY(SettingsCategory.PRIVACY, CoreRes.string.privacy_search_section),
+    FIRST_STEPS(SettingsCategory.ABOUT, CoreRes.string.first_steps_title),
     ABOUT(SettingsCategory.ABOUT, CoreRes.string.about_title),
     ;
 

@@ -27,6 +27,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SyncRemoval
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Tables
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionUsageRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionUse
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Keys
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.manifest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseUnsignedExtension
@@ -35,6 +37,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.Retention
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.boolPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.storeWrites
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.decomposeNfd
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
@@ -544,6 +547,27 @@ class SyncStoreTest {
         assertEquals(listOf("good"), b.library.db.extensions().installedFrom("https://repo").map { it.id })
         assertEquals(1, r.rejected)
         assertEquals(code, b.library.db.extensions().installed("good")?.code)
+    }
+
+    @Test fun aPeersUpdateKeepsWhatTheExtensionUsedAndItsRemovalRemovesIt() = runBlocking<Unit> {
+        val keys = Keys()
+        val a = device("a")
+        val b = device("b")
+        suspend fun used(): Int = b.library.get<ExtensionUsageRepository>().usage("ext").first().hosts.size
+        a.library.db.extensions().insertRepos(listOf(Repo("https://repo", Base64.encode(keys.public))))
+        a.library.db.extensions().upsertInstalled(signedExtension(keys, "https://repo", "ext", "1.0.0"))
+        pull(b, a)
+        b.library.get<ExtensionUsageRepository>().record("ext", "example.org", setOf(ExtensionUse.HIDDEN_PAGE))
+        b.library.storeWrites.await()
+        assertEquals(1, used())
+        a.library.db.extensions().upsertInstalled(signedExtension(keys, "https://repo", "ext", "1.1.0"))
+        pull(b, a)
+        assertEquals("1.1.0", b.library.db.extensions().installed("ext")?.version)
+        assertEquals(1, used())
+        a.library.db.extensions().deleteInstalled("ext")
+        pull(b, a)
+        assertNull(b.library.db.extensions().installed("ext"))
+        assertEquals(0, used())
     }
 
     @Test fun aRowWhoseIdIsNotTheSignedManifestsIsRejected() = runBlocking<Unit> {

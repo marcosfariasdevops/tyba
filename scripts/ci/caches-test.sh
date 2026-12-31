@@ -63,6 +63,15 @@ cache() { printf '{"id":%s,"ref":"%s","key":"%s","created_at":"%s","size_in_byte
 } > "$tmp/all"
 expect "only old Gradle entries of refs that keep none are swept" "2 3 4 7" sweep
 
+sha=0123456789012345678901234567890123456789
+{
+    cache 1 refs/heads/dev "codeql-overlay-base-database-2-aa-python-2.1-$sha-1-1" 2026-01-01T00:00:00Z 10
+    cache 2 refs/heads/dev "codeql-overlay-base-database-2-aa-python-2.1-$sha-2-1" 2026-01-02T00:00:00Z 10
+    cache 3 refs/heads/dev "codeql-overlay-base-database-2-aa-go-2.1-$sha-1-1" 2026-01-01T00:00:00Z 10
+    cache 4 refs/heads/dev "codeql-dependencies-1-Linux-go" 2026-01-01T00:00:00Z 10
+} > "$tmp/all"
+expect "only superseded overlay-base databases go" "1" codeql
+
 # checked <ok|bad> <case> <text the output must hold> [CACHE_LIMIT_MB]
 checked() {
     if CACHE_LIMIT_MB=${4:-8000} sh scripts/ci/caches.sh check > "$tmp/out" 2>&1; then got=ok; else got=bad; fi

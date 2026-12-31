@@ -132,7 +132,7 @@ private fun QuickCard(pick: QuickPick, modifier: Modifier, playable: Boolean) {
         Row(Modifier.padding(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(56.dp).background(scheme.primaryContainer, MaterialTheme.shapes.medium), Alignment.Center) { Icon(pick.icon, null, tint = scheme.onPrimaryContainer) }
             Column(Modifier.weight(1f).padding(horizontal = Spacing.md)) {
-                Text(pick.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(pick.title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(pick.line, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             if (playable) IconActionTonal(Icons.Default.PlayArrow, stringResource(Res.string.library_play_named, pick.title), pick.onPlay)

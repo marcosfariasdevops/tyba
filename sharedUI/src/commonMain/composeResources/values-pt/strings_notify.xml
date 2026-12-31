@@ -57,4 +57,20 @@
     <string name="notify_ios_blocked">O iOS não permite, então nenhum aviso aparece. A atualização e os Pendentes seguem sem eles.</string>
     <string name="refresh_ios_decides">O iOS decide quando o Tyba pode verificar, em geral por quanto você o abre, então uma novidade pode chegar depois do que você definiu aqui</string>
     <string name="refresh_ios_off">O iOS não deixa o Tyba atualizar em segundo plano, então ele não verifica nada ali. Com o app aberto, a atualização continua.</string>
+    <string name="notify_ask_allow">Permitir notificações</string>
+    <string name="notify_ask_later">Agora não</string>
+    <string name="notify_ask_uploads_title">Avisar quando sair algo novo?</string>
+    <string name="notify_ask_uploads_with">Com as notificações, o Tyba avisa quando o que você segue publica.</string>
+    <string name="notify_ask_uploads_without">Sem elas, tudo continua chegando a Recentes e Pendentes.</string>
+    <string name="notify_ask_download_title">Acompanhar o download?</string>
+    <string name="notify_ask_download_with">Com as notificações, você vê o progresso e sabe quando terminou, mesmo fora do app.</string>
+    <string name="notify_ask_download_without">Sem elas, o download continua do mesmo jeito.</string>
+    <string name="notify_ask_sync_title">Avisar enquanto sincroniza?</string>
+    <string name="notify_ask_sync_with">O Android mostra um aviso enquanto o Tyba sincroniza com o app fechado.</string>
+    <string name="notify_ask_sync_without">Sem ele, a sincronização continua, só que sem aviso.</string>
+    <string name="notify_refused_uploads">Seguindo sem notificações</string>
+    <string name="notify_refused_download">Baixando sem notificações</string>
+    <string name="notify_refused_sync">Sincronizando sem notificações</string>
+    <string name="notify_system_allow">Permitir</string>
+    <string name="notify_system_missing">Não permitidas. Os novos envios, os downloads e a sincronização continuam, só que sem aviso.</string>
 </resources>

@@ -134,6 +134,7 @@ public class WrongBackupPassword(cause: Throwable? = null) : BackupRejected("Wro
     val tags: String? = null,
     // why: a backup from before the setting counts as on, whatever this device has
     val showInInbox: Boolean = true,
+    val showInUpcoming: Boolean = true,
 )
 
 @Serializable internal data class BGroup(
@@ -472,19 +473,28 @@ internal fun BEntryPlace.toEntity() = PlacedEntry(source, itemId, seriesId, sect
     val ackOrigin: InboxAckOrigin? = null,
 )
 
-/** An installed extension, never its code (ADR 0008): restore installs it again from [repoUrl]; [domains] are the ones the user approved. */
-@Serializable internal data class BExtension(val id: String, val repoUrl: String, val name: String, val version: String, val domains: List<String> = emptyList())
+/** An installed extension, never its code (ADR 0008): restore installs it again from [repoUrl]; [domains] and [hiddenBrowser] are what the user approved. */
+@Serializable
+internal data class BExtension(
+    val id: String,
+    val repoUrl: String,
+    val name: String,
+    val version: String,
+    val domains: List<String> = emptyList(),
+    /** Null in a backup made before it was written. */
+    val hiddenBrowser: Boolean? = null,
+)
 
 @Serializable internal data class BStored(val extensionId: String, val key: String, val value: String)
 
-internal fun Subscription.toWire() = BSub(source = source, creatorId = creatorId, name = name, url = url, avatar = avatar, addedAtMillis = addedAtMillis, alwaysArchiveSinceMillis = alwaysArchiveSinceMillis, category = category, notify = notify != NotifyMode.NEVER, notifyMode = notify.name, kind = kind.name, uploadGapMillis = uploadGapMillis, family = family, description = description, tags = tags, showInInbox = showInInbox)
+internal fun Subscription.toWire() = BSub(source = source, creatorId = creatorId, name = name, url = url, avatar = avatar, addedAtMillis = addedAtMillis, alwaysArchiveSinceMillis = alwaysArchiveSinceMillis, category = category, notify = notify != NotifyMode.NEVER, notifyMode = notify.name, kind = kind.name, uploadGapMillis = uploadGapMillis, family = family, description = description, tags = tags, showInInbox = showInInbox, showInUpcoming = showInUpcoming)
 
 /** [local] is the same subscription on this device: what the backup lacks, or never carries (the last refresh), is kept from it. */
 internal fun BSub.toEntity(local: Subscription? = null) = Subscription(
     source = source, creatorId = creatorId, name = name, url = url, avatar = avatar, addedAtMillis = addedAtMillis, alwaysArchiveSinceMillis = alwaysArchiveSinceMillis, category = category, notify = notifyMode?.let { n -> NotifyMode.entries.firstOrNull { it.name == n } } ?: if (notify) NotifyMode.DEFAULT else NotifyMode.NEVER, kind = SubscriptionKind.entries.firstOrNull { it.name == kind } ?: SubscriptionKind.CHANNEL,
     lastRefreshMillis = local?.lastRefreshMillis, lastError = local?.lastError,
     uploadGapMillis = uploadGapMillis ?: local?.uploadGapMillis, family = family ?: local?.family, description = description ?: local?.description, tags = tags ?: local?.tags.orEmpty(),
-    showInInbox = showInInbox,
+    showInInbox = showInInbox, showInUpcoming = showInUpcoming, ongoing = local?.ongoing,
 )
 
 internal fun Group.toWire(members: List<GroupMember>, bans: List<GroupBan> = emptyList(), excludes: List<String> = emptyList(), mediaLinks: List<Int> = emptyList()) = BGroup(

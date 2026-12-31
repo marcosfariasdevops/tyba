@@ -85,4 +85,18 @@
     <string name="downloads_status_failed">Failed</string>
     <string name="downloads_sort_recent">Recently added</string>
     <string name="downloads_sort_size">Size</string>
+    <string name="downloads_subtitles">Download subtitles</string>
+    <string name="downloads_subtitles_fetch">Download %1$d</string>
+    <string name="downloads_subtitles_kept">Downloaded</string>
+    <string name="downloads_subtitles_offered">Also in the source</string>
+    <string name="downloads_subtitles_original">Original</string>
+    <string name="downloads_subtitles_auto">Automatic</string>
+    <string name="downloads_subtitles_searching">Looking for subtitles…</string>
+    <string name="downloads_subtitles_none">The source has no other subtitles.</string>
+    <string name="downloads_subtitles_nothing">None of the chosen subtitles could be downloaded.</string>
+    <string name="downloads_subtitles_failed">Could not get the subtitles: %1$s</string>
+    <plurals name="downloads_subtitles_saved">
+        <item quantity="one">%1$d subtitle downloaded</item>
+        <item quantity="other">%1$d subtitles downloaded</item>
+    </plurals>
 </resources>

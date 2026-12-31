@@ -16,7 +16,9 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_chapters
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_connection
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_dearrow
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_distractions
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_download_subtitles
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_feed
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_first_steps
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_gestures
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_health
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_history
@@ -106,6 +108,7 @@ val SettingsSection.words: StringResource
         SettingsSection.ANISKIP -> CoreRes.string.settings_words_aniskip
         SettingsSection.ARCHIVE -> CoreRes.string.settings_words_archive
         SettingsSection.MANUAL -> CoreRes.string.settings_words_manual
+        SettingsSection.DOWNLOAD_SUBTITLES -> CoreRes.string.settings_words_download_subtitles
         SettingsSection.CHAPTERS -> CoreRes.string.settings_words_chapters
         SettingsSection.LOCATION -> CoreRes.string.settings_words_location
         SettingsSection.IMAGES -> CoreRes.string.settings_words_images
@@ -121,5 +124,6 @@ val SettingsSection.words: StringResource
         SettingsSection.WIREGUARD -> CoreRes.string.settings_words_wireguard
         SettingsSection.APP_LOCK -> CoreRes.string.settings_words_app_lock
         SettingsSection.SEARCH_PRIVACY -> CoreRes.string.settings_words_search_privacy
+        SettingsSection.FIRST_STEPS -> CoreRes.string.settings_words_first_steps
         SettingsSection.ABOUT -> CoreRes.string.settings_words_about
     }

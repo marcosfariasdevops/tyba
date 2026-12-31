@@ -88,6 +88,9 @@
     <plurals name="tracking_count_works">
         <item quantity="other">%1$d 部作品</item>
     </plurals>
+    <plurals name="tracking_count_films">
+        <item quantity="other">%1$d 部电影</item>
+    </plurals>
     <plurals name="tracking_count_series">
         <item quantity="other">%1$d 部剧集</item>
     </plurals>
@@ -103,4 +106,6 @@
     <plurals name="tracking_count_audiobooks">
         <item quantity="other">%1$d 部有声书</item>
     </plurals>
+    <string name="tracking_continue_hint_title">从上次的位置继续</string>
+    <string name="tracking_continue_hint">你开始看的内容都在这里，点一下即可回到原处。</string>
 </resources>

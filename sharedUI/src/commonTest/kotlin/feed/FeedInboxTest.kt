@@ -567,9 +567,9 @@ class FeedInboxTest : UiTest() {
         waitUntilAtLeastOneExists(isFocused() and hasAnyAncestor(hasTestTag("feed-inbox-list")))
     }
 
-    @Test fun anInboxWithNothingFollowedLeadsToSubscriptions() = runComposeUiTest {
+    @Test fun anInboxWithNothingFollowedOffersANextStep() = runComposeUiTest {
         openInbox(library(), "feed-mode-inbox")
-        waitUntilAtLeastOneExists(hasText("Go to Subscriptions"))
+        waitUntilAtLeastOneExists(hasText("Import subscriptions"))
         onNodeWithText("All caught up").assertDoesNotExist()
     }
 

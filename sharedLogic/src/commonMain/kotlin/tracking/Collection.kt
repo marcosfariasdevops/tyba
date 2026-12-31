@@ -17,8 +17,8 @@ public enum class TrackSort { UPDATED, TITLE, SCORE, ADDED }
 
 // why: a saved work is a whole series, so its videos and lives are the Series family; only a film is a single video
 
-/** The media family of a saved work, named as the Feed names it. */
-public val TrackedWork.family: FeedKind get() = type.feedKind(series = !isFilm)
+/** The media family of a saved work, named as the Feed names it, films aside. */
+public val TrackedWork.family: FeedKind get() = if (isFilm) FeedKind.FILMS else type.feedKind(series = true)
 
 /** These works in the order of [sort]; [TrackSort.UPDATED] keeps the order they come in, and works that tie keep it too. */
 public fun List<TrackedWork>.inOrder(sort: TrackSort): List<TrackedWork> = when (sort) {

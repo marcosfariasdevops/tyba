@@ -1,0 +1,28 @@
+<resources>
+    <string name="voice_languages">Languages</string>
+    <string name="voice_add">Add languages</string>
+    <string name="voice_app_language">The app’s language</string>
+    <string name="voice_start_in">Start in</string>
+    <string name="voice_fields">Text fields</string>
+    <string name="voice_on">On</string>
+    <string name="voice_progress">%1$s of %2$s MB</string>
+    <string name="voice_cancel">Cancel %1$s</string>
+    <string name="voice_remove">Remove %1$s</string>
+    <string name="voice_remove_ask">Remove %1$s?</string>
+    <string name="voice_remove_text">It frees %1$s. You can download it again.</string>
+    <string name="voice_import">Import from files</string>
+    <string name="voice_import_hint">Pick the files you saved from the Tyba releases page</string>
+    <string name="voice_importing">Checking the files</string>
+    <string name="voice_import_mismatch">That file is not one of these languages</string>
+    <string name="voice_import_mismatch_text">It was not kept. Pick the file as it is on the Tyba releases page, still packed.</string>
+    <string name="voice_import_storage_text">Check that this device has room for them.</string>
+    <string name="voice_import_unread">The file could not be read</string>
+    <string name="voice_import_unread_text">Pick it again.</string>
+    <string name="voice_gap_title">One more file is needed</string>
+    <string name="voice_gap_detector">Also import %1$s, which every language needs.</string>
+    <string name="voice_gap_language">%1$s is here. Now import the file of a language.</string>
+    <plurals name="voice_add_hint">
+        <item quantity="one">%1$d available, %2$s to %3$s MB per group</item>
+        <item quantity="other">%1$d available, %2$s to %3$s MB per group</item>
+    </plurals>
+</resources>

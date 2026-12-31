@@ -20,6 +20,7 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -177,6 +178,35 @@ class BrowseHomeTest : UiTest() {
         feed.value = FeedState(listOf(series("v", ContentType.VIDEO), SourcedItem("a", Item("m", ContentType.VIDEO, "Film", "https://x/m"))), loading = false)
         waitForIdle()
         assertEquals(1, badges())
+    }
+
+    private fun video(id: String, kind: ItemKind = ItemKind.MEDIA) = SourcedItem("a", Item(id, ContentType.VIDEO, "Title $id", "https://x/$id", durationSeconds = 5_340, publishedAtMillis = 1_640_995_200_000, kind = kind))
+
+    private fun ComposeUiTest.covers() = onAllNodesWithTag("card-thumb", useUnmergedTree = true).fetchSemanticsNodes().map { it.boundsInRoot }
+
+    private fun ComposeUiTest.filmBadges() = onAllNodesWithText("Film", useUnmergedTree = true).fetchSemanticsNodes().size
+
+    @Test fun aShelfOfFilmsNeedsNoLabelUntilAnythingElseJoinsThem() = runComposeUiTest(800, 800) {
+        val films = listOf(video("f1", ItemKind.WORK), video("f2", ItemKind.WORK))
+        val feed = MutableStateFlow(FeedState(films, loading = false))
+        setContent { TestHost(testGraph()) { Shelf(feedView(feed), ShelfPin("a", "s0"), shelfEnv(800.dp) {}, {}) } }
+        assertEquals(0, filmBadges())
+        // why: a release date is a day and not a moment, so the first of January is of its own year in every time zone
+        onNode(hasContentDescription("Title f1, 2022 · 1 h 29 min, Film")).assertExists()
+        feed.value = FeedState(films + series("v", ContentType.VIDEO), loading = false)
+        waitForIdle()
+        assertEquals(2, filmBadges())
+        assertEquals(1, badges())
+        assertEquals(1, covers().map { it.width }.distinct().size, "films and series have one size")
+    }
+
+    @Test fun aCoverAmongVideosIsAsWideAsOnAShelfOfCovers() = runComposeUiTest(1200, 900) {
+        val feed = MutableStateFlow(FeedState(listOf(video("a"), video("f", ItemKind.WORK), video("b")), loading = false))
+        setContent { TestHost(testGraph(), shell = testShell(rail = true)) { Shelf(feedView(feed), ShelfPin("a", "s0"), shelfEnv(1200.dp) {}, {}) } }
+        val (first, film, last) = covers()
+        assertEquals(first.width, last.width)
+        assertTrue(film.width < first.width / 1.5f, "a cover ${film.width} wide beside a video of ${first.width}")
+        assertEquals(1.5f, film.height / film.width, 0.02f)
     }
 
     @Test fun aListShelfLeavesTheSeriesBadgeOffComicsToo() = runComposeUiTest(400, 800) {

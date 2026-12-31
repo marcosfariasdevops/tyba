@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -44,6 +43,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TileInset
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TrailingIcon
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.VoiceTextField
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.groupTile
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.landsOn
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.masked
@@ -68,13 +68,14 @@ fun HiddenWordsSettings(model: SettingsModel) {
     var invalid by remember { mutableStateOf(false) }
     SettingNote(stringResource(CoreRes.string.hidden_words_title) + ": " + stringResource(CoreRes.string.hidden_words_hint), Modifier.landsOn(Setting.hiddenWordsTitle))
     Column(Modifier.groupTile().fillMaxWidth().padding(horizontal = TileInset, vertical = Spacing.md).testTag("hidden-words-form"), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-        OutlinedTextField(
+        VoiceTextField(
             value = text,
             onValueChange = {
                 text = it
                 invalid = false
             },
-            modifier = Modifier.fillMaxWidth().testTag("hidden-word-field"),
+            modifier = Modifier.fillMaxWidth(),
+            fieldModifier = Modifier.testTag("hidden-word-field"),
             singleLine = true,
             label = { Text(stringResource(SettingsRes.string.hidden_words_field)) },
             isError = invalid,

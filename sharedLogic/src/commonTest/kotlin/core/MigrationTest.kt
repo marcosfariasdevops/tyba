@@ -30,6 +30,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PinnedThumbnail
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PlaylistFolder
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PlaylistFolderMember
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.RefreshLease
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ReleaseDate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.StoredThumbnail
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TextVariant
@@ -946,5 +947,49 @@ class MigrationTest {
             db.close()
             file.deleteQuietly()
         }
+    }
+
+    @Test fun v60To61SeedsTheReleaseDatesOfWhatTheFeedHolds() = runBlocking<Unit> {
+        val file = fileAt(60) {
+            execSQL("INSERT INTO subscriptions (source, creatorId, name, url, addedAtMillis) VALUES ('m', 's', 'S', 'u', 1)")
+            val day = 86_400_000L
+            for (n in 1..30) {
+                execSQL(
+                    "INSERT INTO feed_items (source, itemId, creatorId, creatorName, type, title, url, publishedAtMillis, fetchedAtMillis, episode) " +
+                        "VALUES ('m', 'c$n', 's', 'S', 'COMIC', 'Ch $n', 'u', ${n * day}, 1, '{\"seriesId\":\"s\",\"section\":2,\"number\":$n.0}')",
+                )
+            }
+            execSQL("INSERT INTO feed_items (source, itemId, creatorId, creatorName, type, title, url, publishedAtMillis, fetchedAtMillis) VALUES ('m', 'undated', 's', 'S', 'COMIC', 'X', 'u', NULL, 1)")
+        }
+        val db = Room.databaseBuilder<TybaDatabase>(file.toString()).tyba()
+        try {
+            val dates = db.releaseDates().of("m", "s").sortedBy { it.publishedAtMillis }
+            assertEquals((7..30).map { "c$it" }, dates.map { it.itemId })
+            assertEquals(ReleaseDate("m", "s", "c30", 30 * 86_400_000L, 30.0, 2), dates.last())
+            val sub = assertNotNull(db.subscriptions().get("m", "s"))
+            assertTrue(sub.showInUpcoming)
+            assertNull(sub.ongoing)
+        } finally {
+            db.close()
+            file.deleteQuietly()
+        }
+    }
+
+    @Test fun v61To62AddsTheUsageOfExtensionsAndKeepsTheInstalledOnes() = runBlocking<Unit> {
+        val file = fileAt(61) {
+            execSQL("INSERT INTO repos (url, publicKey, addedAtMillis) VALUES ('r', 'k', 1)")
+            execSQL("INSERT INTO extensions (id, repoUrl, name, version, manifest, code, signature, installedAtMillis) VALUES ('e', 'r', 'E', '1.0.0', '{}', 'code', 's', 1)")
+            execSQL("INSERT INTO extension_store (extensionId, `key`, value) VALUES ('e', 'k', 'v')")
+        }
+        val db = Room.databaseBuilder<TybaDatabase>(file.toString()).tyba()
+        try {
+            assertEquals("code", db.extensions().installed("e")?.code)
+            assertEquals(listOf("k"), db.extensions().storeKeys("e"))
+        } finally {
+            db.close()
+        }
+        assertEquals(emptyList(), rowsAt(file, "SELECT * FROM extension_usage"))
+        assertEquals(listOf("extensionId", "day", "kind", "host"), rowsAt(file, "SELECT name FROM pragma_table_info('extension_usage') WHERE pk > 0 ORDER BY pk").map { it.single() })
+        file.deleteQuietly()
     }
 }

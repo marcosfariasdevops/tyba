@@ -1,3 +1,5 @@
 <resources>
     <string name="film_remove_body">Its status, score, dates, lists and notes go. Its history does not change.</string>
+    <string name="film_failed">Could not load the film: %1$s</string>
+    <string name="film_similar">Similar</string>
 </resources>

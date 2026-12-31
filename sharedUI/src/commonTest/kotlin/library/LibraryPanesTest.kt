@@ -152,7 +152,7 @@ class LibraryPanesTest : UiTest() {
     private fun androidx.compose.ui.test.ComposeUiTest.rows() = onAllNodes(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton) and hasAnyAncestor(hasTestTag("library-list-pane")))
         .fetchSemanticsNodes().map { it.boundsInRoot }
 
-    @Test fun aSectionIsAFullTouchTargetThatEndsBeforeTheHandle() = runComposeUiTest(1300, 1100) {
+    @Test fun aSectionIsAFullTouchTargetThatEndsBeforeTheHandle() = runComposeUiTest(1300, 1200) {
         sections(wide = true)
         waitForIdle()
         val rows = rows()
@@ -162,11 +162,11 @@ class LibraryPanesTest : UiTest() {
         assertTrue(rows.all { it.right <= handle.center.x - 24f }, "$rows reach under $handle")
     }
 
-    @Test fun withAMouseEverySectionIsInTheList() = runComposeUiTest(1176, 1100) {
+    @Test fun withAMouseEverySectionIsInTheList() = runComposeUiTest(1176, 1200) {
         setContent { TestHost(testGraph(), shell = testShell(rail = true, large = true), desktop = true) { LibraryScreen(onPlay = {}, onPlayFrom = { _, _ -> }, onShowPlayer = {}) } }
         waitForIdle()
         val rows = rows()
-        assertEquals(16, rows.size)
+        assertEquals(17, rows.size)
         assertTrue(rows.all { it.height >= 56f }, "$rows")
         val handle = onNodeWithTag("library-pane-handle").fetchSemanticsNode().boundsInRoot
         assertEquals(24f, handle.width)

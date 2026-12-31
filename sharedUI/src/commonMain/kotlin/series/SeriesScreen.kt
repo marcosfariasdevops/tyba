@@ -92,6 +92,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalNotices
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalPageTitles
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.NextReleaseLine
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PageTitles
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SelectionActions
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SeriesItemsUi
@@ -223,6 +224,7 @@ internal fun SeriesScreen(
     )
     // why: who asks for the title of a work wants its list too, where titles are translated on demand
     var asked by rememberSaveable(route) { mutableStateOf(false) }
+    var askedFrom by rememberSaveable(route) { mutableStateOf<String?>(null) }
     val scale = settings.scale
     val items = SeriesItemsUi(state.items.statuses, viewModel.menu, viewModel::sfwOff, state.items.covers, viewModel::setOwnCover)
     val sourcesPage = rememberSeriesSources(route)
@@ -295,7 +297,11 @@ internal fun SeriesScreen(
             state,
             body,
             titleLanguage,
-            SeriesTexts(texts) { asked = true },
+            SeriesTexts(texts) { from ->
+                asked = true
+                // why: a title asked for again has its language already, and the list still goes by the one the person named
+                askedFrom = from ?: askedFrom
+            },
             SeriesDetailEvents(
                 play = onPlay,
                 carryOn = carryOn.takeUnless { carryingOn.busy },
@@ -329,6 +335,9 @@ internal fun SeriesScreen(
             }
             if (works.works?.incomplete == true) {
                 item(key = "works-notice", span = { GridItemSpan(maxLineSpan) }, contentType = "note") { WorksNotice(works, viewModel::readOlder, series?.type, wide = layout.width.wideNotice, Modifier.padding(horizontal = layout.inset, vertical = Spacing.sm)) }
+            }
+            state.next?.takeIf { it.visibility == ContentVisibility.SHOW }?.let { expected ->
+                item(key = "next-release", span = { GridItemSpan(maxLineSpan) }, contentType = "note") { NextReleaseLine(expected, Modifier.padding(horizontal = layout.inset, vertical = Spacing.sm)) }
             }
             if (isLocal && !hasCopy) {
                 item(key = "not-here", span = { GridItemSpan(maxLineSpan) }, contentType = "empty") {
@@ -368,7 +377,7 @@ internal fun SeriesScreen(
             sections = sections,
             loading = body.loadingEntries && !filesUnknown,
         )
-        CompositionLocalProvider(LocalPageTitles provides PageTitles(original = texts.title?.state?.original == true, asked = asked)) {
+        CompositionLocalProvider(LocalPageTitles provides PageTitles(original = texts.title?.state?.original == true, asked = asked, from = askedFrom)) {
             DetailPage(
                 detail,
                 "series",
@@ -399,6 +408,8 @@ internal fun SeriesScreen(
         }
     }
 
+    // why: a series the gate hides has nothing over it either, which would name it
+    if (state.visibility(route.source) == ContentVisibility.HIDE) return
     VolumeDialogs(viewModel.volumeEvents, body, volumeDialog) { volumeDialog = it }
     val blurred = state.blurred(route.source)
     SeriesSourcesDialogs(sourcesPage, state, body, viewModel.work, sources?.takeIf { state.shows(SeriesDialog.SOURCES) && !blurred }, { viewModel.hide(SeriesDialog.SOURCES) }, onPlay)

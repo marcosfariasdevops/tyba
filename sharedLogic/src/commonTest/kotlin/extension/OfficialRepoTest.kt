@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.BRepo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Repo
@@ -13,12 +14,15 @@ import kotlinx.serialization.encodeToString
 import kotlin.io.encoding.Base64
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 private const val OLD_URL = "https://marcosfariasdev.gitlab.io/tyba-official-extensions/index.json"
+
+private const val BUNDLE = "globalThis.extension = {};"
 
 class OfficialRepoTest {
     private fun serving(key: String): TestGraph = testGraph(
@@ -103,5 +107,96 @@ class OfficialRepoTest {
         l.extensions.removeRepo(OFFICIAL_REPO_URL)
         val offered = compareRepos(l.db, listOf(BRepo(OFFICIAL_REPO_URL, OFFICIAL_REPO_KEY)))
         assertEquals(listOf(RepoRestore.NEW), offered.map { it.status })
+    }
+
+    private val shown = setOf("example.org", "example.net")
+
+    @Test fun aTapApprovesTheDomainsShownOnlyInTheRepoWithTheBuiltInKey() {
+        val official = Repo(OFFICIAL_REPO_URL, OFFICIAL_REPO_KEY)
+        assertEquals(shown, approvedByTap(official, null, shown))
+        assertTrue(approvedByTap(Repo(OFFICIAL_REPO_URL, otherKey()), null, shown).isEmpty(), "the address alone")
+        assertTrue(approvedByTap(Repo("https://repo.test/index.json", OFFICIAL_REPO_KEY), null, shown).isEmpty(), "a copy elsewhere")
+        assertTrue(approvedByTap(Repo(OFFICIAL_REPO_URL, "not a key"), null, shown).isEmpty(), "a key that does not decode")
+    }
+
+    @Test fun aTapDoesNotApproveTheHiddenBrowser() {
+        val m = manifest().let { it.copy(capabilities = it.capabilities + Capability.WEBVIEW) }
+        val approved = approvedByTap(Repo(OFFICIAL_REPO_URL, OFFICIAL_REPO_KEY), null, m.domains.toSet())
+        assertEquals(InstallResult.NeedsApproval(m, m.domains.toSet(), hiddenBrowser = true, isUpdate = false), checkInstall(null, m, OFFICIAL_REPO_URL, approved))
+    }
+
+    @Test fun aTapNeverApprovesTheDomainsOfAnUpdate() {
+        val installed = InstalledExtension("test.ext", OFFICIAL_REPO_URL, "Test", "1.0.0", "{}", "", "sig")
+        assertTrue(approvedByTap(Repo(OFFICIAL_REPO_URL, OFFICIAL_REPO_KEY), installed, shown).isEmpty())
+    }
+
+    /** A repo at the official address that offers [manifests], with a bundle signed by [keys]. */
+    private fun offering(keys: Keys, publicKey: String, vararg manifests: Pair<String, String>): TestGraph = testGraph(
+        HttpClient(
+            MockEngine { req ->
+                val path = req.url.encodedPath.substringAfter("/tyba-official-extensions/")
+                val entries = manifests.map { (id, json) -> IndexEntry(id, "Name of $id", "1.0.0", "$id/manifest.json", "$id/index.js", keys.sign(json.encodeToByteArray(), BUNDLE.encodeToByteArray())) }
+                when {
+                    path == "index.json" -> respond(lenientJson.encodeToString(RepoIndex(publicKey, entries)))
+                    path.endsWith("/index.js") -> respond(BUNDLE)
+                    else -> respond(manifests.first { it.first == path.substringBefore('/') }.second)
+                }
+            },
+        ),
+    )
+
+    private fun json(id: String, minApi: String = "2.0.0") = lenientJson.encodeToString(manifest(minApi = minApi).copy(id = id))
+
+    @Test fun offersCarryTheManifestOfEachExtension() = runBlocking {
+        val l = offering(Keys(), OFFICIAL_REPO_KEY, "one" to json("one"), "two" to json("two"))
+        l.extensions.seedOfficialRepo()
+        val offers = l.extensions.officialOffers()
+        assertEquals(listOf("one", "two"), offers.offers.map { it.entry.id })
+        assertEquals(listOf("example.org"), offers.offers.first().manifest.domains)
+        assertEquals(0, offers.unread)
+    }
+
+    @Test fun aManifestThatIsBrokenTooNewOrOfAnotherExtensionIsCountedNotOffered() = runBlocking {
+        val l = offering(Keys(), OFFICIAL_REPO_KEY, "one" to json("one"), "broken" to "{", "newer" to json("newer", minApi = "99.0.0"), "other" to json("one"))
+        l.extensions.seedOfficialRepo()
+        val offers = l.extensions.officialOffers()
+        assertEquals(listOf("one"), offers.offers.map { it.entry.id })
+        assertEquals(3, offers.unread)
+    }
+
+    @Test fun aRepoThatPresentsAnotherKeyOffersNothing() = runBlocking<Unit> {
+        val l = offering(Keys(), otherKey(), "one" to json("one"))
+        assertFailsWith<ExtensionRejected> { l.extensions.officialOffers() }
+        l.extensions.seedOfficialRepo()
+        assertFailsWith<ExtensionRejected> { l.extensions.officialOffers() }
+    }
+
+    @Test fun anotherKeyPinnedForTheOfficialAddressStillAsksToApproveDomains() = runBlocking {
+        val keys = Keys()
+        val public = Base64.encode(keys.public)
+        val l = offering(keys, public, "test.ext" to json("test.ext"))
+        l.db.extensions().insertRepos(listOf(Repo(OFFICIAL_REPO_URL, public)))
+        assertFailsWith<ExtensionRejected> { l.extensions.officialOffers() }
+        val entry = l.extensions.previewRepo(OFFICIAL_REPO_URL).index.extensions.single()
+        assertEquals(InstallResult.NeedsApproval(manifest().copy(id = "test.ext"), setOf("example.org"), hiddenBrowser = false, isUpdate = false), l.extensions.installOfficial(entry, setOf("example.org")))
+        assertNull(l.db.extensions().installed("test.ext"))
+    }
+
+    @Test fun installingFromTheOfficialRepoStillChecksTheSignature() = runBlocking<Unit> {
+        val l = offering(Keys(), OFFICIAL_REPO_KEY, "test.ext" to json("test.ext"))
+        l.extensions.seedOfficialRepo()
+        val entry = l.extensions.officialOffers().offers.single().entry
+        assertFailsWith<ExtensionRejected> { l.extensions.installOfficial(entry, setOf("example.org")) }
+        assertNull(l.db.extensions().installed("test.ext"))
+    }
+
+    @Test fun aSignedManifestOfAnotherExtensionIsRefused() = runBlocking<Unit> {
+        val keys = Keys()
+        val public = Base64.encode(keys.public)
+        val l = offering(keys, public, "named" to json("test.ext"))
+        l.db.extensions().insertRepos(listOf(Repo(OFFICIAL_REPO_URL, public)))
+        val entry = l.extensions.previewRepo(OFFICIAL_REPO_URL).index.extensions.single()
+        assertFailsWith<ExtensionRejected> { l.extensions.installOfficial(entry, setOf("example.org")) }
+        assertNull(l.db.extensions().installed("test.ext"))
     }
 }

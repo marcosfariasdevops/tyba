@@ -34,8 +34,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.ArchiveRule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.ArchiveRulesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadLocationPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadQualityPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadSubtitleLanguagesPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadSubtitlesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.RemovedDownload
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.RemovedDownloadsPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.SubtitleKeep
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ImageQuality
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.RateLimit
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.extensionSettingPref
@@ -59,6 +62,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelRelaysPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelServer
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelServersPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.WindscribeAccount
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.onboarding.Hint
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.onboarding.HintsSeenPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.AudioQuality
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.KeyCombo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Keymap
@@ -94,6 +99,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.trackerClientIdPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.trackerPushedPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.FilmFacts
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.ListMark
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NotificationAskedPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NotificationNeed
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.flow.first
 import java.io.File
@@ -232,6 +239,8 @@ private val samples: Map<String, Any> by lazy {
     mapOf(
         "device.updates.addresses" to mapOf("ext" to listOf(AddressHour(0, listOf(AddressCount("a.example", "/browse", 1))))),
         QualityPref.key to Quality.Auto,
+        HintsSeenPref.key to setOf(Hint.FEED_FILTERS),
+        NotificationAskedPref.key to setOf(NotificationNeed.SYNC),
         BrowseShelvesPref.key to listOf(ShelfPin("a.ext", "trending")),
         BrowseLocalShelvesPref.key to listOf(ShelfPin("a.ext", "trending")),
         BrowseShelfLabelsPref.key to listOf(ShelfLabel(ShelfPin("a.ext", "trending"), "Trending", ContentType.MUSIC)),
@@ -254,6 +263,8 @@ private val samples: Map<String, Any> by lazy {
         MeteredQualityPref.key to Quality.Max(360),
         MeteredAudioQualityPref.key to AudioQuality.LOW,
         DownloadQualityPref.key to Quality.Max(480),
+        DownloadSubtitlesPref.key to SubtitleKeep.ALL,
+        DownloadSubtitleLanguagesPref.key to "ja,pt",
         SearchTriggerPref.key to ":",
         rateLimitPref(SAMPLE_ID).key to RateLimit.Fixed(30),
         historyKeepPref(SAMPLE_ID).key to Retention.DAYS_30,

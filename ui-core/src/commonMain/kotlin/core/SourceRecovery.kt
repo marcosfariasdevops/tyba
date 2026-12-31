@@ -126,7 +126,7 @@ public fun SourceRecovery(
         val current = challenge ?: return@LaunchedEffect
         try {
             val snapshot = runCatchingExceptions {
-                extensions.openInteractiveWebView(current.extensionId, current.url)
+                extensions.openInteractiveWebView(current.extensionId, current.url, current.kind)
             }.onFailure {
                 // why: an open failure leaves the diagnostic in place and enables the action again; it never retries on its own
                 openFailed = true

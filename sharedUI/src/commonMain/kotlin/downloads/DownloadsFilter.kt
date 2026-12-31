@@ -6,8 +6,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.SeriesDownloads
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.usedBytes
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.feedKind
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.isSeriesMedia
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.listFamily
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetKind
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetValue
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.familyFacet
@@ -32,7 +31,7 @@ internal val DownloadEntry.state: DownloadState
 
 /** The values the filters of Downloads know this download by. */
 internal fun DownloadEntry.facets(): List<FacetValue> = listOf(
-    familyFacet(type.feedKind(isSeriesMedia(follow = null))),
+    familyFacet(listFamily()),
     FacetValue(FacetKind.SOURCE, source),
     FacetValue(FacetKind.STATUS, state.name),
 )

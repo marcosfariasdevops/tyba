@@ -91,6 +91,16 @@ public object ChallengeDetector {
         return REQUIRED_LOGIN_TEXT.containsMatchIn(document.text())
     }
 
+    // why: a WebView gives no status, and Cloudflare puts a script of its own on ordinary pages too, so only what its check page alone holds counts
+    private val CHECK_PAGE_MARKERS = listOf("_cf_chl_opt", "cf-browser-verification")
+
+    /** Detects a browser check in the [html] a WebView ended on, or null. */
+    public fun detectPage(extensionId: String, url: String, html: String): ExtensionChallengeException? {
+        val start = html.take(MAX_SCAN_CHARS)
+        if (CHECK_PAGE_MARKERS.none { start.contains(it) }) return null
+        return ExtensionChallengeException(extensionId, url, ChallengeKind.VERIFY)
+    }
+
     /** Detects a challenge in [response] for [extensionId], or null when the response is ordinary content or a generic HTTP failure. */
     public fun detect(extensionId: String, response: HttpResponse): ExtensionChallengeException? {
         val cfHeader = hasCfMitigatedChallenge(response)

@@ -28,9 +28,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.BuiltInSourceRegistr
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.BuiltInSources
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGatekeeper
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionUsageRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.LinkResolver
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.RoomExtensionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceCalls
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.StoredExtensionUsage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedChecks
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedHighlights
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedReads
@@ -88,25 +90,47 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.AiAssistant
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.ChatTranslationEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.MetadataTranslator
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.SavedTranslations
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.StoredAiAssistant
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.StoredTranslationHistories
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.StoredTranslationProviders
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.StoredTranslationUsage
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.SubtitleTranslator
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslationEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslationHistories
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslationProviders
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslationSender
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslationUsage
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.DeviceLanguages
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.DeviceModels
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.DeviceSpeed
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.DeviceTranslation
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.MeasuredDeviceSpeed
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.StoredDeviceLanguages
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.StoredDeviceModels
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.upcoming.ReleaseDates
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.upcoming.RoomUpcomingRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.upcoming.UpcomingRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.SavedViewRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.StoredSavedViewRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.voice.StoredVoiceModels
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.voice.VoiceModels
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.voice.VoiceTyping
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.watchModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.ListedEntries
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.RoomWorkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.RoomWorkSourceRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkSourceRepository
+import okio.Path
 import org.koin.core.module.Module
+import org.koin.core.scope.Scope
+import org.koin.dsl.bind
 import org.koin.dsl.module
+
+/** The folder [name] of models, beside the books. */
+// why: never inside the books' folder, which prune() cleans, and not in the cache, which the system may empty
+private fun Scope.modelsFolder(name: String): Path = get<Path>(BooksDir).let { books -> (books.parent ?: books) / name }
 
 /**
  * The data layer's repositories, one per domain, each the single source of truth for its tables (ADR 0002), built from their own
@@ -116,12 +140,22 @@ import org.koin.dsl.module
 // (`testGraph`) each build one that is never closed, so a shared module handed one test's repositories to the next
 public val repositoryModule: Module get() = module {
     single<TranslationEngine> { ChatTranslationEngine(get(MediaHttpClient), get(LocalTranslationClient), get()) }
-    single { TranslationSender(get(), get(), get(), get(Clock)) }
-    single<TranslationProviders> { StoredTranslationProviders(get(), get(), get(), get(), get(Clock)) }
+    // why: a platform whose module has no translator is one that cannot translate on the device
+    single { DeviceTranslation(inject(), getOrNull(), get(BackgroundScope)) }
+    single { StoredDeviceLanguages(inject(), getOrNull(), get(), get(), get(BackgroundScope), get(IoDispatcher)) } bind DeviceLanguages::class
+    single<DeviceSpeed> { MeasuredDeviceSpeed(get(), get(), get(BackgroundScope)) }
+    single { TranslationSender(get(), get(), get(), get(), get(Clock)) }
+    single<TranslationProviders> { StoredTranslationProviders(get(), get(), get(), get(), get<StoredDeviceLanguages>().standing(), get(Clock)) }
     single<TranslationHistories> { StoredTranslationHistories(get(), get()) }
     single<TranslationUsage> { StoredTranslationUsage(get(), get(), get(Clock)) }
     single<AiAssistant> { StoredAiAssistant(get(), get()) }
-    single { MetadataTranslator(get(), get(), get(), get(), get(), get(BackgroundScope), get(Clock)) }
+    single<DeviceModels> { StoredDeviceModels(get(MediaHttpClient), get(), modelsFolder("translation-models"), get(BackgroundScope), get(IoDispatcher)) }
+    single<VoiceModels> { StoredVoiceModels(get(MediaHttpClient), get(), modelsFolder("voice-models"), get(BackgroundScope), get(IoDispatcher)) }
+    // why: a platform whose module has no recognizer, recorder or microphone is one without voice typing
+    single { VoiceTyping(get(), getOrNull(), getOrNull(), getOrNull(), get(), get(), get(BackgroundScope), get(IoDispatcher)) }
+    single { SavedTranslations(get(), get(Clock)) }
+    single { SubtitleTranslator(get(), get(), get(), get(), get(), get(Clock)) }
+    single { MetadataTranslator(get(), get(), get(), get(), get(), get(), get(), get(), get(BackgroundScope), get(Clock)) }
     single<HistoryRepository> {
         RoomHistoryRepository(
             db = get(),
@@ -151,6 +185,7 @@ public val repositoryModule: Module get() = module {
             clock = get(Clock),
         )
     }
+    single<ExtensionUsageRepository> { StoredExtensionUsage(get(), get(), get(), get(Clock)) }
     single<ExtensionRepository> {
         RoomExtensionRepository(
             db = get(),
@@ -166,6 +201,8 @@ public val repositoryModule: Module get() = module {
             cacheDir = get(CacheDir),
             clock = get(Clock),
             webViewProxies = get(),
+            usage = get<ExtensionUsageRepository>(),
+            backgroundScope = get(BackgroundScope),
         )
     }
     single<BookmarkRepository> { RoomBookmarkRepository(get(), get(), get(), get(Clock)) }
@@ -250,7 +287,8 @@ public val repositoryModule: Module get() = module {
     }
     single { FeedChecks(get(), get()) }
     single { RssFeeds(get(), get(), get(), get(), get(Clock)) }
-    single { FeedWrites(get(), get(), get(), get(), get(Clock)) }
+    single { ReleaseDates(get()) }
+    single { FeedWrites(get(), get(), get(), get(), get(), get(Clock)) }
     single { FeedReads(get(), get(), get(), get(), get(DefaultDispatcher)) }
     single<ChannelRepository> { RoomChannelRepository(get(), get(), get(), get(), get(), get(), get(Clock)) }
     single<GroupRepository> { RoomGroupRepository(get(), get(), get(), get(), get(), get(BackgroundScope), get(), get(Clock), get()) }
@@ -259,6 +297,7 @@ public val repositoryModule: Module get() = module {
     single<FeedShares> { RoomFeedShares(get(), get()) }
     single<FeedHighlights> { RoomFeedHighlights(get(), get(), get(), get(), get(Clock), get(DefaultDispatcher)) }
     single<SubscriptionRepository> { RoomSubscriptionRepository(get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(Clock)) }
+    single<UpcomingRepository> { RoomUpcomingRepository(get(), get(), get(), get(), get(BackgroundScope), get(DefaultDispatcher), get(Clock)) }
     single<PlaylistRepository> { RoomPlaylistRepository(get(), get(), get(), get(), get(), get(Clock)) }
     single { LinkResolver(get(), get(), get(BackgroundScope), get(DefaultDispatcher)) }
 }
@@ -304,6 +343,8 @@ public val playerModule: Module get() = module {
             sourceRelay = get(),
             tunnelControl = get(),
             watchTogether = get(),
+            gatekeeper = get(),
+            subtitles = get(),
             http = get(MediaHttpClient),
             ioDispatcher = get(IoDispatcher),
             cacheDir = get(CacheDir),

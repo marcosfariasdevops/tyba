@@ -1,0 +1,61 @@
+<resources>
+    <string name="feed_upcoming_list">列表</string>
+    <string name="feed_upcoming_month">月历</string>
+    <string name="feed_upcoming_search">搜索即将更新</string>
+    <string name="feed_upcoming_hidden_open">已从即将更新中隐藏（%1$d）</string>
+    <string name="feed_upcoming_hidden_title">已从即将更新中隐藏</string>
+    <string name="feed_upcoming_hidden_none">没有隐藏的内容了。</string>
+    <string name="feed_upcoming_show_again">重新显示</string>
+    <string name="feed_upcoming_show_again_named">重新显示 %1$s</string>
+    <string name="feed_upcoming_hide">从即将更新中隐藏</string>
+    <string name="feed_upcoming_hidden_done">已从即将更新中隐藏</string>
+    <string name="feed_upcoming_notify">更新时通知我</string>
+    <string name="feed_upcoming_notify_on">更新时会通知</string>
+    <string name="feed_upcoming_notify_settings">在设置中开启“新上传”</string>
+    <string name="feed_upcoming_why">为什么是%1$s</string>
+    <string name="feed_upcoming_last">最近的更新</string>
+    <string name="feed_upcoming_ongoing">来源表示该系列仍在连载。</string>
+    <string name="feed_upcoming_today">今天 · %1$s</string>
+    <string name="feed_upcoming_tomorrow">明天 · %1$s</string>
+    <string name="feed_upcoming_week">%1$s起的一周</string>
+    <string name="feed_upcoming_later">%1$s晚些时候</string>
+    <string name="feed_upcoming_go_today">今天</string>
+    <string name="feed_upcoming_previous">上个月</string>
+    <string name="feed_upcoming_next">下个月</string>
+    <string name="feed_upcoming_sched">已定</string>
+    <string name="feed_upcoming_usual">惯常日</string>
+    <string name="feed_upcoming_estimate">估计</string>
+    <string name="feed_upcoming_started">仅显示我在看或在读的</string>
+    <string name="feed_upcoming_daily_each">逐个显示每日更新的频道</string>
+    <string name="feed_upcoming_daily_show">显示</string>
+    <string name="feed_upcoming_daily_hide">收起</string>
+    <string name="feed_upcoming_watched">已看</string>
+    <string name="feed_upcoming_read">已读</string>
+    <string name="feed_upcoming_listened">已听</string>
+    <string name="feed_upcoming_opened">已开始</string>
+    <string name="feed_upcoming_new">尚未打开</string>
+    <string name="feed_upcoming_late_short">延迟</string>
+    <string name="feed_upcoming_nothing_day">这一天没有内容。</string>
+    <string name="feed_upcoming_grid">图例</string>
+    <string name="feed_upcoming_key_seen">已看或已读</string>
+    <string name="feed_upcoming_key_new">已更新，尚未打开</string>
+    <string name="feed_upcoming_key_usual">预计在惯常日更新</string>
+    <string name="feed_upcoming_key_estimate">按通常间隔估计</string>
+    <string name="feed_upcoming_key_sched">来源给出的日期</string>
+    <string name="feed_upcoming_key_late">已延迟，尚未更新</string>
+    <string name="feed_upcoming_empty_title">暂无预计更新</string>
+    <string name="feed_upcoming_empty">关注的内容以稳定节奏更新至少 3 次，或来源公布日期后，会在此显示。</string>
+    <string name="feed_upcoming_search_empty">即将更新中没有与“%1$s”匹配的内容。</string>
+    <plurals name="feed_upcoming_daily">
+        <item quantity="other">通常有 %1$d 个每日频道更新</item>
+    </plurals>
+    <plurals name="feed_upcoming_expected">
+        <item quantity="other">预计 %1$d 项</item>
+    </plurals>
+    <plurals name="feed_upcoming_out">
+        <item quantity="other">已更新 %1$d 项</item>
+    </plurals>
+    <plurals name="feed_upcoming_gap">
+        <item quantity="other">%1$d 天后</item>
+    </plurals>
+</resources>

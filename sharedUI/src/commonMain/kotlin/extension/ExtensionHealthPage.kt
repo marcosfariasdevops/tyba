@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.RSS_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ChallengeKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.RateLimit
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.iconBytes
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.WatchTier
@@ -174,7 +175,7 @@ internal fun ExtensionHealthPage(
     openId: String,
     actions: HealthActions,
     installed: List<InstalledExtension>,
-    onVerify: suspend (String, String?) -> Boolean,
+    onVerify: suspend (String, String?, ChallengeKind?) -> Boolean,
     onSettings: (String) -> Unit,
     onBack: () -> Unit,
 ) {
@@ -215,14 +216,22 @@ internal fun ExtensionHealthPage(
     }
 }
 
+/** What the source asks the person to do in a browser; null for the states that ask nothing. */
+private val HealthState.challenge: ChallengeKind?
+    get() = when (this) {
+        HealthState.VERIFY -> ChallengeKind.VERIFY
+        HealthState.SIGN_IN -> ChallengeKind.SIGN_IN
+        else -> null
+    }
+
 /** Opens the browser for [asked]; [onDone] gets whether the person finished it, null when it did not open. */
 @Composable
-private fun VerifyEffect(asked: ExtensionHealth?, onVerify: suspend (String, String?) -> Boolean, onDone: (String, Boolean?) -> Unit) {
+private fun VerifyEffect(asked: ExtensionHealth?, onVerify: suspend (String, String?, ChallengeKind?) -> Boolean, onDone: (String, Boolean?) -> Unit) {
     if (asked == null) return
     val verify by rememberUpdatedState(onVerify)
     val done by rememberUpdatedState(onDone)
     LaunchedEffect(asked.source) {
-        done(asked.source, runCatchingExceptions { verify(asked.source, asked.challengeUrl) }.getOrNull())
+        done(asked.source, runCatchingExceptions { verify(asked.source, asked.challengeUrl, asked.state.challenge) }.getOrNull())
     }
 }
 

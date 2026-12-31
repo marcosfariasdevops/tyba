@@ -185,7 +185,7 @@ fun VideoDetails(
             if (aboutShown) AboutCard(about, loading = d == null && n.error == null, expanded, preview = !compact) { picked = !expanded }
             // why: docs/player.md, the comments' place shows from the start with a loading indicator, and goes only once the item is known to have none below
             if (comments.below != null || comments.belowPending) {
-                if (onComments != null) CommentsCard(comments, onComments, Modifier.padding(top = Spacing.lg).then(if (commentsFocus != null) Modifier.focusRequester(commentsFocus) else Modifier)) else PageComments(n, comments, onSeek, onUseChapters, onStopChapters, page, Modifier.padding(top = Spacing.sm))
+                if (onComments != null) CommentsCard(comments, rememberCommentLanguage(n), onComments, Modifier.padding(top = Spacing.lg).then(if (commentsFocus != null) Modifier.focusRequester(commentsFocus) else Modifier)) else PageComments(n, comments, onSeek, onUseChapters, onStopChapters, page, Modifier.padding(top = Spacing.sm))
             }
         }
         next(inset)
@@ -354,6 +354,7 @@ fun PageComments(
         CommentsBelow(
             below, n.item, onSeek, page, remember(host) { CommentLinks(host.links, host.menu, host.open) }, order = comments.order, offered = comments.offered,
             chapters = n.commentChapters, onUseChapters = { c, list -> onUseChapters(c.id, c.author?.name.orEmpty(), list) }, onStopChapters = onStopChapters,
+            language = rememberCommentLanguage(n),
         )
     }
 }

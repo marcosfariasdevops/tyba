@@ -23,6 +23,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.CustomVolume
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.key
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadManager
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.SeriesChapter
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.KeptLanguagesPref
@@ -50,6 +51,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.trackerAccountPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.ScoreScale
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.scoreScalePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.upcoming.Expected
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.upcoming.UpcomingRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NotifyMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkRepository
@@ -158,6 +161,8 @@ internal data class SeriesUiState(
     val same: SameWork? = null,
     /** The saved works and the user's lists of them, for the dialog that picks this one's; null while it is closed. */
     val library: TrackingUiState? = null,
+    /** The next release of a followed series; null while none is expected. */
+    val next: Expected? = null,
 ) {
     /** The series is followed (a subscription of its kind). */
     val followed: Boolean get() = subscription?.kind == SubscriptionKind.SERIES
@@ -196,6 +201,7 @@ internal class SeriesViewModel(
     works: WorkRepository,
     workSources: WorkSourceRepository,
     browse: BrowseRepository,
+    upcoming: UpcomingRepository,
     /** [BackgroundScope][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.BackgroundScope]. */
     private val background: CoroutineScope,
     private val route: SeriesRoute,
@@ -292,11 +298,16 @@ internal class SeriesViewModel(
         if (open) combine(tracking.savedWorks(), tracking.listMarks()) { saved, marks -> TrackingUiState(saved.works, ratings = saved.ratings, marks = marks, films = saved.films) } else flowOf(null)
     }
 
+    // why: only a followed series is forecast
+    private val next: Flow<Expected?> = data.map { it.subscription?.key }.distinctUntilChanged().flatMapLatest { follow -> follow?.let(upcoming::next) ?: flowOf(null) }
+
     val uiState: StateFlow<SeriesUiState> = combine(data, extras, dialogs, settings, items) { d, x, o, s, i ->
         SeriesUiState(d.info, d.subscription, d.tracked, d.listNames, d.continuing, x.browsesTags, x.customCover, x.hasCopy, x.reload, x.refreshing, x.rating, o.dialogs, o.trackerLinking, s, i)
     }.combine(torrent.onStart { emit(null) }) { state, page -> state.copy(torrent = page) }
         .combine(same.onStart { emit(null) }) { state, asked -> state.copy(same = asked) }
         .combine(library.onStart { emit(null) }) { state, saved -> state.copy(library = saved) }
+        // why: a follow with nothing in the feed yet has no type of its own, and the page knows what its entries are called
+        .combine(next.onStart { emit(null) }) { state, expected -> state.copy(next = expected?.copy(type = expected.type ?: state.info?.series?.type)) }
         .combine(work.state) { state, work -> state.copy(work = work, refreshing = state.refreshing || work.refreshing) }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), SeriesUiState(settings = SeriesSettings(density = density.value), items = SeriesItems(itemStatus.statusesNow())))
 
     // why: one for each creator, so that a reading and its failure are still there when the page is opened again after its flows stopped

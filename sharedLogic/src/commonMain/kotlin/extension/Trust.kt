@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.BGrant
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.BRepo
@@ -17,7 +18,7 @@ import kotlinx.serialization.Serializable
 
 /**
  * Every Extension trust rule of ADR 0004 (repo key pinning), 0005 (user-granted domains) and 0009 (manual install):
- * who owns an id, downgrades, the new-domain approval, grants, host matching and restore.
+ * who owns an id, downgrades, the approval of new domains and of the hidden browser, grants, host matching and restore.
  * Every write to repos, extensions and grants goes through this file and `ExtensionRepository`.
  */
 
@@ -42,12 +43,22 @@ internal val OfficialRepoRemovedPref: Pref<Boolean> = boolPref("${DEVICE_PREFIX}
 public val Repo.isLocal: Boolean get() = url == LOCAL_REPO
 public val InstalledExtension.isLocal: Boolean get() = repoUrl == LOCAL_REPO
 
+/** Whether this is the official repo under the key the app ships with; its address alone proves nothing. */
+public val Repo.isOfficial: Boolean get() = url == OFFICIAL_REPO_URL && runCatching { decodeKey(publicKey).contentEquals(decodeKey(OFFICIAL_REPO_KEY)) }.getOrDefault(false)
+
+/**
+ * The domains that Install on a row naming the [shown] ones approves (ADR 0004): those, for a first install from the official repo ([isOfficial]);
+ * none anywhere else or over an [existing] install, so [checkInstall] asks for them.
+ */
+internal fun approvedByTap(repo: Repo, existing: InstalledExtension?, shown: Set<String>): Set<String> = if (repo.isOfficial && existing == null) shown else emptySet()
+
 /**
  * Whether [incoming] may be installed over [existing] from [repoUrl] ([LOCAL_REPO] for a manual install).
  * Throws [ExtensionRejected] when the id belongs to another repo (or to a repo, for a manual install) or when a repo install
- * is older than the installed version; returns the domains that still need approval, or null to go ahead.
+ * is older than the installed version; returns what still needs approval, the domains and the hidden browser that the installed version
+ * did not have, or null to go ahead.
  */
-internal fun checkInstall(existing: InstalledExtension?, incoming: Manifest, repoUrl: String, approved: Set<String>): InstallResult.NeedsApproval? {
+internal fun checkInstall(existing: InstalledExtension?, incoming: Manifest, repoUrl: String, approved: Set<String>, approvedHiddenBrowser: Boolean = false): InstallResult.NeedsApproval? {
     if (existing != null && existing.repoUrl != repoUrl) {
         throw ExtensionRejected(if (repoUrl == LOCAL_REPO) "${incoming.id} is installed from a repo; uninstall it first" else "${incoming.id} is installed from another repo")
     }
@@ -55,14 +66,37 @@ internal fun checkInstall(existing: InstalledExtension?, incoming: Manifest, rep
     if (existing != null && repoUrl != LOCAL_REPO && semver(incoming.version) < semver(existing.version)) {
         throw ExtensionRejected("${incoming.id} ${incoming.version} is older than the installed ${existing.version}")
     }
-    // why: a previous API major may no longer decode as a Manifest, but its approved domains still apply.
-    val installedDomains = existing?.let { runCatching { lenientJson.decodeFromString<InstalledDomains>(it.manifest).domains }.getOrNull() }.orEmpty()
-    val newDomains = domainsNeedingApproval(installedDomains, incoming)
-    return if (!approved.containsAll(newDomains)) InstallResult.NeedsApproval(newDomains) else null
+    // why: a previous API major may no longer decode as a Manifest, but what was approved with it still applies.
+    val installed = existing?.let { runCatching { lenientJson.decodeFromString<InstalledAccess>(it.manifest) }.getOrNull() }
+    val newDomains = domainsNeedingApproval(installed?.domains.orEmpty(), incoming)
+    val newHiddenBrowser = incoming.usesHiddenBrowser && WEBVIEW !in installed?.capabilities.orEmpty()
+    if (approved.containsAll(newDomains) && (approvedHiddenBrowser || !newHiddenBrowser)) return null
+    return InstallResult.NeedsApproval(incoming, newDomains, newHiddenBrowser, isUpdate = existing != null)
 }
 
 @Serializable
-private data class InstalledDomains(val domains: List<String>)
+private data class InstalledAccess(val domains: List<String>, val capabilities: List<String> = emptyList())
+
+/** [Capability.WEBVIEW] as a manifest writes it. */
+private const val WEBVIEW = "webview"
+
+/** Whether the extension may open pages in the hidden browser (`webview`). */
+public val Manifest.usesHiddenBrowser: Boolean get() = Capability.WEBVIEW in capabilities
+
+/** An address an extension may reach, with its subdomains unless it is a host of the local network. [addedByUser]: the user added it, also when the manifest signs it too; [granted]: added as a grant, which can be removed. */
+public data class ReachableAddress(val host: String, val addedByUser: Boolean, val granted: Boolean)
+
+/** The addresses [m] may reach, each once: its own, then the usable ones of [grants], then the hosts of the `server` values in [settings]. One of its own that is also a grant is the user's, so the grant can be removed. */
+public fun reachableAddresses(m: Manifest, grants: List<String>, settings: Map<String, String?>): List<ReachableAddress> {
+    val set = settings.mapNotNull { (key, value) -> value?.let { key to it } }.toMap()
+    val servers = serverGrants(m, normalizedSettings(m, set))
+    val usable = usableGrants(m, grants)
+    // why: a stored grant outlives the manifest that signs the same host, so it must stay in sight and removable
+    val own = m.domains.map { ReachableAddress(it, addedByUser = it in usable, granted = it in usable) }
+    val granted = usable.map { ReachableAddress(it, addedByUser = true, granted = true) }
+    val server = (servers.domains + servers.exact).map { ReachableAddress(it, addedByUser = true, granted = false) }
+    return (own + granted + server).distinctBy { it.host }
+}
 
 internal suspend fun dropExtension(dao: ExtensionDao, id: String) {
     dao.deleteGrantsOf(id)

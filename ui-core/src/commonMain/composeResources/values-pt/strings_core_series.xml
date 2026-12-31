@@ -1,5 +1,6 @@
 <resources>
     <string name="series_badge">Série</string>
+    <string name="film_badge">Filme</string>
     <string name="series_follow_title">Seguir %1$s</string>
     <string name="series_open">Ir para a série</string>
     <string name="series_views">%1$s visualizações</string>
@@ -57,7 +58,10 @@
     <string name="series_volume_restore_confirm">Restaurar</string>
     <string name="series_volume_restore_body">Seus volumes desta série são excluídos e os volumes da fonte voltam a aparecer.</string>
     <string name="series_volume_move">Mover para o volume</string>
-    <string name="series_selected">%1$d selecionados</string>
+    <plurals name="series_selected">
+        <item quantity="one">%1$d selecionado</item>
+        <item quantity="other">%1$d selecionados</item>
+    </plurals>
     <string name="series_selection_clear">Limpar seleção</string>
     <string name="series_season_download_failed">Não foi possível enfileirar os episódios: %1$s</string>
     <string name="series_season_download_title">Baixar episódios</string>

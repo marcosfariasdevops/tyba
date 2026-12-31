@@ -4,7 +4,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.filter
  * The kind of a facet value. Each kind is its own identity: the same [FacetValue.id] in two kinds never names the same choice, and a
  * source tag is not a personal work tag.
  */
-public enum class FacetKind { MEDIA, GROUP, SOURCE, SOURCE_CATEGORY, SOURCE_TAG, WORK_TAG, LANGUAGE, FREQUENCY, STATUS, GENRE, SCORE, FINISHED_YEAR, ADDED_YEAR, ADDED_MONTH }
+public enum class FacetKind { MEDIA, GROUP, SOURCE, SOURCE_CATEGORY, SOURCE_TAG, WORK_TAG, LANGUAGE, FREQUENCY, STATUS, GENRE, SCORE, FINISHED_YEAR, ADDED_YEAR, ADDED_MONTH, CONFIDENCE }
 
 /** Whether a facet choice keeps matching items or leaves them out. */
 public enum class Polarity { INCLUDE, EXCLUDE }

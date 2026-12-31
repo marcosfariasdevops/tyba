@@ -36,6 +36,8 @@ internal val conditionalSettings = setOf(
     Setting.historySourceRecord, Setting.historySourceKeep, Setting.historySourceClear, Setting.extSearchKey,
     // the rating is above Suggestive
     Setting.sfwMode, Setting.sfwStyle,
+    // a download keeps chosen languages
+    Setting.dlsetSubtitleLanguages,
     // a channel is hidden
     Setting.hiddenChannelsTitle,
     // new uploads notify
@@ -61,7 +63,9 @@ internal val conditionalSettings = setOf(
     // AI is on, and some of them once it has a provider
     Setting.aiWhat, Setting.aiLanguages, Setting.aiProvider, Setting.aiHistory, Setting.aiUsage, Setting.aiPrivacy,
     // on the AI page's own pages
-    Setting.aiTitles, Setting.aiDescriptions, Setting.aiDailyLimit, Setting.aiMaxLength, Setting.aiMetered,
+    Setting.aiTitles, Setting.aiDescriptions, Setting.aiComments, Setting.aiSubtitles, Setting.aiDailyLimit, Setting.aiMaxLength, Setting.aiMetered,
+    // this device can write down speech
+    Setting.voiceTyping,
     // the lock is on
     Setting.lockTimeout, Setting.lockChange, Setting.lockNow,
 )
@@ -74,7 +78,7 @@ class SettingsInventoryTest : UiTest() {
         SettingsSection.THEME to listOf("appearance_palette", "appearance_cover_colours", "a11y_high_contrast", "appearance_mode"),
         SettingsSection.LAYOUT to listOf("appearance_interface", "close_minimizes"),
         SettingsSection.ACCESSIBILITY to listOf("lang_title", "a11y_animations", "a11y_cc_cc", "a11y_cc_intensity", "a11y_cc_scope"),
-        SettingsSection.SCREEN_LAYOUTS to listOf("appearance_screen_feed", "appearance_screen_feed_comics", "appearance_screen_history", "appearance_screen_downloads", "appearance_screen_browse", "appearance_screen_channel", "appearance_screen_remote_playlist", "appearance_screen_playlists", "appearance_screen_playlist", "appearance_screen_subscriptions", "appearance_screen_groups", "appearance_screen_series", "appearance_screen_search"),
+        SettingsSection.SCREEN_LAYOUTS to listOf("appearance_screen_feed", "appearance_screen_feed_comics", "appearance_screen_history", "appearance_screen_downloads", "appearance_screen_browse", "appearance_screen_channel", "appearance_screen_remote_playlist", "appearance_screen_playlists", "appearance_screen_playlist", "appearance_screen_subscriptions", "appearance_screen_groups", "appearance_screen_series", "appearance_screen_search", "appearance_screen_library", "appearance_screen_library_videos"),
         SettingsSection.SHORTCUTS to listOf("shortcuts_reset_all"),
         SettingsSection.QUALITY to listOf("playback_quality", "playback_audio_quality", "playback_music_audio_only", "playback_autoplay", "playback_skip_silence", "playback_keep_awake", "playback_normalize_volume", "distractions_comments"),
         SettingsSection.AUDIO to listOf("playback_audio"),
@@ -110,9 +114,10 @@ class SettingsInventoryTest : UiTest() {
         SettingsSection.DEARROW to listOf("dearrow_enable", "dearrow_titles", "dearrow_thumbnails", "dearrow_random_frame", "dearrow_thumbnail_server"),
         SettingsSection.RYD to listOf("ryd_enable"),
         SettingsSection.ANISKIP to listOf("aniskip_enable"),
-        SettingsSection.AI to listOf("ai_use", "ai_what", "ai_languages", "ai_provider", "ai_history", "ai_usage", "ai_privacy", "ai_titles", "ai_descriptions", "ai_daily_limit", "ai_max_length", "ai_metered"),
+        SettingsSection.AI to listOf("ai_use", "ai_what", "ai_languages", "ai_provider", "ai_history", "ai_usage", "ai_privacy", "ai_titles", "ai_descriptions", "ai_comments", "ai_subtitles", "ai_daily_limit", "ai_max_length", "ai_metered", "voice_typing"),
         SettingsSection.ARCHIVE to listOf("dlset_archive", "dlset_cap", "dlset_wifi", "dlset_rules", "dlset_removed_title"),
         SettingsSection.MANUAL to listOf("dlset_quality", "dlset_save_variants"),
+        SettingsSection.DOWNLOAD_SUBTITLES to listOf("dlset_subtitles", "dlset_subtitle_languages"),
         SettingsSection.CHAPTERS to listOf("dlset_ahead", "dlset_delete_read"),
         SettingsSection.LOCATION to listOf("dlset_location"),
         SettingsSection.IMAGES to listOf("appearance_images_thumbnails", "appearance_images_avatars", "appearance_images_banners"),
@@ -128,6 +133,7 @@ class SettingsInventoryTest : UiTest() {
         SettingsSection.WIREGUARD to listOf("net_tunnel", "net_tunnel_source", "net_tunnel_provider", "net_tunnel_add_mullvad", "net_tunnel_add_windscribe", "net_tunnel_country", "net_tunnel_city", "net_tunnel_free_plan", "net_tunnel_servers", "net_tunnel_import", "net_tunnel_rotate_video", "net_tunnel_rotate_every", "net_tunnel_rotate_start"),
         SettingsSection.APP_LOCK to listOf("lock_switch", "lock_timeout", "lock_change", "lock_now", "secrets_title"),
         SettingsSection.SEARCH_PRIVACY to listOf("privacy_search_history", "privacy_search_suggestions", "privacy_search_clear"),
+        SettingsSection.FIRST_STEPS to listOf("first_steps_intro", "first_steps_hints"),
         SettingsSection.ABOUT to listOf("about_changelog", "about_license", "about_libraries", "about_source", "diagnostics"),
     )
 

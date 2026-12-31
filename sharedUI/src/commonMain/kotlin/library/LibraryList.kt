@@ -24,7 +24,6 @@ import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.family
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.isFilm
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LibrarySection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalGridMargin
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionButton
@@ -53,14 +52,14 @@ private fun LibrarySection.name(): String = stringResource(if (this == LibrarySe
 
 /** What is kept outside the saved works: the items [kept] of each type, how many [torrents] were added and how many [channels] are chosen in Telegram; the last two are null where this version has none. */
 @Immutable
-internal data class LibraryCounts(val kept: Map<FeedKind, Int> = emptyMap(), val torrents: Int? = null, val channels: Int? = null, val suggestions: Int = 0) {
+internal data class LibraryCounts(val kept: Map<FeedKind, Int> = emptyMap(), val torrents: Int? = null, val channels: Int? = null, val suggestions: Int = 0, val untouched: Boolean = false) {
     val media: List<LibrarySection> get() = mediaSections.filter { (it != LibrarySection.TORRENTS || torrents != null) && (it != LibrarySection.TELEGRAM || channels != null) }
 
-    /** How many of the saved works [rows] [section] holds, with what is kept of it; null for none, since an empty one says so on its page. A film counts among all the works alone, as no other page lists it. */
+    /** How many of the saved works [rows] [section] holds, with what is kept of it; null for none, since an empty one says so on its page. */
     fun of(section: LibrarySection, rows: List<TrackedWork>): Int? = when (section) {
         LibrarySection.TORRENTS -> torrents ?: 0
         LibrarySection.TELEGRAM -> channels ?: 0
-        else -> rows.count { section.family == null || (it.family == section.family && !it.isFilm) } + (kept[section.family] ?: 0)
+        else -> rows.count { section.family == null || it.family == section.family } + (kept[section.family] ?: 0)
     }.takeIf { it > 0 }
 }
 
@@ -84,7 +83,7 @@ internal fun LibrarySideList(rows: List<TrackedWork>, counts: LibraryCounts, lis
  * the user made. No section is open beside it, so none is marked.
  */
 @Composable
-internal fun LibraryHome(rows: List<TrackedWork>, counts: LibraryCounts, lists: Int, onSelect: (LibrarySection) -> Unit, continueRow: @Composable () -> Unit) {
+internal fun LibraryHome(rows: List<TrackedWork>, counts: LibraryCounts, lists: Int, onSelect: (LibrarySection) -> Unit, firstRun: Boolean, continueRow: @Composable () -> Unit) {
     val margin = LocalGridMargin.current
     LibraryColumn(PaddingValues(vertical = Spacing.xs), selectable = false) {
         BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = margin)) {
@@ -98,6 +97,7 @@ internal fun LibraryHome(rows: List<TrackedWork>, counts: LibraryCounts, lists: 
                 }
             }
         }
+        if (firstRun) LibraryFirstRunCard(Modifier.padding(start = margin, end = margin, top = Spacing.md))
         Box(Modifier.fillMaxWidth().padding(start = margin, end = margin, top = Spacing.md)) { continueRow() }
         Column(Modifier.padding(horizontal = margin)) { Lists(counts, lists, null, onSelect) }
     }

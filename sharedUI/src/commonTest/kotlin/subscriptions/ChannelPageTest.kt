@@ -3,7 +3,10 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
@@ -113,6 +116,7 @@ globalThis.extension = {
     private val local = ChannelRoute(alpha.source, alpha.creatorId, alpha.name)
 
     private var systemBack: () -> Unit = {}
+    private var shownGate by mutableStateOf(ContentGate())
 
     private fun remoteGraph(): TestGraph = testGraph().also {
         val manifest = """{"id":"t.ext","name":"Lamp Source","version":"1.0.0","minApi":"2.0.0","audience":"general","domains":["t.test"],"capabilities":["creator"]}"""
@@ -128,9 +132,10 @@ globalThis.extension = {
 
     private fun ComposeUiTest.open(graph: TestGraph, route: ChannelRoute, large: Boolean = false, gate: ContentGate = ContentGate(), stack: NavState = NavState(), compact: Boolean = false): ChannelViewModel {
         val viewModel = testChannelViewModel(graph, route)
+        shownGate = gate
         setContent {
             TestHost(graph, shell = if (large) testShell(rail = true, large = true, stack = stack) else testShell(stack = stack)) {
-                CompositionLocalProvider(LocalContentGate provides gate, LocalCompactWindow provides compact) {
+                CompositionLocalProvider(LocalContentGate provides shownGate, LocalCompactWindow provides compact) {
                     val dispatcher = LocalNavigationEventDispatcherOwner.current?.navigationEventDispatcher
                     val input = remember { DirectNavigationEventInput() }
                     DisposableEffect(dispatcher) {
@@ -452,6 +457,19 @@ globalThis.extension = {
         waitUntilAtLeastOneExists(hasTestTag("detail-follow") and isOn(), 5_000)
         onNodeWithTag("detail-follow").performClick()
         waitUntilAtLeastOneExists(hasText("Unfollow"), 5_000)
+        onAllNodes(item("Alpha"), useUnmergedTree = true).assertCountEquals(0)
+    }
+
+    @Test fun aPageThatComesToBeHiddenTakesItsDialogsWithIt() = runComposeUiTest(420, 1000) {
+        val clear = ContentGate(adultSources = setOf(alpha.source))
+        open(localGraph(alpha), local, gate = clear)
+        waitUntilAtLeastOneExists(hasTestTag("detail-follow") and isOn(), 5_000)
+        onNodeWithTag("detail-follow").performClick()
+        waitUntilAtLeastOneExists(hasText("Unfollow"), 5_000)
+
+        runOnIdle { shownGate = clear.copy(sfwMode = true, style = SfwStyle.HIDE) }
+        waitUntilAtLeastOneExists(hasTestTag("gate-empty"), 5_000)
+        onNodeWithText("Unfollow").assertDoesNotExist()
         onAllNodes(item("Alpha"), useUnmergedTree = true).assertCountEquals(0)
     }
 

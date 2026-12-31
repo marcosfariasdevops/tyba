@@ -1,0 +1,28 @@
+<resources>
+    <string name="voice_languages">Idiomas</string>
+    <string name="voice_add">Adicionar idiomas</string>
+    <string name="voice_app_language">O idioma do aplicativo</string>
+    <string name="voice_start_in">Começar em</string>
+    <string name="voice_fields">Campos de texto</string>
+    <string name="voice_on">Ligado</string>
+    <string name="voice_progress">%1$s de %2$s MB</string>
+    <string name="voice_cancel">Cancelar %1$s</string>
+    <string name="voice_remove">Remover %1$s</string>
+    <string name="voice_remove_ask">Remover %1$s?</string>
+    <string name="voice_remove_text">Libera %1$s. Você pode baixar de novo.</string>
+    <string name="voice_import">Importar de arquivos</string>
+    <string name="voice_import_hint">Escolha os arquivos que você salvou da página de versões do Tyba</string>
+    <string name="voice_importing">Verificando os arquivos</string>
+    <string name="voice_import_mismatch">Esse arquivo não é de nenhum destes idiomas</string>
+    <string name="voice_import_mismatch_text">Ele não foi guardado. Escolha o arquivo como está na página de versões do Tyba, ainda compactado.</string>
+    <string name="voice_import_storage_text">Verifique se este aparelho tem espaço para eles.</string>
+    <string name="voice_import_unread">Não foi possível ler o arquivo</string>
+    <string name="voice_import_unread_text">Escolha de novo.</string>
+    <string name="voice_gap_title">Falta mais um arquivo</string>
+    <string name="voice_gap_detector">Importe também %1$s, de que todos os idiomas precisam.</string>
+    <string name="voice_gap_language">%1$s já está aqui. Agora importe o arquivo de um idioma.</string>
+    <plurals name="voice_add_hint">
+        <item quantity="one">%1$d disponível, de %2$s a %3$s MB por grupo</item>
+        <item quantity="other">%1$d disponíveis, de %2$s a %3$s MB por grupo</item>
+    </plurals>
+</resources>

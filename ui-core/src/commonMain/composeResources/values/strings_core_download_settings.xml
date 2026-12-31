@@ -17,4 +17,7 @@
     <string name="dlset_delete_read">Delete chapters once read</string>
     <string name="dlset_delete_read_hint">A read chapter's download is deleted when you open another chapter of the same work. Pinned chapters stay.</string>
     <string name="pickers_auto">Auto</string>
+    <string name="dlset_subtitles">Subtitles to keep</string>
+    <string name="dlset_subtitles_hint">For manual downloads and the archive. My languages are the ones under Languages I read. When none of the chosen languages is there, the original is kept.</string>
+    <string name="dlset_subtitle_languages">Languages</string>
 </resources>

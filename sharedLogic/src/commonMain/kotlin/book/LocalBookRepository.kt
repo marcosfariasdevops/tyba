@@ -7,6 +7,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Section
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.BooksDir
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.CACHE_KEEP_MILLIS
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.CacheDir
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.IoDispatcher
@@ -28,6 +29,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.size
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.totalFile
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.undoOnFailure
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.writeBytes
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.writeText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceCalls
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceFile
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.Copies
@@ -78,7 +80,10 @@ public interface LocalBookRepository {
     /** Deletes the copy of [hash]; the tracked row and the history stay. */
     public suspend fun removeCopy(hash: String)
 
-    /** Deletes the copies whose work left the library, the import leftovers older than a day and the reading copies of an earlier run; touches nothing else in [BooksDir]. */
+    /**
+     * Deletes the copies whose work left the library, the import leftovers older than a day and the reading copies of an earlier run, touching
+     * nothing else in [BooksDir]; and the cached books of sources not opened for [CACHE_KEEP_MILLIS].
+     */
     public suspend fun prune()
 
     /** The stored copy of the local book [hash], whatever its format; the path an EPUB copy would have when there is none. */
@@ -103,12 +108,14 @@ public interface LocalBookRepository {
     public suspend fun importFont(bytes: ByteArray, loads: (Path) -> Boolean): String
 }
 
+private const val BOOK_CACHE_DIR = "books"
 private const val PART_PREFIX = "import-"
 private const val READING_PREFIX = "reading-"
 private const val PART_SUFFIX = ".part"
 private const val STALE_PART_MILLIS = 24L * 60 * 60 * 1000
 private const val COPY_BUFFER = 64L * 1024
 private const val FONT_SUFFIX = ".font"
+private const val USED_SUFFIX = ".used"
 
 private val copyHash = Regex("[0-9a-f]{64}")
 
@@ -220,6 +227,7 @@ internal class RoomLocalBookRepository(
     }
 
     override suspend fun prune(): Unit = withContext(ioDispatcher) {
+        pruneCachedBooks()
         val files = booksDir.children()
         val cutoff = clock() - STALE_PART_MILLIS
         for (f in files) {
@@ -241,6 +249,16 @@ internal class RoomLocalBookRepository(
         }
     }
 
+    // why: a cached book is several files named by its key (the parts of a download included), so it stays or goes with the newest of them
+    private fun pruneCachedBooks() {
+        val before = clock() - CACHE_KEEP_MILLIS
+        (cacheDir / BOOK_CACHE_DIR).children().filter { it.isFile() }
+            .groupBy { it.name.substringBefore('.') }
+            .values
+            .filter { files -> files.all { it.lastModifiedMillis() < before } }
+            .forEach { files -> files.forEach { it.deleteQuietly() } }
+    }
+
     override fun file(hash: String): Path = BookFormat.entries.map { booksDir / "$hash.${it.extension}" }.firstOrNull { it.isFile() } ?: (booksDir / "$hash.epub")
 
     override suspend fun open(source: String, itemId: String, title: String?): OpenedBook {
@@ -251,8 +269,10 @@ internal class RoomLocalBookRepository(
                 if (!file.isFile()) throw BookNotOnDevice(itemId)
                 return@withContext openBookFile(file, formatOfCopy(file) ?: BookFormat.EPUB)
             }
-            val dir = (cacheDir / "books").apply { mkdirs() }
+            val dir = (cacheDir / BOOK_CACHE_DIR).apply { mkdirs() }
             val key = cacheKey(source, itemId)
+            // why: reading a cached book changes no file, so this one says when it was last opened
+            (dir / "$key$USED_SUFFIX").writeText(clock().toString())
             cachedBook(dir, key, itemId, title) ?: openFromSource(source, itemId, title, dir, key)
         }
     }

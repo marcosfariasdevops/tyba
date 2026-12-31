@@ -22,7 +22,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.AppScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.IoDispatcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.diagnostics.Diagnostics
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadManager
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.watchPlayback
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGatekeeper
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedRepository
@@ -32,10 +31,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Awake
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.awake
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncHost
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncReachablePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.MetadataTranslator
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.playingTitle
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NewUploadsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.ActiveWatch
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.WatchTogether
 import io.gitlab.marcosfariasdev.tyba.sharedui.App
@@ -43,7 +40,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.PairRequest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.QrScanner
 import io.gitlab.marcosfariasdev.tyba.sharedui.torrents.TorrentRequest
+import io.gitlab.marcosfariasdev.tyba.voice.AndroidMicrophoneAccess
 import io.gitlab.marcosfariasdev.tyba.watch.WatchSessionService
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -74,7 +73,14 @@ private const val SYNC_GRACE_MILLIS = 60_000L
 
 // why: BiometricPrompt needs a FragmentActivity
 class MainActivity : FragmentActivity() {
-    private val notifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) { backgroundReach?.refresh() }
+    private var notificationAnswer: CompletableDeferred<Boolean>? = null
+    private val notifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        backgroundReach?.refresh()
+        notificationAnswer?.complete(granted)
+        notificationAnswer = null
+    }
+
+    private val microphone = registerForActivityResult(ActivityResultContracts.RequestPermission()) { get<AndroidMicrophoneAccess>().answered(it) }
 
     // why: use the same inboxes as opened links so the dialogs wait for an unlock
     private val scanned = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
@@ -111,26 +117,12 @@ class MainActivity : FragmentActivity() {
             Diagnostics.watchPlayback(ui.controller.nowPlaying, get<CoroutineScope>(AppScope))
         }.also { player = it }
         platform.attach(this)
-        // without the permission downloads still run; only the notification is hidden
-        lifecycleScope.launch {
-            get<DownloadManager>().busy.first { it }
-            if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
-        }
+        get<AndroidMicrophoneAccess>().asks = microphone
         val l = lock ?: AppLock.following(prefs, clock, get<CoroutineScope>(AppScope), get()).also { lock = it }
         val auth = AndroidOsAuth(this)
-        val reach = AndroidBackgroundReach(this).also { backgroundReach = it }
-        // why: the ongoing notification of the keep-alive service shows only with the permission, asked when the user turns the switch on
-        lifecycleScope.launch {
-            prefs.pref(SyncReachablePref).first { it }
-            if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
-        }
+        val reach = AndroidBackgroundReach(this, ::requestNotifications).also { backgroundReach = it }
         lifecycleScope.launch { l.enabled.collect(::hideFromRecents) }
         lifecycleScope.launch { p.controller.awake(prefs, get()).collect { keepScreenOn(it == Awake.SCREEN) } }
-        // why: Android 13+ shows new-upload notifications only with the permission, asked when the user turns them on
-        lifecycleScope.launch {
-            prefs.pref(NewUploadsPref).first { it }
-            if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
-        }
         // why: after process death a relaunch from Recents redelivers the original intent, which would replay a notification's item or a pairing link
         if (savedInstanceState == null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) openFrom(intent)
         val scanner = if (packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)) {
@@ -148,6 +140,16 @@ class MainActivity : FragmentActivity() {
             null
         }
         setContent { App(lock = l, osAuth = auth, pairLink = pairLink, qrScanner = scanner, watchLink = watchLink, backgroundReach = reach, watchEnd = watchEnd, torrentRequest = torrentRequest) }
+    }
+
+    /** Shows the system's question, asked only after the app has said why (docs/ui.md); true once granted. */
+    private suspend fun requestNotifications(): Boolean {
+        if (Build.VERSION.SDK_INT < 33) return true
+        val answer = notificationAnswer ?: CompletableDeferred<Boolean>().also {
+            notificationAnswer = it
+            notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+        return answer.await()
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -209,6 +211,11 @@ class MainActivity : FragmentActivity() {
         super.onResume()
         // why: the system's battery dialog only pauses the activity, so its answer is read here and not in onStart
         backgroundReach?.refresh()
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        get<AndroidMicrophoneAccess>().run { if (asks === microphone) asks = null }
     }
 
     override fun onStop() {
