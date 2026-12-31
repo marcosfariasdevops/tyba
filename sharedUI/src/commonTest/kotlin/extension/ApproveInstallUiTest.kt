@@ -117,7 +117,10 @@ class ApproveInstallUiTest : UiTest() {
 
     private fun ComposeUiTest.paste(manifest: String) {
         press(s(Res.string.ext_manual_paste))
-        onNode(hasSetTextAction() and hasText("manifest.json")).performTextInput(manifest)
+        val field = hasSetTextAction() and hasText("manifest.json")
+        // why: the dialog is a window of its own, whose content can come after the press is done
+        waitUntil(timeoutMillis = EXTENSIONS_WAIT) { onAllNodes(field).fetchSemanticsNodes().isNotEmpty() }
+        onNode(field).performTextInput(manifest)
         onNode(hasSetTextAction() and hasText(s(Res.string.ext_manual_code))).performTextInput(BUNDLE)
         onNodeWithText(s(Res.string.ext_manual_review)).performClick()
         waitForDialog()

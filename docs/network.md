@@ -303,7 +303,7 @@ iOS lets no app start a program, so the iOS app links wireproxy's code instead (
 
 ### RSS feeds that did not change
 
-A round asks for every due RSS feed, but reads and writes only one that changed (`RssFeeds.refresh` in `Rss.nonWeb.kt`, `FeedChecks.nonWeb.kt`, in `sharedLogic/src/commonMain/kotlin/feed/` and `sharedLogic/src/nonWebMain/kotlin/feed/`).
+A round asks for every due RSS feed, but reads and writes only one that changed (`RssFeeds.refresh` in `Rss.nonWeb.kt`, `FeedChecks.nonWeb.kt`, in `sharedLogic/src/nonWebMain/kotlin/feed/`).
 
 - Unchanged is a 304 to the `ETag` and `Last-Modified` of the last answer, sent back as they came, or a body with the same SHA-256. The second catches a server that ignores validators or changes a tag with the compression. A feed that writes the current time into its body changes every time and is read in full.
 - What was read is a `FeedCheck`: parser version, body hash, number of rows, a hash of their ids and the time stamped on them, and the validators with the address that gave them. It is one `text_variants` row per feed (the feed URL as the series, an empty language), saved in the transaction that writes the feed rows. That table stays on the device: `channel_cache` syncs, and a peer would then take rows it lacks for written and show this device's validators to the server.
