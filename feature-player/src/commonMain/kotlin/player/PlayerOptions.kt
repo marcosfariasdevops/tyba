@@ -93,6 +93,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.VideoScaleMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.speedLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.formatTime
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.sliderAt
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.nav_back
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.pickers_auto
@@ -157,22 +158,20 @@ fun PlayerOptionsBody(rows: List<OptRow>, onDismiss: () -> Unit, sub: OptRow.Dri
                 is OptRow.Drillable -> DrillRow(r.icon, r.label, r.value) { onSub(r) }
 
                 is OptRow.Toggle -> ListItem(
-                    headlineContent = { Text(r.label) },
                     leadingContent = { Icon(r.icon, null) },
                     trailingContent = { Switch(r.on, null) },
                     colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                     modifier = Modifier.toggleable(r.on, role = Role.Switch) { r.flip() },
-                )
+                ) { Text(r.label) }
 
                 is OptRow.Act -> ListItem(
-                    headlineContent = { Text(r.label) },
                     leadingContent = { Icon(r.icon, null) },
                     colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                     modifier = Modifier.clickable {
                         onDismiss()
                         r.run()
                     },
-                )
+                ) { Text(r.label) }
 
                 OptRow.Divider -> HorizontalDivider(Modifier.padding(vertical = Spacing.xs))
             }
@@ -191,14 +190,13 @@ fun PlayerOptionPage(row: OptRow.Drillable, onDismiss: () -> Unit) = when (row) 
     is OptRow.Sub -> Column(Modifier.selectableGroup()) {
         row.choices.forEach { c ->
             ListItem(
-                headlineContent = { if (c.audio == null) Text(c.label) else LanguageText(c.audio.language, c.label) },
                 leadingContent = { RadioButton(c.selected, null) },
                 colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                 modifier = Modifier.selectable(c.selected, role = Role.RadioButton) {
                     c.pick()
                     onDismiss()
                 },
-            )
+            ) { if (c.audio == null) Text(c.label) else LanguageText(c.audio.language, c.label) }
         }
     }
 
@@ -208,7 +206,6 @@ fun PlayerOptionPage(row: OptRow.Drillable, onDismiss: () -> Unit) = when (row) 
 @Composable
 private fun DrillRow(icon: ImageVector, label: String, value: String, onClick: () -> Unit) {
     ListItem(
-        headlineContent = { Text(label) },
         leadingContent = { Icon(icon, null) },
         trailingContent = {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -218,7 +215,7 @@ private fun DrillRow(icon: ImageVector, label: String, value: String, onClick: (
         },
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         modifier = Modifier.clickable(onClick = onClick),
-    )
+    ) { Text(label) }
 }
 
 @Composable
@@ -266,10 +263,8 @@ fun ExpressiveSpeedPanel(currentSpeed: Float, onSpeed: (Float) -> Unit) {
             }
         }
         Slider(
-            value = currentSpeed.coerceIn(minSpeed, maxSpeed),
+            sliderAt(currentSpeed.coerceIn(minSpeed, maxSpeed), minSpeed..maxSpeed, ((maxSpeed - minSpeed) / SPEED_STEP).roundToInt() - 1),
             onValueChange = { onSpeed((it * 20f).roundToInt() / 20f) },
-            valueRange = minSpeed..maxSpeed,
-            steps = ((maxSpeed - minSpeed) / SPEED_STEP).roundToInt() - 1,
             modifier = Modifier.fillMaxWidth().testTag("speed-slider").semantics { contentDescription = speedLabelText },
         )
         FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
@@ -296,10 +291,8 @@ fun VolumeBoostPanel(currentBoost: Float, onBoost: (Float) -> Unit) {
             style = MaterialTheme.typography.headlineSmall.copy(fontFeatureSettings = "tnum"),
         )
         Slider(
-            value = currentBoost.coerceIn(1f, 2f),
+            sliderAt(currentBoost.coerceIn(1f, 2f), 1f..2f, 19),
             onValueChange = { onBoost(((it * 20f).roundToInt() / 20f).coerceIn(1f, 2f)) },
-            valueRange = 1f..2f,
-            steps = 19,
             modifier = Modifier.fillMaxWidth().testTag("boost-slider"),
         )
         FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {

@@ -591,7 +591,7 @@ private fun MediaPostCard(view: ChannelMediaView, post: MediaPost, modifier: Mod
                 Modifier.weight(1f).clip(MaterialTheme.shapes.small).then(if (open == null) Modifier else Modifier.clickable(onClickLabel = stringResource(CoreRes.string.channel_open), role = Role.Button) { open(channel) }).heightIn(min = 48.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Avatar(name, channel.avatar.takeIf { !channel.blurred }, 32.dp, source = view.source)
+                Avatar(name, channel.avatar.takeIf { !channel.blurred }, size = 32.dp, source = view.source)
                 Text(name, Modifier.weight(1f).padding(horizontal = Spacing.md), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Text(clockTime(post.publishedAtMillis), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

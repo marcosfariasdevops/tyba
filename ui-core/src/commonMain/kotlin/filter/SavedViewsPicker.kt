@@ -66,6 +66,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.DragGrip
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.EmptyState
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.IconAction
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ListItemActions
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalGridMargin
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.OverflowItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ReorderableItems
@@ -437,7 +438,6 @@ private fun ManagedView(picker: SavedViewsPicker, view: SavedViewEntry, reorder:
     val canDown = reorder.index < reorder.last
     val moves = moveActions(canUp, canDown, reorder.move)
     ListItem(
-        headlineContent = { Text(view.name, maxLines = 2, overflow = TextOverflow.Ellipsis) },
         // why: dragging is not possible with a screen reader or a keyboard, so the same move is an action of the row
         modifier = Modifier.testTag("${picker.tag}-view-row-${view.id}").moveKeys(canUp, canDown, reorder.move).semantics { customActions = moves },
         supportingContent = when {
@@ -446,7 +446,7 @@ private fun ManagedView(picker: SavedViewsPicker, view: SavedViewEntry, reorder:
             else -> null
         },
         trailingContent = {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            ListItemActions {
                 IconAction(
                     if (first) Icons.Default.PushPin else Icons.Outlined.PushPin,
                     stringResource(CoreRes.string.views_start, view.name),
@@ -459,7 +459,7 @@ private fun ManagedView(picker: SavedViewsPicker, view: SavedViewEntry, reorder:
             }
         },
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-    )
+    ) { Text(view.name, maxLines = 2, overflow = TextOverflow.Ellipsis) }
 }
 
 @Composable

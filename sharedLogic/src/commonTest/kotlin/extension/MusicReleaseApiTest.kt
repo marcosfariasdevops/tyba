@@ -24,7 +24,7 @@ class MusicReleaseApiTest {
         val sub = Subscription(extensionManifest.id, "c", "Chan")
         val db = testGraph().db
         db.subscriptions().insertIgnore(listOf(sub))
-        ExtensionRuntime.load(VerifiedExtension(extensionManifest, code), { error("no http") }, MemoryStore()).use { runtime ->
+        QuickJsRuntime.load(VerifiedExtension(extensionManifest, code), { error("no http") }, MemoryStore()).use { runtime ->
             db.feed().upsertAll(runtime.uploads(sub.creatorId).items.map { it.toFeedItem(sub, 1) })
         }
 

@@ -207,7 +207,7 @@ public class OkHttpNetworkEngine internal constructor(private val network: AppNe
                 candidate.connect(InetSocketAddress(addr, port), CONNECT_TIMEOUT)
                 candidate
             }.onFailure {
-                runCatching { candidate.close() }
+                val _ = runCatching { candidate.close() }
             }.getOrNull()
         } ?: throw IOException("cannot reach $host")
         return SocketUpstream(socket, BufferedInputStream(socket.getInputStream()))

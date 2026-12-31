@@ -261,7 +261,7 @@ internal fun Modifier.tightened() = layout { measurable, constraints ->
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun SourceLine(n: NowPlaying, channel: PlayerChannel, compact: Boolean, modifier: Modifier) {
+internal fun SourceLine(n: NowPlaying, channel: PlayerChannel, compact: Boolean, modifier: Modifier = Modifier) {
     // why: a multi-channel item opens the channel list instead of jumping to the primary (docs/library.md)
     var channelsDialog by remember(n.item) { mutableStateOf<List<ChannelTarget>?>(null) }
     var confirmUnsub by remember(n.item) { mutableStateOf(false) }

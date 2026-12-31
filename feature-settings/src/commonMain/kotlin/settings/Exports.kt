@@ -74,10 +74,9 @@ private fun NotExportedDialog(title: StringResource, tag: String, notExported: L
             LazyColumn(Modifier.testTag(tag)) {
                 items(notExported) { n ->
                     ListItem(
-                        { MaskedText(n.title, n.blurred) },
                         supportingContent = { Text(n.source + " · " + stringResource(n.reason.words)) },
                         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                    )
+                    ) { MaskedText(n.title, n.blurred) }
                 }
             }
         },

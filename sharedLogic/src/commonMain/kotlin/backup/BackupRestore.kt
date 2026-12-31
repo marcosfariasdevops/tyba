@@ -1,7 +1,5 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.backup
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.RestoreRepo
-
 /** What a backup holds and what a restore takes, picked by the user (ADR 0008). [SECRETS] only goes in an encrypted backup (ADR 0008). */
 public enum class BackupSection { TITLES, HISTORY, PLAYLISTS, EXTENSIONS, SETTINGS, PERSONALIZATION, NETWORK, SECRETS }
 
@@ -10,13 +8,6 @@ public val DEFAULT_BACKUP_SECTIONS: Set<BackupSection> = BackupSection.entries.t
 
 /** [MERGE] joins the backup with this device's data; [REPLACE] swaps each picked section for the backup's (ADR 0008). */
 public enum class RestoreMode { MERGE, REPLACE }
-
-/** A read backup, checked, waiting for the user to pick the repos to trust and the [sections] to restore. */
-public class RestorePreview internal constructor(internal val backup: CheckedBackup, public val repos: List<RestoreRepo>) {
-    /** The sections the file holds. */
-    public val sections: Set<BackupSection> get() = backup.sections
-    public val createdAtMillis: Long get() = backup.createdAtMillis
-}
 
 /** How the restore of one backed-up extension went: installed again, or why not. */
 public data class ExtensionRestore(val id: String, val name: String, val installed: Boolean, val reason: String? = null)

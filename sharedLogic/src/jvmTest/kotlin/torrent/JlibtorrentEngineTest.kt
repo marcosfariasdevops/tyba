@@ -137,7 +137,7 @@ class JlibtorrentEngineTest {
         assumeTrue(here != null)
         ServerSocket(0, 50, here).use { proxy ->
             val from = ConcurrentLinkedQueue<InetAddress>()
-            thread(isDaemon = true) { runCatching { while (true) proxy.accept().use { from += it.inetAddress } } }
+            thread(isDaemon = true) { val _ = runCatching { while (true) proxy.accept().use { from += it.inetAddress } } }
             session(TorrentRoute.Proxy(here.hostAddress, proxy.localPort)) { engine ->
                 engine.open(link)
                 while (from.isEmpty()) delay(50)

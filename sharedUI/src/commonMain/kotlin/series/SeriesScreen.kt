@@ -47,7 +47,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.intl.Locale
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.LocalPlatformContext
@@ -88,6 +87,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.CoverViewer
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.EmptyState
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.GridLayout
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LoadingBar
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalAppLocale
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalNotices
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalPageTitles
@@ -209,7 +209,7 @@ internal fun SeriesScreen(
     }
 
     val keptStored by viewModel.keptLanguages.collectAsStateWithLifecycle()
-    val kept = keptLanguagesFor(keptStored, Locale.current.toLanguageTag())
+    val kept = keptLanguagesFor(keptStored, LocalAppLocale.current.toLanguageTag())
     val series = info?.series
     val titleLanguage = rememberTitleLanguage(viewModel.titleLanguages, route.source, series, kept)
     val texts = rememberAiTexts(

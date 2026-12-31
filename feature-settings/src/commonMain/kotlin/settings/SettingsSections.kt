@@ -118,7 +118,9 @@ fun SectionsPage(model: SettingsModel, category: SettingsCategory, section: Sett
                 { id -> open.value = page.substringBefore(':') + id?.let { ":$it" }.orEmpty() },
                 {
                     back()
-                    if (page.substringBefore(':') == InPlace.HISTORY_SOURCES_HIT) focus.toResults()
+                    if (page.substringBefore(':') == InPlace.HISTORY_SOURCES_HIT) {
+                        val _ = focus.toResults()
+                    }
                 },
             )
         }
@@ -163,7 +165,7 @@ private fun PageTiles(model: SettingsModel, category: SettingsCategory, onOpen: 
     val desktop = LocalDesktop.current
     val pages = category.sections.filter { it.page?.amongRows == false && (desktop || !it.desktopOnly) }
     if (pages.isEmpty()) return
-    category.pagesTitle?.let { SectionHeader(stringResource(it), GroupInset) }
+    category.pagesTitle?.let { SectionHeader(stringResource(it), inset = GroupInset) }
     SettingsGroup { pages.forEach { SectionPageRow(model, it, onOpen) } }
 }
 

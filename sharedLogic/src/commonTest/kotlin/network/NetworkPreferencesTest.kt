@@ -67,7 +67,7 @@ class NetworkPreferencesTest {
         assertEquals(null, lib.prefs.prefValue(ProxyPref))
     }
 
-    @Test fun `the proxy login is stored with the proxy and dropped with it, and never backed up`() = runTest {
+    @Test fun `the proxy login is stored with the proxy and dropped with it and never backed up`() = runTest {
         val lib = testGraph()
         NetworkPreferences(lib).setProxy(ProxySetting(ProxyType.HTTP, "10.0.0.1", 3128, "ana", "s3cret"))
         assertEquals("ana", NetworkPreferences(lib).storedProxy()?.user)
@@ -105,7 +105,7 @@ class NetworkPreferencesTest {
         assertEquals(old, NetworkPreferences(lib).storedProxy())
     }
 
-    @Test fun `a proxy without a login, and turning the proxy off, need no secret store`() = runTest {
+    @Test fun `a proxy without a login and turning the proxy off need no secret store`() = runTest {
         val vault = FakeSecretVault()
         val lib = testGraph(secretVault = vault)
         NetworkPreferences(lib).setProxy(ProxySetting(ProxyType.HTTP, "10.0.0.1", 3128, "ana", "s3cret"))
@@ -134,7 +134,7 @@ class NetworkPreferencesTest {
         db.settings().put(Setting(DohUrlPref.key, DohUrlPref.encode(url)))
     }
 
-    @Test fun `resolveDoh applies a preset from elsewhere, a typed custom URL, and holds any other custom URL`() {
+    @Test fun `resolveDoh applies a preset from elsewhere a typed custom URL and holds any other custom URL`() {
         val cloudflare = DohChoice(DohProvider.CLOUDFLARE)
         assertEquals(DohResolution(DohChoice(DohProvider.GOOGLE), null), resolveDoh(DohProvider.GOOGLE, "", "", cloudflare))
         assertEquals(DohResolution(DohChoice(DohProvider.OFF), null), resolveDoh(DohProvider.OFF, "", "", cloudflare))
@@ -149,7 +149,7 @@ class NetworkPreferencesTest {
         listOf("", "CUSTOM", "CUSTOM http://x", "nope").forEach { assertEquals(null, DohChoice.decode(it), it) }
     }
 
-    @Test fun `a custom URL from a backup or a peer waits, and Use applies it`() = runTest {
+    @Test fun `a custom URL from a backup or a peer waits and Use applies it`() = runTest {
         val lib = testGraph()
         NetworkPreferences(lib).pickDohService(DohService.CLOUDFLARE)
         NetworkPreferences(lib).applyStored()

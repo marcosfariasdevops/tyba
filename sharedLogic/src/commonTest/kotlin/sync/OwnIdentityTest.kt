@@ -25,7 +25,7 @@ import kotlin.test.assertTrue
 
 /** This device's identity while the secret store fails (docs/sync.md, ADR 0023). */
 class OwnIdentityTest {
-    private suspend fun TybaDatabase.identityRow(): String? = settings().get(IdentityPref.key)
+    private suspend fun identityRow(db: TybaDatabase): String? = db.settings().get(IdentityPref.key)
 
     /** The next run of the app on the same database. */
     private fun next(db: TybaDatabase, vault: FakeSecretVault?): TestGraph = testGraph(db = db, secretVault = vault, syncSockets = FakeSyncSockets())
@@ -37,7 +37,7 @@ class OwnIdentityTest {
         assertEquals(me.id, lib.deviceSync.identity().id)
         assertEquals(me.id, lib.deviceSync.deviceId())
         assertTrue(lib.deviceSync.temporaryIdentity.value)
-        assertNull(db.identityRow())
+        assertNull(identityRow(db))
         assertTrue(db.settings().list().none { me.encode() in it.value || me.encode().substringBefore('.') in it.value })
         assertEquals(SecretStore.UNAVAILABLE, lib.prefs.secretState.first().store)
     }
@@ -50,7 +50,7 @@ class OwnIdentityTest {
         vault.available = true
         assertEquals(me, lib.deviceSync.identity().id)
         assertFalse(lib.deviceSync.temporaryIdentity.value)
-        assertTrue(assertNotNull(db.identityRow()).startsWith(SEALED_PREFIX))
+        assertTrue(assertNotNull(identityRow(db)).startsWith(SEALED_PREFIX))
         assertEquals(me, next(db, vault).deviceSync.identity().id)
     }
 
@@ -58,27 +58,27 @@ class OwnIdentityTest {
         val db = testDatabase()
         val vault = FakeSecretVault()
         val me = next(db, vault).deviceSync.identity().id
-        val row = db.identityRow()
+        val row = identityRow(db)
         vault.available = false
         val locked = next(db, vault)
         assertNotEquals(me, locked.deviceSync.identity().id)
-        assertEquals(row, db.identityRow())
+        assertEquals(row, identityRow(db))
         // why: what this run records still belongs to this device
         assertEquals(me, locked.deviceSync.deviceId())
         vault.available = true
         assertEquals(me, locked.deviceSync.identity().id)
-        assertEquals(row, db.identityRow())
+        assertEquals(row, identityRow(db))
         assertFalse(locked.deviceSync.temporaryIdentity.value)
     }
 
     @Test fun aSealedIdentityIsKeptWhenThisDeviceHasNoStoreAnyMore() = runTest {
         val db = testDatabase()
         val me = next(db, FakeSecretVault()).deviceSync.identity().id
-        val row = db.identityRow()
+        val row = identityRow(db)
         val without = next(db, null)
         assertEquals(me, without.deviceSync.deviceId())
         assertTrue(without.deviceSync.temporaryIdentity.value)
-        assertEquals(row, db.identityRow())
+        assertEquals(row, identityRow(db))
     }
 
     @Test fun aSealedIdentityWhoseKeyIsLostIsReplaced() = runTest {

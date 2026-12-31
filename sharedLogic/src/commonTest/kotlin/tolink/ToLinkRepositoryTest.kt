@@ -24,6 +24,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MaxContentRatingPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.SourceOrderPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.survivableErrors
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.ImportedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.LocalKeys
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.placeLink
@@ -219,7 +220,7 @@ class ToLinkRepositoryTest {
         var asked = 0
         val overflows = object : Random() {
             override fun nextBits(bitCount: Int): Int = 0
-            override fun nextInt(until: Int): Int = if (asked++ == 0) throw StackOverflowError() else 0
+            override fun nextInt(until: Int): Int = if (asked++ == 0) throw survivableErrors().first() else 0
         }
         l.look(overflows)
         assertEquals(1, l.found().size)

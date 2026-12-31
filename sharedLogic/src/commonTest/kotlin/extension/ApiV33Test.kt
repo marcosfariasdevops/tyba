@@ -19,7 +19,7 @@ class ApiV33Test {
     private val readBundle = """globalThis.extension = { async search(q) { return { items: [{ id: String(settings.get(q)), type: "video", title: "t", url: "https://example.org/" }] }; } };"""
     private val none = HttpFetcher { error("no network") }
 
-    private suspend fun read(key: String, settings: Map<String, String>) = ExtensionRuntime.load(VerifiedExtension(selfHosted(), readBundle), none, MemoryStore(), settings = settings).use { it.search(key).items.single().id }
+    private suspend fun read(key: String, settings: Map<String, String>) = QuickJsRuntime.load(VerifiedExtension(selfHosted(), readBundle), none, MemoryStore(), settings = settings).use { it.search(key).items.single().id }
 
     @Test fun minApi() {
         requireLoadable(manifest(userDomains = true))
@@ -54,7 +54,7 @@ class ApiV33Test {
             await http.get(settings.get("server") + "/System/Info");
             return { items: [{ id: JSON.stringify(grants.domains), type: "video", title: "t", url: "https://example.org/" }] };
         } };"""
-        ExtensionRuntime.load(VerifiedExtension(selfHosted(), bundle), fetcher, MemoryStore(), settings = mapOf("server" to "http://NAS:8096")).use {
+        QuickJsRuntime.load(VerifiedExtension(selfHosted(), bundle), fetcher, MemoryStore(), settings = mapOf("server" to "http://NAS:8096")).use {
             assertEquals("[]", it.search("x").items.single().id)
             assertFailsWith<Exception> { it.search("other") }
         }

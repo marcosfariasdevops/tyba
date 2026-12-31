@@ -207,7 +207,7 @@ class SilentSourceTest {
         val most = AtomicInt(0)
         val http = HttpClient(
             MockEngine { request ->
-                asked.incrementAndFetch()
+                val _ = asked.incrementAndFetch()
                 val n = running.incrementAndFetch()
                 most.update { m -> maxOf(m, n) }
                 try {
@@ -284,7 +284,7 @@ class SilentSourceTest {
                 if (request.headers[HttpHeaders.IfNoneMatch] == null) {
                     respond(if ("large" in request.url.toString()) large else "<rss><channel><title>T</title></channel></rss>", headers = headersOf(HttpHeaders.ETag, "\"1\""))
                 } else {
-                    notModified.incrementAndFetch()
+                    val _ = notModified.incrementAndFetch()
                     respond("", HttpStatusCode.NotModified)
                 }
             },

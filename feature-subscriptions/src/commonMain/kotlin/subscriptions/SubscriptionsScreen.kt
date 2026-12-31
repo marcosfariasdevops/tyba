@@ -306,7 +306,7 @@ private fun SubscriptionsContent(
                     Text(stringResource(SubscriptionsRes.string.subs_groups_none))
                 } else {
                     Column(Modifier.verticalScroll(rememberScrollState())) {
-                        groups.orEmpty().forEach { g ->
+                        groups.forEach { g ->
                             GroupTickRow(g, g.allChannels || g.id in selected, matches(g)) { selected = if (it) selected + g.id else selected - g.id }
                         }
                     }

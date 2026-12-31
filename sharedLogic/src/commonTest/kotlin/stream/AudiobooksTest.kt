@@ -7,6 +7,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Part
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PartProgress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRuntime
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MemoryStore
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.QuickJsRuntime
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.VerifiedExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.manifest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.BookPlace
@@ -88,7 +89,7 @@ class AudiobooksTest {
     // why: the pull is internal to the Room repository, so the cast lives here once
     private suspend fun TestGraph.pullProgress(rt: ExtensionRuntime, item: PlayItem, parts: List<Part>) = (streams as RoomStreamRepository).pullProgress(rt, item, parts)
 
-    private suspend fun source(code: String) = ExtensionRuntime.load(VerifiedExtension(manifest().copy(capabilities = setOf(Capability.SEARCH, Capability.PROGRESS)), code), { error("no http") }, MemoryStore())
+    private suspend fun source(code: String) = QuickJsRuntime.load(VerifiedExtension(manifest().copy(capabilities = setOf(Capability.SEARCH, Capability.PROGRESS)), code), { error("no http") }, MemoryStore())
 
     @Test fun thePullAdoptsTheSourcesPlace() = runTest {
         val lib = testGraph()

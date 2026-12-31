@@ -19,6 +19,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncHost
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.WatchTogether
 import io.gitlab.marcosfariasdev.tyba.watch.WatchSessionService
 import io.gitlab.marcosfariasdev.tyba.webview.AndroidWebViewBackend
+import kotlinx.coroutines.CoroutineScope
 
 /**
  * The process's Android start: the stored proxy, resolver and tunnel applied before the first request, then the platform's hooks on the
@@ -35,15 +36,16 @@ class AndroidStart internal constructor(
     prefs: PrefStore,
     syncHost: SyncHost,
     watchTogether: WatchTogether,
+    scope: CoroutineScope,
 ) {
     init {
         val app = context.applicationContext
         startAppNetwork(appNetwork, tunnelControl, network)
         trackMetered(app, device)
         device.webView = AndroidWebViewBackend(app)
-        AndroidUploads.attach(app, prefs, device)
-        Reachable.attach(app, prefs)
-        WatchSessionService.attach(app, watchTogether)
+        AndroidUploads.attach(app, prefs, device, scope)
+        Reachable.attach(app, prefs, scope)
+        WatchSessionService.attach(app, watchTogether, scope)
         relayOnlyUnmetered(app, syncHost)
         SyncNetworkMonitor.attach(app, syncHost)
         device.onBattery.value = !isCharging(app)

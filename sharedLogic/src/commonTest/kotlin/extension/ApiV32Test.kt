@@ -17,7 +17,7 @@ class ApiV32Test {
     @Test fun aRecapSegmentDecodes() = runTest {
         val m = manifest().copy(capabilities = setOf(Capability.SEGMENTS), segmentSources = listOf("anime"))
         val code = """globalThis.extension = { segments() { return [{ startSeconds: 0, endSeconds: 30, category: "recap" }]; } };"""
-        ExtensionRuntime.load(VerifiedExtension(m, code), { error("no http") }, MemoryStore()).use {
+        QuickJsRuntime.load(VerifiedExtension(m, code), { error("no http") }, MemoryStore()).use {
             assertEquals(listOf(Segment(0.0, 30.0, SegmentCategory.RECAP)), it.segments("anime", "a", "https://example.org/a"))
         }
     }

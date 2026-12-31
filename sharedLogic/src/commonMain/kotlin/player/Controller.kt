@@ -218,7 +218,7 @@ public class PlayerController internal constructor(
     public val notices: SharedFlow<PlayerNotice> = _notices
 
     private val translated = TranslatedSubtitles(
-        SubtitleHost(engine, nowPlaying, parts.gatekeeper.contentGate(), streamRepository::captionLines, wanted = { session?.takeIf { it.captions == null }?.subtitleLanguage }, onGone = ::showOwnSubtitles),
+        SubtitleHost(engine, nowPlaying, parts.contentGate, streamRepository::captionLines, wanted = { session?.takeIf { it.captions == null }?.subtitleLanguage }, onGone = ::showOwnSubtitles),
         parts.subtitles,
         subtitleDir,
         ioDispatcher,

@@ -11,7 +11,7 @@ class ApiV20Test {
         assertFailsWith<ExtensionRejected> { requireLoadable(manifest(minApi = "3.0.0")) }
     }
 
-    private suspend fun rt(code: String) = ExtensionRuntime.load(VerifiedExtension(manifest(), code), { error("no http") }, MemoryStore())
+    private suspend fun rt(code: String) = QuickJsRuntime.load(VerifiedExtension(manifest(), code), { error("no http") }, MemoryStore())
 
     @Test fun suggestionsComeBackInOrder() = runTest {
         rt("globalThis.extension = { suggestions: (q) => [q + \" one\", q + \" two\"] };").use {

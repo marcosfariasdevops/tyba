@@ -4,7 +4,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.intl.Locale
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.SettingsRes
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.lang_system
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.playback_audio_auto
@@ -26,6 +25,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.CONTENT_LANGUAGES
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LanguagePref
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LanguageRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LanguagesRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalAppLocale
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Section
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Setting
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsModel
@@ -74,7 +74,7 @@ fun AudioLanguageSection(model: SettingsModel, shown: SettingsSection?) = Sectio
 @Composable
 fun CaptionsLanguageSection(model: SettingsModel, shown: SettingsSection?) = Section(SettingsSection.CAPTIONS, shown) {
     val captions = rememberPref(model.prefs, CaptionsLanguagePref)
-    val app = Locale.current.language
+    val app = LocalAppLocale.current.language
     val extras = listOf("" to stringResource(CoreRes.string.common_off), APP_LANGUAGE to stringResource(CoreRes.string.playback_captions_app, displayLanguage(app)))
     LanguageRow(Setting.playbackCaptions, CONTENT_LANGUAGES, captions.value, extras = extras, modifier = Modifier.testTag("captions-language")) { captions.set(it) }
 }
@@ -85,8 +85,8 @@ fun TitlesLanguageSection(model: SettingsModel, shown: SettingsSection?, onSecti
     val kept = rememberPref(model.prefs, KeptLanguagesPref)
     val other = rememberPref(model.prefs, OtherLanguagesPref)
     val legacy = rememberPref(model.prefs, TitlesLanguagePref)
-    val appTag = Locale.current.toLanguageTag()
-    val app = Locale.current.language
+    val appTag = LocalAppLocale.current.toLanguageTag()
+    val app = LocalAppLocale.current.language
     LanguagesRow(
         Setting.keptLanguages,
         CONTENT_LANGUAGES,
@@ -109,6 +109,6 @@ fun TitlesLanguageSection(model: SettingsModel, shown: SettingsSection?, onSecti
 @Composable
 fun ReadingLanguagesSection(model: SettingsModel, shown: SettingsSection?) = Section(SettingsSection.READING, shown) {
     val reading = rememberPref(model.prefs, ReadingLanguagesPref)
-    val picked = readingLanguagesFor(reading.value, Locale.current.toLanguageTag())
+    val picked = readingLanguagesFor(reading.value, LocalAppLocale.current.toLanguageTag())
     LanguagesRow(Setting.readingLanguages, CONTENT_LANGUAGES, picked, Modifier.testTag("reading-languages")) { reading.set(it.joinToString(",")) }
 }

@@ -87,7 +87,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.material3.ToggleButtonShapes
-import androidx.compose.material3.TooltipAnchorPosition
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -324,7 +323,7 @@ fun BadgeIcon(icon: ImageVector, label: String?) = Icon(icon, label, Modifier.si
 fun Modifier.membersOnlyOutline(on: Boolean, shape: Shape): Modifier = if (on) border(2.dp, MaterialTheme.colorScheme.tertiary, shape) else this
 
 @Composable
-fun MembersOnlyBadge() = BadgeBox { BadgeIcon(Icons.Default.Lock, stringResource(CoreRes.string.members_only)) }
+fun MembersOnlyBadge(modifier: Modifier = Modifier) = BadgeBox(modifier) { BadgeIcon(Icons.Default.Lock, stringResource(CoreRes.string.members_only)) }
 
 /** A source icon on a thumbnail; [alsoOn] are the sources of the item's other copies (docs/library.md), drawn smaller beside it. */
 class SourceBadge(val name: String, val icon: ByteArray?, val alsoOn: List<SourceBadge> = emptyList())
@@ -929,7 +928,7 @@ internal fun CardMenuSlot(label: String, inset: Dp, onClick: () -> Unit, menu: @
     val interaction = remember { MutableInteractionSource() }
     // why: the card's shape cuts what sticks out of it, so the button moves in by that much while its icon and state layer stay on the artwork's edge
     val shift = ((MENU_TARGET - MENU_SLOT) / 2 - inset).coerceAtLeast(0.dp)
-    Tip(label, TooltipAnchorPosition.Below) {
+    Tip(label, TipSide.Below) {
         Box(Modifier.offset(x = -shift).requiredSize(MENU_TARGET).clickable(interaction, indication = null, role = Role.Button, onClick = onClick), contentAlignment = Alignment.Center) {
             Icon(Icons.Default.MoreVert, label, Modifier.offset(x = shift).indication(interaction, ripple(bounded = false, radius = MENU_STATE_LAYER / 2)), tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
@@ -1040,7 +1039,8 @@ fun MediaRow(
         // why: a large row is a card with its artwork and creator avatar on top, which a list item's centred slots don't lay out; the list rows are Material list items
         if (!large) {
             ListItem(
-                headlineContent = { Text(if (blurred) displayTitle.masked() else displayTitle, Modifier.clearAndSetSemantics {}.sfwBlur(blurred), style = type.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+                // why: Material puts the words of a tall row at its top, and beside a cover they belong at its middle
+                verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.padding(horizontal = (LocalGridMargin.current - Spacing.lg).coerceAtLeast(0.dp)),
                 supportingContent = if (line == null && status == null && far.fraction == null && !far.indeterminate) {
                     null
@@ -1066,13 +1066,13 @@ fun MediaRow(
                 leadingContent = leading ?: thumb,
                 // why: the overflow button's own 12dp inset completes the end gutter, so it shifts out of the item's 16dp end padding
                 trailingContent = {
-                    Row(Modifier.offset(x = Spacing.md), verticalAlignment = Alignment.CenterVertically) {
+                    ListItemActions(Modifier.offset(x = Spacing.md)) {
                         trailing()
                         overflow()
                     }
                 },
                 colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-            )
+            ) { Text(if (blurred) displayTitle.masked() else displayTitle, Modifier.clearAndSetSemantics {}.sfwBlur(blurred), style = type.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis) }
         } else {
             Row(
                 Modifier.padding(start = Spacing.sm, end = Spacing.xs, top = Spacing.sm, bottom = Spacing.sm),
@@ -1116,7 +1116,7 @@ fun MediaRow(
 }
 
 @Composable
-private fun CardAvatar(name: String, avatar: CreatorAvatar, modifier: Modifier = Modifier, size: Dp = 28.dp, source: String? = null, blurred: Boolean = false) = Box(modifier) { Box(Modifier.testTag("card-avatar")) { Box(Modifier.clearAndSetSemantics {}) { Avatar(if (blurred) name.masked() else name, avatar.url.takeUnless { blurred }, size, source = source) } } }
+private fun CardAvatar(name: String, avatar: CreatorAvatar, modifier: Modifier = Modifier, size: Dp = 28.dp, source: String? = null, blurred: Boolean = false) = Box(modifier) { Box(Modifier.testTag("card-avatar")) { Avatar(if (blurred) name.masked() else name, avatar.url.takeUnless { blurred }, Modifier.clearAndSetSemantics {}, size = size, source = source) } }
 
 /** The columns of a grid [width] wide and what follows from them. A list's rows stop growing at `Sizes.listMax` and stay centred, unless it [fills] the width. */
 class GridLayout(val density: FeedDensity, val width: Dp, multiColumnList: Boolean = true, margin: Dp = Spacing.gutter, fixedColumns: Int? = null, compactWindow: Boolean = false, val fills: Boolean = false) {
@@ -1187,7 +1187,7 @@ fun LazyGridScope.loadingSkeletons(
     keyPrefix: String = "skeleton",
     plan: JustifiedPlan? = null,
 ) = items(count, key = { "$keyPrefix$it" }, span = plan?.let { p -> { GridItemSpan(p.span(maxLineSpan, it)) } }, contentType = { "skeleton" }) {
-    val slot: @Composable () -> Unit = { if (layout.list) SkeletonRow(layout.thumbnail, layout.cardRows, shape) else SkeletonCard(layout.large, shape, plan?.cells?.get(it)) }
+    val slot: @Composable () -> Unit = { if (layout.list) SkeletonRow(thumbnail = layout.thumbnail, large = layout.cardRows, shape = shape) else SkeletonCard(large = layout.large, shape = shape, cell = plan?.cells?.get(it)) }
     val shown = delay ?: LocalSkeletonDelay.current
     if (!delayed && delay == null) {
         slot()
@@ -1231,9 +1231,9 @@ fun LazyGridScope.pagedTail(
             Box(Modifier.testTag("slot")) {
                 val cell = plan?.cells?.get(before + i)
                 when {
-                    layout.list -> SkeletonRow(layout.thumbnail, layout.cardRows, shape)
-                    cell != null -> JustifiedSlot(cell, day = null) { SkeletonCard(layout.large, shape, cell) }
-                    else -> SkeletonCard(layout.large, shape)
+                    layout.list -> SkeletonRow(thumbnail = layout.thumbnail, large = layout.cardRows, shape = shape)
+                    cell != null -> JustifiedSlot(cell, day = null) { SkeletonCard(large = layout.large, shape = shape, cell = cell) }
+                    else -> SkeletonCard(large = layout.large, shape = shape)
                 }
             }
             if (i == 0) {
@@ -1417,14 +1417,12 @@ private fun ColumnsSlider(screen: LayoutScreen, d: FeedDensity, w: Int, shown: I
             Text(columnCount(drag?.roundToInt() ?: shown), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Slider(
-            drag ?: shown.toFloat(),
+            sliderAt(drag ?: shown.toFloat(), min.toFloat()..max.toFloat(), max - min - 1),
             { v ->
                 drag = v
                 v.roundToInt().let { n -> if (n != d.columns) set(d.copy(columns = n)) }
             },
             Modifier.fillMaxWidth(),
-            valueRange = min.toFloat()..max.toFloat(),
-            steps = max - min - 1,
             onValueChangeFinished = { drag = null },
         )
     }
@@ -1468,7 +1466,7 @@ private fun RowScope.ModeToggle(checked: Boolean, icon: ImageVector?, label: Str
     { onClick() },
     modifier.weight(1f).semantics { role = Role.RadioButton },
     shapes = shapes,
-    colors = ToggleButtonDefaults.toggleButtonColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHighest, contentColor = MaterialTheme.colorScheme.onSurfaceVariant),
+    colors = ToggleButtonDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerHighest, contentColor = MaterialTheme.colorScheme.onSurfaceVariant),
 ) {
     if (icon != null) {
         Icon(icon, null, Modifier.size(ButtonDefaults.IconSize))

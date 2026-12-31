@@ -139,7 +139,7 @@ fun ShortcutsSettings(model: SettingsModel, shown: SettingsSection?) {
         )
     }
     ShortcutGroup.entries.forEach { group ->
-        SectionHeader(stringResource(group.title), GroupInset)
+        SectionHeader(stringResource(group.title), inset = GroupInset)
         SettingsGroup {
             Shortcut.entries.filter { it.group == group }.forEach { s ->
                 val defaults = s.defaults.joinToString(", ") { it.text() }
@@ -243,7 +243,7 @@ private fun KeyCap(combo: KeyCombo, onClick: (() -> Unit)?, modifier: Modifier =
 private fun Recorder(keymap: Keymap, editor: Editor, save: (Keymap) -> Unit) {
     val focus = remember { FocusRequester() }
     var focused by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    LaunchedEffect(Unit) { val _ = runCatching { focus.requestFocus() } }
     Text(
         stringResource(SettingsRes.string.shortcuts_press),
         Modifier.testTag("key-recorder").semantics(mergeDescendants = true) {}.focusRequester(focus).onFocusChanged {

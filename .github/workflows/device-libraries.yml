@@ -13,7 +13,7 @@ on:
       - 'sharedLogic/src/commonMain/kotlin/translation/device/TinyTranslateAdapter.kt'
       - 'sharedLogic/src/jvmSharedMain/kotlin/translation/device/**'
       - 'sharedLogic/src/jvmTest/kotlin/translation/device/**'
-      - 'sharedLogic/src/jvmSharedMain/kotlin/voice/JniTinyAsr.kt'
+      - 'sharedLogic/src/jvmSharedMain/kotlin/voice/JniTinyAsr.jvmShared.kt'
       - 'sharedLogic/src/jvmTest/kotlin/voice/JniTinyAsrTest.kt'
       - 'scripts/package/device-library.sh'
       - 'scripts/package/SpeechSmoke.java'

@@ -220,7 +220,7 @@ class AndroidPlayerPlatform internal constructor(
 
         override fun requestSystemBrightness(): Boolean {
             if (mayWrite()) return true
-            runCatching {
+            val _ = runCatching {
                 context.startActivity(Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, ("package:" + context.packageName).toUri()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             }
             return false

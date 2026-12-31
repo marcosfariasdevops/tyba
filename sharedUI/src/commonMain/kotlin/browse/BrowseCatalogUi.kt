@@ -435,7 +435,7 @@ internal fun ShelfRow(feed: FeedState, type: ContentType?, env: ShelfEnv, fallba
         LazyRow(Modifier.keepTallest(tallest), rowState, contentPadding = PaddingValues(horizontal = (margin - gap / 2).coerceAtLeast(0.dp))) {
             if (feed.items.isEmpty() && feed.loading) {
                 val skeletonShape = type?.let { cardShape(it) } ?: fallbackShape
-                items(SKELETON_CARDS) { Box(Modifier.width(cardW + gap)) { SkeletonCard(shape = skeletonShape, cell = shelfCell(cardW, skeletonShape, gap)) } }
+                items(SKELETON_CARDS) { SkeletonCard(Modifier.width(cardW + gap), shape = skeletonShape, cell = shelfCell(cardW, skeletonShape, gap)) }
             } else {
                 items(shown, key = { "${it.key}/${it.item.id}" }) { sourced ->
                     val own = sourced.item.cardShape
@@ -464,7 +464,7 @@ private fun ListShelf(feed: FeedState, type: ContentType?, env: ShelfEnv, densit
         if (feed.items.isEmpty() && feed.loading) {
             repeat(LIST_SHELF_ROWS) {
                 Row(Modifier.fillMaxWidth()) {
-                    repeat(layout.columns) { Box(Modifier.weight(1f)) { SkeletonRow(layout.thumbnail, layout.cardRows, shape) } }
+                    repeat(layout.columns) { SkeletonRow(Modifier.weight(1f), layout.thumbnail, layout.cardRows, shape) }
                 }
             }
         } else {

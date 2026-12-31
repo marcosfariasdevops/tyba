@@ -216,7 +216,7 @@ private fun LazyGridScope.remoteRows(list: RemoteRows, events: RemotePlaylistEve
     val partNote = {
         if (part) {
             item(key = "part-loaded", span = { GridItemSpan(maxLineSpan) }, contentType = "note") {
-                PartLoadedNote(stringResource(CoreRes.string.playlists_count, loaded.orEmpty().size), state.loadingAll, layout.inset, events.onAll)
+                PartLoadedNote(stringResource(CoreRes.string.playlists_count, loaded.size), state.loadingAll, layout.inset, events.onAll)
             }
         }
     }

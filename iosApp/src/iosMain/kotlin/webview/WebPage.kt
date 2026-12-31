@@ -16,6 +16,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.webViewScriptStateKe
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.goOnlyThrough
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.readValue
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -50,7 +51,7 @@ private const val RULES_PREFIX = "tyba-"
  * session's proxy: what would go past it (WebRTC, WebTransport, the system's video player, the check for known bad sites) is off. A page loads only
  * what [WebViewRules] lets through. For the main thread only.
  */
-internal class WebPage private constructor(private val policy: WebViewPolicy, proxy: WebViewProxy, route: PageRoute, private val rules: WebViewRules, private val ruleList: String, configuration: WKWebViewConfiguration) {
+internal class WebPage private constructor(private val policy: WebViewPolicy, proxy: WebViewProxy, route: PageRoute, private val rules: WebViewRules, private val ruleList: String, private val defaultDispatcher: CoroutineDispatcher, configuration: WKWebViewConfiguration) {
     // why: WebKit keeps only a weak reference to it
     private val delegate = PageDelegate(proxy, route, rules)
     val view = WKWebView(CGRectZero.readValue(), configuration).apply {
@@ -91,7 +92,7 @@ internal class WebPage private constructor(private val policy: WebViewPolicy, pr
             delay(POLL_MILLIS)
             raw = evaluate(extract)
         }
-        return withContext(Dispatchers.Default) { raw?.let { runCatching { json.decodeFromString(WebViewPagePayload.serializer(), it) }.getOrNull() } } ?: WebViewPagePayload()
+        return withContext(defaultDispatcher) { raw?.let { runCatching { json.decodeFromString(WebViewPagePayload.serializer(), it) }.getOrNull() } } ?: WebViewPagePayload()
     }
 
     private suspend fun evaluate(script: String): String? = suspendCancellableCoroutine { answer ->
@@ -119,7 +120,7 @@ internal class WebPage private constructor(private val policy: WebViewPolicy, pr
 
     companion object {
         /** Opens a page with [cookies] in it and [startScripts] before any script of its own; nothing is asked for until [start]. */
-        suspend fun open(policy: WebViewPolicy, proxy: WebViewProxy, cookies: List<WebViewCookie>, startScripts: List<String> = emptyList()): WebPage {
+        suspend fun open(policy: WebViewPolicy, proxy: WebViewProxy, cookies: List<WebViewCookie>, startScripts: List<String> = emptyList(), defaultDispatcher: CoroutineDispatcher = Dispatchers.Default): WebPage {
             val rules = WebViewRules(policy)
             val store = WKWebsiteDataStore.nonPersistentDataStore()
             val route = PageRoute(store, proxy)
@@ -138,7 +139,7 @@ internal class WebPage private constructor(private val policy: WebViewPolicy, pr
             removeLeftoverRules()
             val name = "$RULES_PREFIX${NSUUID().UUIDString}"
             configuration.userContentController.addContentRuleList(compileRules(name, rules.contentRules()))
-            return WebPage(policy, proxy, route, rules, name, configuration)
+            return WebPage(policy, proxy, route, rules, name, defaultDispatcher, configuration)
         }
     }
 }

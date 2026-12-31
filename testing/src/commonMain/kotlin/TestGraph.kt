@@ -46,8 +46,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.LoopbackProxies
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.LoopbackSocks
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.NetworkEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.NetworkPreferences
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.OkHttpNetworkEngine
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.SocketLoopbackProxies
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.Tunnel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelControl
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.networkModule
@@ -60,11 +58,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.readerModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretVault
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.RoomSettingsStorage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.startup.AppStartup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.startup.startupModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.StreamRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.SubscriptionRepository
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.JsseSyncSockets
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.RelayPeers
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SourceRelay
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncHost
@@ -80,7 +78,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.FakeTorrentEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.torrentModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.LoopbackRedirects
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.SocketLoopbackRedirects
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerLogin
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerSignIns
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.trackersModule
@@ -193,7 +190,7 @@ public class TestGraph(public val koin: Koin) {
  * A [TestGraph] over [db], each piece of the core graph a parameter with the value the app's own definition gives it (`coreModule`): a
  * null client, fetcher or chat connector keeps the graph's own over its [AppNetwork]. The directories go to the temp dir. The platform's
  * services ([syncSockets], [loopbackRedirects], [networkEngine], [loopbackProxies]) are the real ones unless the test passes a fake from
- * :testing; a null [loopbackProxies] follows [networkEngine], real over `OkHttpNetworkEngine` and [FakeLoopbackProxies] over any other. Telegram is unavailable without a [telegramHost].
+ * :testing; a null [loopbackProxies] follows [networkEngine], the platform's when that is null too and [FakeLoopbackProxies] over a test's own. Telegram is unavailable without a [telegramHost].
  * The app lock asks for its own PIN or password, as on the desktop, unless [lockCheck] says otherwise.
  */
 public fun TestGraph(
@@ -213,9 +210,9 @@ public fun TestGraph(
     defaultDispatcher: CoroutineDispatcher = Dispatchers.Default,
     webView: WebViewBackend? = null,
     secretVault: SecretVault? = null,
-    syncSockets: SyncSockets = JsseSyncSockets(),
-    loopbackRedirects: LoopbackRedirects = SocketLoopbackRedirects(ioDispatcher),
-    networkEngine: NetworkEngine.Factory = OkHttpNetworkEngine,
+    syncSockets: SyncSockets? = null,
+    loopbackRedirects: LoopbackRedirects? = null,
+    networkEngine: NetworkEngine.Factory? = null,
     loopbackProxies: LoopbackProxies? = null,
     telegramHost: TelegramHost? = null,
     loopbackSocks: LoopbackSocks? = null,
@@ -224,7 +221,7 @@ public fun TestGraph(
     builtInSources: List<BuiltInSources> = emptyList(),
     lockCheck: LockCheck = LockCheck.SECRET,
 ): TestGraph {
-    val prefs = PrefStore(db, scope, secretVault)
+    val prefs = PrefStore(RoomSettingsStorage(db), scope, secretVault)
     val device = DeviceState().apply { this.webView = webView }
     // why: the modules are fresh per graph (getters), since Koin keeps a single's instance in its module
     return TestGraph(
@@ -243,6 +240,8 @@ public fun TestGraph(
                 lockModule,
                 telegramModule,
                 startupModule,
+                platformServicesModule(),
+                // why: last, so a part the test passes replaces the platform's
                 module {
                     single<TybaDatabase> { db }
                     http?.let { h ->
@@ -260,11 +259,11 @@ public fun TestGraph(
                     single(BooksDir) { booksDir }
                     single { device }
                     single { syncHost }
-                    single { syncSockets }
-                    single { loopbackRedirects }
-                    single { networkEngine }
-                    // why: SocketLoopbackProxies' relay clients extend the OkHttp engine's client, so another engine gets the fake proxies
-                    single<LoopbackProxies> { loopbackProxies ?: if (networkEngine === OkHttpNetworkEngine) SocketLoopbackProxies(get()) else FakeLoopbackProxies() }
+                    syncSockets?.let { s -> single<SyncSockets> { s } }
+                    loopbackRedirects?.let { r -> single<LoopbackRedirects> { r } }
+                    networkEngine?.let { n -> single<NetworkEngine.Factory> { n } }
+                    // why: the platform's proxies relay through its own engine's client, so another engine gets the fake proxies
+                    (loopbackProxies ?: networkEngine?.let { FakeLoopbackProxies() })?.let { p -> single<LoopbackProxies> { p } }
                     telegramHost?.let { t -> single<TelegramHost> { t } }
                     loopbackSocks?.let { s -> single<LoopbackSocks> { s } }
                     tunnel?.let { t -> single<Tunnel> { t } }
@@ -294,9 +293,9 @@ public fun testGraph(
     booksDir: Path = (FileSystem.SYSTEM_TEMPORARY_DIRECTORY / "tyba-books-${Random.nextLong().toULong()}").also { systemFileSystem().createDirectories(it) },
     webView: WebViewBackend? = null,
     secretVault: SecretVault? = null,
-    syncSockets: SyncSockets = JsseSyncSockets(),
-    loopbackRedirects: LoopbackRedirects = SocketLoopbackRedirects(Dispatchers.IO),
-    networkEngine: NetworkEngine.Factory = OkHttpNetworkEngine,
+    syncSockets: SyncSockets? = null,
+    loopbackRedirects: LoopbackRedirects? = null,
+    networkEngine: NetworkEngine.Factory? = null,
     loopbackProxies: LoopbackProxies? = null,
     telegramHost: TelegramHost? = null,
     loopbackSocks: LoopbackSocks? = null,

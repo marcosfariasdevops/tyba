@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.download
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.ktor.client.plugins.HttpRequestTimeoutException
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.CompletableDeferred
@@ -48,7 +49,7 @@ private class Sent(private val scope: TestScope) {
     fun send(vararg pages: Int) {
         for (page in pages) {
             scope.launch {
-                runCatching {
+                runCatchingExceptions {
                     gate.fetch {
                         val answer = CompletableDeferred<Unit>()
                         requests += page to answer

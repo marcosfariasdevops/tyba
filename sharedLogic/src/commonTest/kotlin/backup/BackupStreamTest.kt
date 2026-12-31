@@ -3,6 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.backup
 import androidx.room.execSQL
 import androidx.room.useWriterConnection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Bookmark
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FollowState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Group
@@ -54,9 +55,9 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
 import okio.Buffer
-import okio.ForwardingSink
 import okio.ForwardingSource
 import okio.IOException
+import okio.Sink
 import okio.Source
 import okio.blackholeSink
 import okio.buffer
@@ -414,7 +415,7 @@ class BackupStreamTest {
     @Test fun whatAnExportWritesTheSameDeviceReads() = runTest {
         val held = 16_384L
         suspend fun outcomes(table: String, write: suspend TableWriter.(size: Int) -> Unit) = (3_000..4_100).map { size ->
-            val written = runCatching { writeBackup(1, all, BackupTables.all.filter { it.name == table }, maxHeldBytes = held) { _, out -> out.write(size) } }
+            val written = runCatchingExceptions { writeBackup(1, all, BackupTables.all.filter { it.name == table }, maxHeldBytes = held) { _, out -> out.write(size) } }
             written.exceptionOrNull()?.let { assertIs<BackupRejected>(it) }
             written.onSuccess { assertEquals(listOf(table), openBackup(it, maxHeldBytes = held).tables.map { t -> t.name }) }.isSuccess
         }
@@ -518,10 +519,10 @@ class BackupStreamTest {
             val caller = Job()
             val stop = After(whole / 8) { caller.cancel() }
             var written = 0L
-            val out = object : ForwardingSink(blackholeSink()) {
+            val out = object : Sink by blackholeSink() {
                 override fun write(source: Buffer, byteCount: Long) {
                     written += byteCount
-                    super.write(source, byteCount)
+                    source.skip(byteCount)
                     stop.passed(byteCount)
                 }
             }.buffer()

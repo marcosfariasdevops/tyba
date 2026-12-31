@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.translation
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DeviceState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TextVariantKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TranslationHistory
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.UNKNOWN_LANGUAGE
@@ -19,6 +20,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlin.time.Duration.Companion.minutes
@@ -276,3 +278,11 @@ public class SubtitleTranslator internal constructor(
 private fun String.oneLine(): String = trim().replace(whitespace, " ")
 
 private val whitespace = Regex("\\s+")
+
+/** The [count] texts of a list's answer, or null when it is anything else; a model may put the array in a code fence. */
+internal fun textsOf(answer: String, count: Int): List<String>? {
+    val start = answer.indexOf('[')
+    val end = answer.lastIndexOf(']')
+    if (start < 0 || end < start) return null
+    return runCatchingExceptions { Json.decodeFromString<List<String>>(answer.substring(start, end + 1)) }.getOrNull()?.takeIf { it.size == count && it.none(String::isBlank) }
+}

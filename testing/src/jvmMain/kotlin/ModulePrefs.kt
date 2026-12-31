@@ -112,9 +112,6 @@ import java.util.zip.GZIPInputStream
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/** The id standing in for an extension or source in a module's list, for prefs whose key holds one. */
-public const val SAMPLE_ID: String = "sample.ext"
-
 /**
  * Checks a module's Prefs from its compiled classes, so a Pref nobody listed cannot skip the checks.
  * [anchor] is any class of the module (its output root is scanned). Every Pref held by a static field or returned by a
@@ -154,6 +151,7 @@ public suspend fun checkModulePrefs(anchor: Class<*>, prefs: List<Pref<*>>, fami
     }
 }
 
+// why: the sample written through this view comes from the Pref's own default, so it has the Pref's type
 @Suppress("UNCHECKED_CAST")
 private fun Pref<*>.any(): Pref<Any?> = this as Pref<Any?>
 

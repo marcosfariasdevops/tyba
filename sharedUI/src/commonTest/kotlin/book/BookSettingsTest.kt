@@ -71,7 +71,7 @@ class BookSettingsTest : UiTest() {
     }
 
     private fun ComposeUiTest.pickLargeSize() {
-        onNodeWithTag("book-size").performSemanticsAction(SemanticsActions.SetProgress) { it(20f) }
+        onNodeWithTag("book-size").performSemanticsAction(SemanticsActions.SetProgress) { val _ = it(20f) }
     }
 
     @Test fun aChangeInTheSheetIsSavedForTheWorkAndUseDefaultsDropsIt() = runComposeUiTest {

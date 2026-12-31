@@ -40,7 +40,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.SettingsRes
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.data_auto_sections_note
@@ -86,6 +85,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.TextLength
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localizedDateTime
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.systemTimeZone
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmButton
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SecretTextField
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.label
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_cancel
@@ -173,22 +173,24 @@ fun BackupSectionsDialog(onDismiss: () -> Unit, onConfirm: (Set<BackupSection>, 
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 SectionChecks(BackupSection.entries, picked) { it != BackupSection.SECRETS || encrypted }
                 Text(stringResource(SettingsRes.string.data_backup_password_title), style = MaterialTheme.typography.titleSmall)
-                OutlinedTextField(
-                    password, { password = it }, Modifier.fillMaxWidth().testTag("backup-password"),
+                SecretTextField(
+                    password,
+                    { password = it },
+                    Modifier.fillMaxWidth().testTag("backup-password"),
                     label = { Text(stringResource(SettingsRes.string.data_backup_password)) },
                     supportingText = {
                         Text(stringResource(if (short) SettingsRes.string.data_backup_password_short else SettingsRes.string.data_backup_password_hint, BACKUP_PASSWORD_MIN))
                     },
-                    isError = short, singleLine = true, visualTransformation = PasswordVisualTransformation(),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                    isError = short,
                 )
                 if (password.isNotEmpty()) {
-                    OutlinedTextField(
-                        repeat, { repeat = it }, Modifier.fillMaxWidth().testTag("backup-password-repeat"),
+                    SecretTextField(
+                        repeat,
+                        { repeat = it },
+                        Modifier.fillMaxWidth().testTag("backup-password-repeat"),
                         label = { Text(stringResource(SettingsRes.string.data_backup_password_repeat)) },
                         supportingText = if (mismatch) ({ Text(stringResource(SettingsRes.string.data_backup_password_mismatch)) }) else null,
-                        isError = mismatch, singleLine = true, visualTransformation = PasswordVisualTransformation(),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                        isError = mismatch,
                     )
                 }
             }
@@ -300,16 +302,18 @@ fun BackupPasswordDialog(onDismiss: () -> Unit, onSubmit: suspend (String) -> St
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(stringResource(SettingsRes.string.data_restore_password_body))
-                OutlinedTextField(
-                    password, {
+                SecretTextField(
+                    password,
+                    {
                         password = it
                         error = null
-                    }, Modifier.fillMaxWidth().testTag("restore-password"),
+                    },
+                    Modifier.fillMaxWidth().testTag("restore-password"),
                     label = { Text(stringResource(SettingsRes.string.data_backup_password)) },
                     supportingText = error?.let { { Text(it) } },
-                    isError = error != null, singleLine = true, enabled = !busy, visualTransformation = PasswordVisualTransformation(),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                    keyboardActions = KeyboardActions(onDone = { submit() }),
+                    isError = error != null,
+                    enabled = !busy,
+                    onDone = { submit() },
                 )
                 if (busy) LinearWavyProgressIndicator(Modifier.fillMaxWidth())
             }

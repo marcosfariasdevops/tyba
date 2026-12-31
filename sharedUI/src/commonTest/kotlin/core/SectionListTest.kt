@@ -66,7 +66,7 @@ class SectionListTest : UiTest() {
     /** Checks that the name shows to its last letter, and says on how many lines. */
     private fun ComposeUiTest.wholeName(scale: Float): Int {
         val results = mutableListOf<TextLayoutResult>()
-        name().performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(results) }
+        name().performSemanticsAction(SemanticsActions.GetTextLayoutResult) { val _ = it(results) }
         val text = results.single()
         // why: only Android says that a line is ellipsized; both say where the text that shows ends and whether some of it does not fit
         assertEquals(LONG.length, text.getLineEnd(text.lineCount - 1, visibleEnd = true), "shown at $scale")

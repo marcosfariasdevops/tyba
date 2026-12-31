@@ -7,9 +7,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.MemberKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.NewMember
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.combine
 
 /** The member key a subscription has in a media link. */
 public val Subscription.memberKey: MemberKey get() = MemberKey(source, kind, creatorId)
@@ -82,8 +79,6 @@ public fun mediaLinks(links: List<MediaLink>, members: List<MediaLinkMember>, su
         },
     )
 }
-
-internal fun TybaDatabase.linkRows(): Flow<Pair<List<MediaLink>, List<MediaLinkMember>>> = combine(mediaLinks().observe(), mediaLinks().observeMembers()) { l, m -> l to m }
 
 /** One row of the Subscriptions list: a subscription on its own, or a media link standing for its members. */
 public sealed interface SubscriptionRow {

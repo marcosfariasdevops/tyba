@@ -187,7 +187,6 @@ private fun Shortcuts(done: Map<Shortcut, String>, enabled: Boolean, onOpen: (Sh
         val words = done[s]
         val c = MaterialTheme.colorScheme
         ListItem(
-            headlineContent = { Text(stringResource(s.title)) },
             modifier = Modifier.clip(MaterialTheme.shapes.extraSmall).clickable(enabled, role = Role.Button) { onOpen(s) },
             supportingContent = {
                 if (words == null) Text(stringResource(s.hint)) else Text(words, Modifier.testTag("bring-done-${s.name}"), color = c.primary)
@@ -199,6 +198,6 @@ private fun Shortcuts(done: Map<Shortcut, String>, enabled: Boolean, onOpen: (Sh
             },
             trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) },
             colors = ListItemDefaults.colors(containerColor = c.surfaceContainer),
-        )
+        ) { Text(stringResource(s.title)) }
     }
 }

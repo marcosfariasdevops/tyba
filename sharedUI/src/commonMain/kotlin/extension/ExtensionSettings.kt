@@ -240,7 +240,9 @@ internal fun ExtensionSettingsScreen(section: SettingsSection? = null, viewModel
     // why: Back from the page a search hit opened returns to its results; one opened from the entry page since then returns there
     val leave = {
         viewModel.openPage(null)
-        if (page != null && page == pageOf(section)) focus.toResults()
+        if (page != null && page == pageOf(section)) {
+            val _ = focus.toResults()
+        }
     }
 
     // why: an error elsewhere links to an extension's settings, which lives on its page, so the link leaves the id here; Back from that page returns to the Installed list
@@ -474,7 +476,7 @@ internal fun AvailableRow(a: Available, busy: Boolean, onInstall: () -> Unit) {
     val from = name?.let { stringResource(Res.string.ext_from_origin, it) }
     val url = a.entry.origin.webUrl()
     val meta = stringResource(Res.string.ext_meta, a.entry.version, host(a.repoUrl))
-    SettingRow(a.entry.name, audienceMeta(availableHint(meta, from), a.entry.audience), leading = { Avatar(a.entry.name) }) {
+    SettingRow(a.entry.name, audienceMeta(availableHint(meta, from), a.entry.audience), leading = { Avatar(a.entry.name, null) }) {
         if (from != null && url != null) IconAction(Icons.AutoMirrored.Filled.OpenInNew, from, { uri.openWeb(url) }, TrailingIcon, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         FilledTonalButton(enabled = !busy, onClick = onInstall) { Text(stringResource(Res.string.ext_install)) }
     }

@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.text.intl.Locale
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.PlayerRes
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.pickers_unknown_language
@@ -13,6 +12,7 @@ import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_subtitles_t
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.COMMON_LANGUAGES
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LanguageFlag
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LanguagePicker
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalAppLocale
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.displayLanguage
 import org.jetbrains.compose.resources.stringResource
@@ -36,7 +36,7 @@ fun TranslateMenu(expanded: Boolean, onDismiss: () -> Unit, languages: List<Stri
         languages,
         current.orEmpty(),
         onDismiss,
-        common = listOf(Locale.current.language) + COMMON_LANGUAGES,
+        common = listOf(LocalAppLocale.current.language) + COMMON_LANGUAGES,
         tagPrefix = "translate",
     ) {
         onPick(it)

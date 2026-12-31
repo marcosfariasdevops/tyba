@@ -343,10 +343,9 @@ internal fun ChannelsList(source: String, name: String, load: suspend (String) -
         LazyColumn(Modifier.testTag("channel-cadences")) {
             items(shown, key = { it.sub.creatorId }) { c ->
                 ListItem(
-                    { Text(gate.drawn(c.sub).name) },
                     supportingContent = { Text(channelCadenceLine(c, now)) },
                     colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                )
+                ) { Text(gate.drawn(c.sub).name) }
             }
             if (leftOut > 0) item(key = "left-out") { LeftOutNote(leftOut, Modifier.padding(horizontal = Spacing.gutter, vertical = Spacing.sm)) }
         }

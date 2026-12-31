@@ -2,6 +2,7 @@
 
 package io.gitlab.marcosfariasdev.tyba.ios
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.AppScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DeviceState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.NetworkPolicy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadManager
@@ -96,7 +97,7 @@ public fun registerBackgroundWork() {
 
 private fun workIn(task: BGTask) {
     startOffScreen()
-    val work = MainScope().launch {
+    val work = KoinPlatform.getKoin().get<CoroutineScope>(AppScope).launch {
         atWork.value = true
         try {
             offScreen.work()
@@ -220,7 +221,11 @@ private fun refreshIn(task: BGTask) {
                 withTimeoutOrNull(NETWORK_WAIT_MILLIS) { networkKnown.first { it } }
                 val syncs = prefs.prefValue(SyncOnPref) && koin.get<NetworkPolicy>().syncNetworkVerdict().first() != NetworkVerdict.NONE
                 val refresh = suspend { feed.refresh(RefreshMode.SMART, RefreshTrigger.BACKGROUND) }
-                if (syncs) offScreenSync.during(refresh) else refresh()
+                if (syncs) {
+                    offScreenSync.during(refresh)
+                } else {
+                    val _ = refresh()
+                }
                 // why: what the round adds to the queue (always archive) arrives a moment after it, and may need time of its own
                 if (withTimeoutOrNull(QUEUED_WAIT_MILLIS) { koin.get<DownloadManager>().pending().first { it } } == true) askForWork()
             }

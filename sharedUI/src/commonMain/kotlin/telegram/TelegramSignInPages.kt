@@ -48,7 +48,6 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.intl.Locale
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramCodeWay
@@ -56,6 +55,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramRefusal
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramStep
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AdaptiveDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.CountryFlag
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalAppLocale
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.QrCode
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.regionNames
@@ -145,7 +145,7 @@ private val CodeSize = 240.dp
 
 @Composable
 private fun PhoneFields(state: TelegramUiState, form: TelegramForm, events: TelegramEvents) {
-    val here = Locale.current.region
+    val here = LocalAppLocale.current.region
     SideEffect(here) { if (form.region == null && callingCode(here) != null) form.region = here }
     var picking by remember { mutableStateOf(false) }
     val refused = state.refusal == TelegramRefusal.PhoneNumber
@@ -221,12 +221,11 @@ private fun CountryDialog(picked: String?, onDismiss: () -> Unit, onPick: (Strin
         LazyColumn {
             items(shown, key = { it.first }) { (region, name) ->
                 ListItem(
-                    headlineContent = { Text(name) },
                     modifier = Modifier.testTag("telegram-country-$region").clip(MaterialTheme.shapes.small).selectable(region == picked, role = Role.RadioButton) { onPick(region) },
                     leadingContent = { CountryFlag(region, height = 16.dp) },
                     trailingContent = { Text("+" + callingCode(region)) },
                     colors = ListItemDefaults.colors(containerColor = if (region == picked) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent),
-                )
+                ) { Text(name) }
             }
             if (shown.isEmpty()) item(key = "none") { Text(stringResource(Res.string.telegram_country_none), Modifier.padding(vertical = Spacing.md), color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }

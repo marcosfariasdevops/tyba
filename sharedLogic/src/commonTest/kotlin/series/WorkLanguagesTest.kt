@@ -4,11 +4,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Repo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentFilter
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRuntime
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpFetcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpResponse
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Keys
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MemoryStore
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.QuickJsRuntime
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.VerifiedExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.effectiveWorkLanguages
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
@@ -66,7 +66,7 @@ class WorkLanguagesTest {
 
     @Test fun theOverrideAppliesToOneCallOnly() = runBlocking<Unit> {
         val m = manifest()
-        ExtensionRuntime.load(VerifiedExtension(m, BUNDLE), { error("no http") }, MemoryStore(), filter = ContentFilter(readingLanguages = listOf("en"))).use { r ->
+        QuickJsRuntime.load(VerifiedExtension(m, BUNDLE), { error("no http") }, MemoryStore(), filter = ContentFilter(readingLanguages = listOf("en"))).use { r ->
             val ids = r.section("w", "s", languages = listOf("pt-br")).items.map { it.id }
             assertEquals(listOf("c", "pt-br"), ids)
             assertEquals("en", r.search("q").items.single().id)

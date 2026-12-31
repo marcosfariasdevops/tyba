@@ -252,7 +252,7 @@ private fun HealthList(list: List<ExtensionHealth>, installed: List<InstalledExt
 @Composable
 private fun HealthGroup(title: StringResource, list: List<ExtensionHealth>, installed: List<InstalledExtension>, onVerify: (ExtensionHealth) -> Unit, onOpen: (String) -> Unit) {
     if (list.isEmpty()) return
-    SectionHeader(stringResource(title), GroupInset)
+    SectionHeader(stringResource(title), inset = GroupInset)
     SettingsGroup {
         list.forEach { h ->
             val name = sourceLabel(h.source, installed)
@@ -403,7 +403,7 @@ private fun HealthDetail(actions: HealthActions, h: ExtensionHealth, name: Strin
                     Row {
                         Column(Modifier.weight(1f)) { list() }
                         Column(Modifier.weight(1f).testTag("health-paths")) {
-                            SectionHeader(open.name, GroupInset)
+                            SectionHeader(open.name, inset = GroupInset)
                             Paths(h.calls.paths(open.name))
                         }
                     }
@@ -420,7 +420,7 @@ private fun HealthDetail(actions: HealthActions, h: ExtensionHealth, name: Strin
 @Composable
 private fun Addresses(hosts: List<AddressCalls>, open: String?, onOpen: (String) -> Unit) {
     val most = hosts.maxOfOrNull { it.calls.calls } ?: return
-    SectionHeader(stringResource(Res.string.health_addresses), GroupInset)
+    SectionHeader(stringResource(Res.string.health_addresses), inset = GroupInset)
     SettingsGroup {
         hosts.forEach { host ->
             AddressRow(host, most, Modifier.testTag("health-host-${host.name}").semantics { selected = host.name == open }) { onOpen(host.name) }

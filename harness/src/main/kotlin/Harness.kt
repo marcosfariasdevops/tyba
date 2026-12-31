@@ -13,7 +13,6 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.WebViewRequest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingContained
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ChatConnector
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRejected
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRuntime
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpFetcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpRequest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpResponse
@@ -182,7 +181,7 @@ private class LiveRun(
         val tap = HttpFetcher { req -> live.fetchWithoutRedirects(req).also { synchronized(exchanges) { exchanges += Exchange(req, it) } } }
         val pages = webView?.let { TapWebView(it, "tyba-harness.${ext.manifest.id}") { request, outcome -> synchronized(webViewExchanges) { webViewExchanges += WebViewExchange(request, outcome) } } }
         try {
-            return ExtensionRuntime.load(
+            return QuickJsRuntime.load(
                 ext,
                 tap,
                 MemoryStore(),
@@ -454,7 +453,7 @@ suspend fun replay(ext: VerifiedExtension, rec: Recording, settings: Map<String,
     val initialCookies = rec.cookies.map { it.copy(value = restore(it.value, values)) }
     val initialUa = rec.userAgent?.let { restore(it, values) }
     val session = MemoryWebViewSessionStore(initialCookies, initialUa)
-    ExtensionRuntime.load(
+    QuickJsRuntime.load(
         ext,
         offline,
         MemoryStore(),

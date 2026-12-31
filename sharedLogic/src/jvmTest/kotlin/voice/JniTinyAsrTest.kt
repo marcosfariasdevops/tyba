@@ -56,7 +56,7 @@ class JniTinyAsrTest {
             val session = model.listen("en-US")
             val heard = samples.chunked(PIECE).map { session.hear(it.toFloatArray()) }
             assertTrue(heard.any { it.partial.isNotEmpty() })
-            heard.zipWithNext { before, after -> assertTrue(after.committed.startsWith(before.committed)) }
+            val _ = heard.zipWithNext { before, after -> assertTrue(after.committed.startsWith(before.committed)) }
             val said = session.finish()
             assertTrue("what you can do for your country" in said.committed, said.committed)
             assertEquals("", said.partial)

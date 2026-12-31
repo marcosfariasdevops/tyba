@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.network
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingUnlessCancelled
 import io.ktor.utils.io.ByteChannel
 import io.ktor.utils.io.jvm.javaio.toInputStream
 import io.ktor.utils.io.writeFully
@@ -59,7 +60,7 @@ class ConnectionProxySocketTest {
 
         init {
             scope.launch {
-                runCatching {
+                runCatchingUnlessCancelled {
                     val chunk = ByteArray(8 * 1024)
                     while (true) {
                         val n = socket.getInputStream().read(chunk)
@@ -71,8 +72,8 @@ class ConnectionProxySocketTest {
                 input.flushAndClose()
             }
             scope.launch {
-                runCatching { output.toInputStream().copyTo(socket.getOutputStream()) }
-                runCatching { socket.shutdownOutput() }
+                val _ = runCatching { output.toInputStream().copyTo(socket.getOutputStream()) }
+                val _ = runCatching { socket.shutdownOutput() }
             }.invokeOnCompletion { if (input.isClosedForWrite) socket.close() }
         }
 

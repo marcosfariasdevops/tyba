@@ -1,3 +1,6 @@
+// why: the Swift shell calls each factory here by the name of the view controller it makes, in PascalCase as Swift writes a type
+@file:Suppress("FunctionName", "ktlint:standard:function-naming")
+
 package io.gitlab.marcosfariasdev.tyba.ios
 
 import androidx.compose.ui.window.ComposeUIViewController
@@ -11,6 +14,7 @@ import io.gitlab.marcosfariasdev.tyba.ios.player.floatingProofScreen
 import io.gitlab.marcosfariasdev.tyba.ios.player.proofScreen
 import io.gitlab.marcosfariasdev.tyba.ios.scan.CameraScanner
 import io.gitlab.marcosfariasdev.tyba.ios.webview.IosWebViewBackend
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.AppScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DeviceState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashEnvironment
@@ -36,6 +40,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.playingTitle
 import io.gitlab.marcosfariasdev.tyba.sharedui.App
 import io.gitlab.marcosfariasdev.tyba.sharedui.shell.appVersion
 import io.gitlab.marcosfariasdev.tyba.sharedui.uiModule
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -83,12 +88,11 @@ private val lock: AppLock by started
 
 /** Starts what the app does beside its screen, when iOS starts it for its downloads alone. */
 internal fun startOffScreen() {
-    started.value
+    val _ = started.value
     resumeTunnel(KoinPlatform.getKoin())
 }
 
 /** The app's one screen, for the Swift shell. */
-@Suppress("FunctionName", "ktlint:standard:function-naming")
 public fun MainViewController(): UIViewController {
     val appLock = lock
     val scanner = CameraScanner.orNull(links)
@@ -99,7 +103,7 @@ public fun MainViewController(): UIViewController {
 internal val links = AppLinks()
 
 // why: made with the app's own screen, so that a proof is not asked about notifications
-private val systemChecks by lazy { IosSystemChecks().also { MainScope().askToNotify(KoinPlatform.getKoin(), it::read) } }
+private val systemChecks by lazy { IosSystemChecks().also { KoinPlatform.getKoin().run { get<CoroutineScope>(AppScope).askToNotify(this, it::read) } } }
 
 /** What joins files, which [useRemuxer] sets. */
 internal lateinit var appRemuxer: Remuxer
@@ -142,26 +146,21 @@ public fun openLink(link: String): Unit = links.open(link, scanned = false)
 
 /** A screen that only plays [url], for a debug build's proof that the player works (`TybaApp.swift`). */
 // why: it takes the graph from the lock's start, as the app does, so the proof plays through the app's own network
-@Suppress("FunctionName", "ktlint:standard:function-naming")
 public fun PlayerProofViewController(url: String): UIViewController = lock.let { proofScreen(KoinPlatform.getKoin().get(), url) }
 
 /** The same for [url], a sound, with Skip silence and Normalize volume on. */
-@Suppress("FunctionName", "ktlint:standard:function-naming")
 public fun FiltersProofViewController(url: String): UIViewController = lock.let { filtersProofScreen(KoinPlatform.getKoin().get(), url) }
 
 /** The same for the clip at [url], with and without the colour correction for media. */
-@Suppress("FunctionName", "ktlint:standard:function-naming")
 public fun ColourProofViewController(url: String): UIViewController = lock.let { colourProofScreen(KoinPlatform.getKoin().get(), url) }
 
 /** The same for the clip at [url], with a picture-in-picture window when the app leaves the screen. */
-@Suppress("FunctionName", "ktlint:standard:function-naming")
 public fun FloatingProofViewController(url: String): UIViewController = lock.let { floatingProofScreen(KoinPlatform.getKoin().get(), url) }
 
 /**
  * Installs the first of [ids] (separated by commas) that answers a search, and asks for each address of [refused], for a debug build's proof
  * that extensions work and stay off the local network (`TybaApp.swift`).
  */
-@Suppress("FunctionName", "ktlint:standard:function-naming")
 public fun ExtensionProofViewController(ids: String, refused: String): UIViewController {
     val traffic = ProofTraffic()
     network = DarwinNetworkEngine.watchedBy(traffic)
@@ -169,19 +168,15 @@ public fun ExtensionProofViewController(ids: String, refused: String): UIViewCon
 }
 
 /** Proves device sync against the ports [silent] and [java] of this machine, for a debug build (`TybaApp.swift`). */
-@Suppress("FunctionName", "ktlint:standard:function-naming")
 public fun SyncProofViewController(silent: String, java: String): UIViewController = lock.let { syncProofScreen(KoinPlatform.getKoin(), SyncProofPeers(silent.toInt(), java.toInt())) }
 
 /** Proves what protects the user's data and accounts, for a debug build (`TybaApp.swift`). */
-@Suppress("FunctionName", "ktlint:standard:function-naming")
 public fun AccountsProofViewController(): UIViewController = lock.let { accountsProofScreen(KoinPlatform.getKoin()) }
 
 /** Downloads what comes in more than one file: [video] with [audio], and the playlists of the server at [server], for a debug build (`TybaApp.swift`). */
-@Suppress("FunctionName", "ktlint:standard:function-naming")
 public fun DownloadsProofViewController(video: String, audio: String, server: String): UIViewController = lock.let { downloadsProofScreen(KoinPlatform.getKoin(), DownloadsProofMedia(video, audio, server)) }
 
 /** Proves the WireGuard tunnel with the server that [config], a file, leads to, for a debug build (`TybaApp.swift`). */
-@Suppress("FunctionName", "ktlint:standard:function-naming")
 public fun TunnelProofViewController(config: String, inside: String, outside: String): UIViewController = lock.let { tunnelProofScreen(KoinPlatform.getKoin(), TunnelProofServers(config, inside, outside)) }
 
 @Volatile private var knownVersion = "unknown"
@@ -193,7 +188,7 @@ private fun start(): AppLock {
     val device = UIDevice.currentDevice
     reportUncaught(CrashReports.open(dataDir()) { CrashEnvironment(knownVersion, "${device.systemName} ${device.systemVersion}", device.model) })
     val koin = startKoin { modules(listOf(iosModule(scope, network) { version.await() }) + sharedLogicModules + uiModule) }.koin
-    koin.get<DeviceState>().webView = IosWebViewBackend
+    koin.get<DeviceState>().webView = IosWebViewBackend()
     val syncHost = koin.get<SyncHost>()
     followNetwork(koin.get(), syncHost)
     followBattery(koin.get())

@@ -109,7 +109,9 @@ private suspend fun pruneCacheFiles(cacheDir: Path, ioDispatcher: CoroutineDispa
             val fs = systemFileSystem()
             fs.listOrNull(cacheDir / dir)?.forEach { f ->
                 val meta = fs.metadataOrNull(f)
-                if (meta?.isRegularFile == true && (meta.lastModifiedAtMillis ?: 0L) < before) runCatching { fs.delete(f, mustExist = false) }
+                if (meta?.isRegularFile == true && (meta.lastModifiedAtMillis ?: 0L) < before) {
+                    val _ = runCatching { fs.delete(f, mustExist = false) }
+                }
             }
         }
     }

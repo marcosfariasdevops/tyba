@@ -37,7 +37,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.vinceglb.filekit.dialogs.FileKitMode
@@ -172,6 +171,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.IconAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalQrScanner
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.OpensIcon
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SecretTextField
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Section
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionHeader
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionScopeLine
@@ -329,7 +329,7 @@ fun WireGuardRows(model: SettingsModel) {
     val usable = (source == TunnelSource.FILES && servers.isNotEmpty()) || (source == TunnelSource.PROVIDER && account != null)
 
     SectionScopeLine(SettingsSection.WIREGUARD)
-    SectionHeader(stringResource(SettingsRes.string.net_wireguard_tunnel), GroupInset, help = stringResource(SettingsRes.string.net_tunnel_help), learnMore = LocalShell.current.nav::openTunnelInfo)
+    SectionHeader(stringResource(SettingsRes.string.net_wireguard_tunnel), inset = GroupInset, help = stringResource(SettingsRes.string.net_tunnel_help), learnMore = LocalShell.current.nav::openTunnelInfo)
     SettingsGroup {
         Box(Modifier.testTag("tunnel-switch")) { SwitchRow(Setting.netTunnel, model.prefs, enabled = !unavailable && usable, supporting = tunnelWarning) }
         if (unavailable) SettingNote(stringResource(SettingsRes.string.net_tunnel_unavailable))
@@ -411,7 +411,7 @@ fun WireGuardRows(model: SettingsModel) {
         }
     }
 
-    SectionHeader(stringResource(SettingsRes.string.net_wireguard_server), GroupInset)
+    SectionHeader(stringResource(SettingsRes.string.net_wireguard_server), inset = GroupInset)
     SettingsGroup {
         if (account != null) {
             val anywhere = stringResource(SettingsRes.string.net_tunnel_anywhere)
@@ -449,7 +449,7 @@ fun WireGuardRows(model: SettingsModel) {
         if (account == null && servers.isEmpty()) SettingNote(stringResource(SettingsRes.string.net_wireguard_server_empty))
     }
 
-    SectionHeader(stringResource(SettingsRes.string.net_tunnel_rotation), GroupInset)
+    SectionHeader(stringResource(SettingsRes.string.net_tunnel_rotation), inset = GroupInset)
     SettingsGroup {
         Box(Modifier.testTag("tunnel-rotate-video")) { SwitchRow(Setting.netTunnelRotateVideo, model.prefs, enabled = !unavailable) }
         val every = listOf(
@@ -516,15 +516,13 @@ private fun MullvadDialog(onDismiss: () -> Unit, onAdd: (String) -> Unit) {
         text = {
             Column {
                 Text(stringResource(CoreRes.string.net_tunnel_add_mullvad_hint), Modifier.padding(bottom = Spacing.md), style = MaterialTheme.typography.bodyMedium)
-                OutlinedTextField(
+                SecretTextField(
                     text,
                     { text = it },
                     Modifier.fillMaxWidth().testTag("mullvad-number"),
                     label = { Text(stringResource(SettingsRes.string.net_tunnel_mullvad_number)) },
-                    singleLine = true,
                     isError = text.isNotBlank() && number == null,
                     supportingText = { Text(stringResource(SettingsRes.string.net_tunnel_mullvad_number_hint)) },
-                    visualTransformation = PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 )
             }
@@ -634,14 +632,11 @@ private fun ProxyDialog(current: ProxySetting?, onDismiss: () -> Unit, onSave: (
                         label = { Text(stringResource(SettingsRes.string.net_proxy_user)) },
                         singleLine = true,
                     )
-                    OutlinedTextField(
+                    SecretTextField(
                         password,
                         { password = it },
                         Modifier.fillMaxWidth().padding(top = Spacing.sm).testTag("proxy-password"),
                         label = { Text(stringResource(SettingsRes.string.net_proxy_password)) },
-                        singleLine = true,
-                        visualTransformation = PasswordVisualTransformation(),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                     )
                 }
             }

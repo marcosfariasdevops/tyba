@@ -18,6 +18,7 @@ import kotlin.io.encoding.Base64
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlin.time.TimeSource
 
 class SegmentsTest {
     private val sp = Segment(10.0, 20.0, SegmentCategory.SPONSOR)
@@ -81,8 +82,8 @@ class SegmentsTest {
             )
         }
         val item = PlayItem("youtube", "abc", ContentType.VIDEO, "t", "https://youtube.com/watch?v=abc")
-        val started = System.nanoTime()
+        val started = TimeSource.Monotonic.markNow()
         assertEquals(listOf(Segment(1.0, 2.0, SegmentCategory.INTRO)), l.streams.fetchSegments(item))
-        assertTrue((System.nanoTime() - started) / 1_000_000 < 1100)
+        assertTrue(started.elapsedNow().inWholeMilliseconds < 1100)
     }
 }

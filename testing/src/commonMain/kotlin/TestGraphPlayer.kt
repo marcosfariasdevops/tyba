@@ -17,7 +17,7 @@ public fun playerParts(graph: TestGraph, streams: StreamRepository = graph.strea
     graph.sourceRelay,
     graph.tunnelControl,
     graph.watchTogether,
-    graph.get(),
+    graph.gatekeeper.contentGate(),
     graph.get(),
     graph.http,
     graph.ioDispatcher,

@@ -7,7 +7,7 @@ plugins {
     id("tyba.jvm")
     id("tyba.kover")
     id("tyba.compose")
-    // why: #715, Compose Hot Reload (:desktopApp:hotRun, on a seeded library through scripts/dev/hot.sh); the catalog pins the release matching Compose 1.12.2 (docs/build-performance.md)
+    // why: #715, Compose Hot Reload (:desktopApp:hotRun, on a seeded library through scripts/dev/hot.sh); the catalog pins the release matching the Compose version (docs/build-performance.md)
     alias(libs.plugins.compose.hot.reload)
 }
 
@@ -39,10 +39,9 @@ val fetchJlibtorrent = Jlibtorrent.DESKTOP[hostTarget]?.let { artifact ->
 dependencies {
     implementation(projects.sharedUI)
     implementation(projects.desktopWebview)
-    implementation(compose.desktop.currentOs)
     // why: decodeToSvgPainter draws the window icon, now that loadSvgPainter is deprecated
     implementation(libs.compose.components.resources)
-    // why: compose.desktop.currentOs no longer brings the Swing Main dispatcher, so the app crashed at startup
+    // why: Compose does not bring the Swing Main dispatcher, so the app crashed at startup
     implementation(libs.coroutines.swing)
     // why: mpv_kmp's Gradle plugin only bundles host libmpv; the Flatpak builds libmpv into /app/lib instead.
     implementation(libs.mpv.kmp.core)

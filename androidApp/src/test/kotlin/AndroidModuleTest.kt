@@ -8,6 +8,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramClient
 import io.gitlab.marcosfariasdev.tyba.sharedui.uiModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.uiParameterTypes
 import io.ktor.client.engine.HttpClientEngine
+import kotlinx.coroutines.flow.Flow
 import okio.FileSystem
 import org.koin.core.annotation.KoinExperimentalAPI
 import org.koin.dsl.koinApplication
@@ -26,11 +27,11 @@ class AndroidModuleTest {
         module { includes(listOf(androidModule) + sharedLogicModules + uiModule) }.verify(
             // why: the plain values the definitions supply themselves, not from the graph: the HttpClient's engine (AppNetwork.httpClient
             // picks it), Torrents' file system, and TelegramHost's clients and
-            // device (a suspend function, so a Function1). AndroidPlayerPlatform's
+            // device (a suspend function, so a Function1), and PlayerParts' content gate (a Flow of ContentGatekeeper). AndroidPlayerPlatform's
             // and AndroidStart's constructors are internal, which verify() does not check;
             // DownloadManager, PlayerController and PlayerUi take only graph types, the interface definitions have no constructor, and parameters with defaults are skipped.
             // uiParameterTypes are what the shared destinations pass to Koin.
-            extraTypes = listOf(HttpClientEngine::class, FileSystem::class, TelegramClient.Factory::class, Function1::class) + uiParameterTypes,
+            extraTypes = listOf(HttpClientEngine::class, FileSystem::class, TelegramClient.Factory::class, Function1::class, Flow::class) + uiParameterTypes,
         )
     }
 

@@ -27,7 +27,7 @@ class WebViewDiagnosticsTest {
 
     private fun backend(result: WebViewResult) = FakeWebViewBackend(onLoadHeadless = { _, _, _, cookies, _ -> WebViewLoadOutcome(result, cookies, "UA/1") })
 
-    private suspend fun load(extension: VerifiedExtension, backend: FakeWebViewBackend) = ExtensionRuntime.load(extension, { error("unused") }, MemoryStore(), webView = backend, webViewProxies = proxies)
+    private suspend fun load(extension: VerifiedExtension, backend: FakeWebViewBackend) = QuickJsRuntime.load(extension, { error("unused") }, MemoryStore(), webView = backend, webViewProxies = proxies)
 
     @Test fun onlyABrowserCheckPageIsReportedOnAWebViewLoad() {
         val found = ChallengeDetector.detectPage("ext", "https://example.org/a", CHECK_PAGE)
@@ -50,7 +50,7 @@ class WebViewDiagnosticsTest {
     @Test fun aWebViewLoadKeepsANotedSignInAndClearsANotedCheck() = runTest {
         val ext = extension("""await webview.load("https://example.org/app"); return { items: [] };""")
         val pacers = Pacers { 0 }
-        ExtensionRuntime.load(ext, { error("unused") }, MemoryStore(), webView = backend(WebViewResult(url = "https://example.org/app")), webViewProxies = proxies, pacers = pacers).use { rt ->
+        QuickJsRuntime.load(ext, { error("unused") }, MemoryStore(), webView = backend(WebViewResult(url = "https://example.org/app")), webViewProxies = proxies, pacers = pacers).use { rt ->
             pacers.challenged(ext.manifest.id, ChallengeKind.SIGN_IN, "https://example.org/login")
             rt.search("q")
             assertEquals(ChallengeKind.SIGN_IN, pacers.challenge(ext.manifest.id))

@@ -122,7 +122,9 @@ internal fun TranslationPage(model: SettingsModel, page: String, back: () -> Uni
     val hit = if (page.endsWith(InPlace.AI_HIT)) InPlace.AI_HIT else ""
     val leave = {
         back()
-        if (hit.isNotEmpty()) focus.toResults()
+        if (hit.isNotEmpty()) {
+            val _ = focus.toResults()
+        }
     }
     val onDevice = { open.value = InPlace.AI + AiPage.DEVICE.name + hit }
     when (AiPage.entries.first { it.name == page.removePrefix(InPlace.AI).removeSuffix(InPlace.AI_HIT) }) {
@@ -157,7 +159,7 @@ private fun TranslationOptions(model: SettingsModel, onSources: () -> Unit) {
     val sources = rememberSourceModes(model).orEmpty()
     if (sources.isEmpty() && !model.hasTelegram) return
     val (own, following) = sources.partition { it.mode.value != AI_FOR_SOURCE_DEFAULT }
-    SectionHeader(stringResource(SettingsRes.string.ai_panel_own_choice), GroupInset)
+    SectionHeader(stringResource(SettingsRes.string.ai_panel_own_choice), inset = GroupInset)
     SettingsGroup {
         own.forEach { key(it.id) { SourceModeRow(it, SettingsRes.string.ai_panel_same) } }
         if (model.hasTelegram) SettingRow(stringResource(CoreRes.string.settings_section_telegram), stringResource(SettingsRes.string.ai_panel_telegram), enabled = false)
@@ -206,7 +208,7 @@ private fun TranslationLimits(model: SettingsModel, state: TranslationHubState) 
     if (state.translating.any { it.device != null }) {
         Box(Modifier.padding(horizontal = GroupInset, vertical = Spacing.sm)) { ProviderNotice(Icons.Outlined.PhoneAndroid, stringResource(SettingsRes.string.ai_device_no_limit), stringResource(SettingsRes.string.ai_device_no_limit_text)) }
     }
-    SectionHeader(stringResource(SettingsRes.string.ai_panel_limits), GroupInset)
+    SectionHeader(stringResource(SettingsRes.string.ai_panel_limits), inset = GroupInset)
     SettingsGroup {
         ChoiceRow(Setting.aiDailyLimit, model.prefs, DAILY_LIMITS.map { it to wholeNumber(it) })
         ChoiceRow(Setting.aiMaxLength, model.prefs, LENGTHS.map { it to stringResource(SettingsRes.string.ai_panel_characters, wholeNumber(it)) }) { stringResource(SettingsRes.string.ai_panel_longest, wholeNumber(it)) }
@@ -217,7 +219,7 @@ private fun TranslationLimits(model: SettingsModel, state: TranslationHubState) 
         )
     }
     if (state.usage.isEmpty()) return
-    SectionHeader(stringResource(SettingsRes.string.ai_panel_days), GroupInset)
+    SectionHeader(stringResource(SettingsRes.string.ai_panel_days), inset = GroupInset)
     SettingsGroup {
         state.usage.forEach { SettingRow(it.provider, pluralStringResource(SettingsRes.plurals.ai_panel_requests, it.requests, localizedInteger(it.requests), state.modelName(it))) }
     }
@@ -248,11 +250,11 @@ private fun TranslationPrivacy(vm: TranslationHubViewModel) {
     val loaded by vm.state.collectAsStateWithLifecycle()
     val state = loaded ?: return
     if (state.providers.isNotEmpty()) {
-        SectionHeader(stringResource(SettingsRes.string.ai_panel_route), GroupInset)
+        SectionHeader(stringResource(SettingsRes.string.ai_panel_route), inset = GroupInset)
         SettingsGroup { state.providers.forEach { key(it.id) { RouteRow(it) { allowed -> vm.allow(it.id, allowed) } } } }
     }
     Text(stringResource(SettingsRes.string.ai_panel_sent), Modifier.padding(horizontal = TileInset, vertical = Spacing.xs), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    SectionHeader(stringResource(SettingsRes.string.ai_panel_device), GroupInset)
+    SectionHeader(stringResource(SettingsRes.string.ai_panel_device), inset = GroupInset)
     SettingsGroup {
         val count = state.history.count
         HistoryRow(if (count == 0) stringResource(SettingsRes.string.ai_panel_history_none) else pluralStringResource(SettingsRes.plurals.ai_panel_history_count, count, count))

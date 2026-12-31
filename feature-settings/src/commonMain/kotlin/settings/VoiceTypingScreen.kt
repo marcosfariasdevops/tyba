@@ -140,7 +140,7 @@ private fun VoiceSwitch(on: PrefState<Boolean>) = Surface(
 private fun VoiceSettings(state: VoiceTypingState, detector: String, metered: Boolean, prefs: PrefStore, events: VoiceEvents) {
     var dialog by remember { mutableStateOf<VoiceDialog?>(null) }
     ImportNotice(state.picked, detector)
-    SectionHeader(stringResource(SettingsRes.string.voice_languages), GroupInset)
+    SectionHeader(stringResource(SettingsRes.string.voice_languages), inset = GroupInset)
     SettingsGroup {
         state.here.forEach { languages -> key(languages.model.name) { HereRow(languages) { dialog = VoiceDialog.Remove(languages) } } }
         val (asked, rest) = state.missing.partition { it.model in state.downloads }

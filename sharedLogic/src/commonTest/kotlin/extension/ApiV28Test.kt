@@ -20,7 +20,7 @@ class ApiV28Test {
         assertFailsWith<ExtensionRejected> { requireLoadable(manifest(minApi = "3.0.0")) }
     }
 
-    private suspend fun rt(code: String, filter: ContentFilter = ContentFilter(), m: Manifest = manifest()) = ExtensionRuntime.load(VerifiedExtension(m, code), { error("no http") }, MemoryStore(), filter = filter)
+    private suspend fun rt(code: String, filter: ContentFilter = ContentFilter(), m: Manifest = manifest()) = QuickJsRuntime.load(VerifiedExtension(m, code), { error("no http") }, MemoryStore(), filter = filter)
 
     private fun item(id: String, extra: String = "") = "{ id: \"$id\", type: \"comic\", title: \"$id\", url: \"https://example.org/$id\"$extra }"
 

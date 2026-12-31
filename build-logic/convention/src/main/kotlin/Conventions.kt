@@ -1,4 +1,5 @@
 import com.android.build.api.dsl.ApplicationExtension
+import com.android.build.api.dsl.CompileSdkSpec
 import com.android.build.api.dsl.KotlinMultiplatformAndroidLibraryTarget
 import com.android.build.api.dsl.Lint
 import com.android.build.api.dsl.TestExtension
@@ -11,6 +12,7 @@ import org.gradle.api.artifacts.component.ModuleComponentSelector
 import org.gradle.api.attributes.java.TargetJvmEnvironment
 import org.gradle.api.tasks.PathSensitivity
 import org.gradle.api.tasks.Sync
+import org.gradle.api.tasks.testing.AbstractTestTask
 import org.gradle.api.tasks.testing.Test
 import org.gradle.api.tasks.testing.logging.TestExceptionFormat
 import org.gradle.kotlin.dsl.apply
@@ -24,11 +26,18 @@ import org.jetbrains.kotlin.compose.compiler.gradle.ComposeCompilerGradlePluginE
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
 import org.jetbrains.kotlin.gradle.dsl.KotlinProjectExtension
 import org.jetbrains.kotlin.gradle.plugin.KotlinPlatformType
+import org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeSimulatorTest
 import org.jetbrains.kotlin.gradle.tasks.KotlinCompilationTask
 
 private fun Project.catalogVersion(name: String): Int = catalogString(name).toInt()
 
 private fun Project.catalogString(name: String): String = extensions.getByType<VersionCatalogsExtension>().named("libs").findVersion(name).get().requiredVersion
+
+/** The catalog's compile SDK, written `<major>.<minor>`: a minor release of Android has APIs of its own. */
+private fun CompileSdkSpec.catalogRelease(project: Project) {
+    val (major, minor) = project.catalogString("android-compileSdk").split('.').map(String::toInt)
+    version = release(major) { minorApiLevel = minor }
+}
 
 /** Sets the module's version to the app version. */
 private fun Project.appVersion() {
@@ -58,10 +67,10 @@ private fun Project.kotlinToolchain() {
         doFirst {
             tmp.get().asFile.apply { mkdirs() }.listFiles()?.forEach { it.deleteRecursively() }
         }
-        // why: the short format names only the exception and the test's first line, which a helper shares between many waits; the message
-        // and the stack say which wait timed out, and a flaky failure on a runner is often the only evidence there is (#566)
-        testLogging { exceptionFormat = TestExceptionFormat.FULL }
     }
+    // why: the short format names only the exception and the test's first line, which a helper shares between many waits; the message
+    // and the stack say which wait timed out, and a flaky failure on a runner is often the only evidence there is (#566)
+    tasks.withType<AbstractTestTask>().configureEach { testLogging { exceptionFormat = TestExceptionFormat.FULL } }
 }
 
 // why: ADR 0015, no baseline and no rule turned off; a finding fails `check` (#294). One lint.xml holds the ignores for dependency jars
@@ -85,7 +94,7 @@ fun Project.optInExperimentalCoroutinesApiInTests() {
     }
 }
 
-/** Kotlin Multiplatform with the jvm() target on the catalog's JDK. */
+/** Kotlin Multiplatform with the jvm() target on the catalog's JDK and, in a build with `-Pios`, the iOS targets. */
 class KmpPlugin : Plugin<Project> {
     override fun apply(target: Project) {
         with(target) {
@@ -95,6 +104,16 @@ class KmpPlugin : Plugin<Project> {
             dependencyFloors()
             extensions.configure<KotlinMultiplatformExtension> {
                 jvm()
+                // why: behind -Pios so no other build downloads the Kotlin/Native compiler or its libraries
+                // why: the simulator target too, which is what a runner can start and photograph, and the one the tests run on
+                if (providers.gradleProperty("ios").isPresent) {
+                    iosArm64()
+                    iosSimulatorArm64()
+                }
+            }
+            // why: a test on the simulator starts in /, not in the module as on the JVM; simctl hands the test the variable without its prefix
+            tasks.withType<KotlinNativeSimulatorTest>().configureEach {
+                environment("SIMCTL_CHILD_TYBA_MODULE_DIR", projectDir.absolutePath, tracked = false)
             }
         }
     }
@@ -106,20 +125,18 @@ class KmpLibraryPlugin : Plugin<Project> {
         with(target) {
             apply<KmpPlugin>()
             pluginManager.apply("com.android.kotlin.multiplatform.library")
-            // why: ADR 0002, code the JVM and Android targets share byte for byte sits in jvmSharedMain; the rest of the default hierarchy stays
+            // why: ADR 0002, code the JVM and Android targets share byte for byte sits in jvmSharedMain, and what needs a library with no web
+            // artifact in nonWebMain, above it and nativeMain; the rest of the default hierarchy stays
             extensions.configure<KotlinMultiplatformExtension> {
-                // why: behind -Pios so no other build downloads the Kotlin/Native compiler or its libraries
-                // why: the simulator target too, which is what a runner can start and photograph
-                if (providers.gradleProperty("ios").isPresent) {
-                    iosArm64()
-                    iosSimulatorArm64()
-                }
                 applyDefaultHierarchyTemplate {
                     common {
-                        group("jvmShared") {
-                            withJvm()
-                            // why: withAndroidTarget matches only the old Android target, not the one of com.android.kotlin.multiplatform.library
-                            withCompilations { it.platformType == KotlinPlatformType.androidJvm }
+                        group("nonWeb") {
+                            group("jvmShared") {
+                                withJvm()
+                                // why: withAndroidTarget matches only the old Android target, not the one of com.android.kotlin.multiplatform.library
+                                withCompilations { it.platformType == KotlinPlatformType.androidJvm }
+                            }
+                            group("native")
                         }
                     }
                 }
@@ -131,7 +148,7 @@ class KmpLibraryPlugin : Plugin<Project> {
             extensions.configure<KotlinMultiplatformExtension> {
                 targets.withType(KotlinMultiplatformAndroidLibraryTarget::class.java).configureEach {
                     namespace = "io.gitlab.marcosfariasdev.tyba." + project.name.lowercase().replace("-", "")
-                    compileSdk = catalogVersion("android-compileSdk")
+                    compileSdk { catalogRelease(project) }
                     minSdk = catalogVersion("android-minSdk")
                     lint { strictLint(project) }
                 }
@@ -279,7 +296,7 @@ class AndroidApplicationPlugin : Plugin<Project> {
             appVersion()
             dependencyFloors()
             extensions.configure<ApplicationExtension> {
-                compileSdk = catalogVersion("android-compileSdk")
+                compileSdk { catalogRelease(project) }
                 defaultConfig {
                     minSdk = catalogVersion("android-minSdk")
                     targetSdk = catalogVersion("android-targetSdk")
@@ -299,7 +316,7 @@ class AndroidTestPlugin : Plugin<Project> {
             appVersion()
             dependencyFloors()
             extensions.configure<TestExtension> {
-                compileSdk = catalogVersion("android-compileSdk")
+                compileSdk { catalogRelease(project) }
                 defaultConfig { targetSdk = catalogVersion("android-targetSdk") }
             }
             // why: AGP has no lint for a test module, and nothing else compiles it in check, so check compiles one variant for the

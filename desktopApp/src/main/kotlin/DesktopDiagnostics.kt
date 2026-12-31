@@ -50,8 +50,12 @@ private fun macMemory(): Map<String, Long> {
 /** What the JVM itself knows on every desktop: memory outside the heap it manages, direct buffers, and the process size where /proc is missing. */
 internal fun desktopProbe(nmt: Boolean): MemoryProbe = MemoryProbe {
     buildMap {
-        if (windows) runCatching { putAll(windowsMemory()) }
-        if (mac) runCatching { putAll(macMemory()) }
+        if (windows) {
+            val _ = runCatching { putAll(windowsMemory()) }
+        }
+        if (mac) {
+            val _ = runCatching { putAll(macMemory()) }
+        }
         if (!linux) put(THREADS, ManagementFactory.getThreadMXBean().threadCount.toLong())
         put("non-heap", ManagementFactory.getMemoryMXBean().nonHeapMemoryUsage.used / 1024)
         ManagementFactory.getPlatformMXBeans(BufferPoolMXBean::class.java).firstOrNull { it.name == "direct" }?.let { put("direct", it.memoryUsed / 1024) }

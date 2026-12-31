@@ -67,6 +67,7 @@ import io.ktor.client.engine.HttpClientEngine
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.job
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
@@ -119,7 +120,7 @@ class KoinModulesTest {
     fun everyConstructorDependencyIsDeclared() {
         module { includes(sharedLogicModules + uiModule) }.verify(
             // why: the HttpClient's engine is the one AppNetwork.httpClient picks, not a definition of the graph; uiParameterTypes are what the destinations
-            // pass to Koin; a Path is a directory the platform module names (CacheDir, BooksDir) and the FileSystem is systemFileSystem(); the sync sockets,
+            // pass to Koin; a Path is a directory the platform module names (CacheDir, BooksDir) and the FileSystem is systemFileSystem(); PlayerParts' content gate is a Flow of ContentGatekeeper; the sync sockets,
             // the loopback redirects, the network engine, the loopback proxies, the SOCKS5 server, the torrent engine, the file server, the Telegram host, the device's translator and what voice typing listens with are what each platform module declares
             extraTypes = listOf(
                 FileSystem::class,
@@ -137,6 +138,7 @@ class KoinModulesTest {
                 PlayerPlatform::class,
                 CoroutineScope::class,
                 HttpClientEngine::class,
+                Flow::class,
                 Path::class,
                 SpeechRecognizer::class,
                 VoiceRecorder::class,

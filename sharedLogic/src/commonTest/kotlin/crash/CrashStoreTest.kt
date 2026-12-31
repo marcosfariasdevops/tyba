@@ -26,7 +26,7 @@ class CrashStoreTest {
         val name = checkNotNull(store.record("refresh-1", IllegalStateException("boom"), heapCapMb = 2048))
         val text = checkNotNull(store.read(name))
         assertTrue(text.startsWith("tyba crash report\ntime: 2026-11-21T10:00:00Z\napp: 0.7.2\nos: Linux 6.1\ndevice: Test device\nthread: refresh-1\nheap cap: 2048 MB\n\n"), text)
-        assertTrue("java.lang.IllegalStateException: boom" in text, text)
+        assertTrue("${IllegalStateException("boom")}" in text, text)
     }
 
     @Test fun reportsListNewestFirstWithTimeAndFirstLine() {
@@ -34,7 +34,7 @@ class CrashStoreTest {
         now = now + 5.seconds
         store.record("b", RuntimeException("second"))
         val list = store.reports()
-        assertEquals(listOf("java.lang.RuntimeException: second", "java.lang.RuntimeException: first"), list.map { it.summary })
+        assertEquals(listOf(RuntimeException("second").toString(), RuntimeException("first").toString()), list.map { it.summary })
         assertEquals(Instant.parse("2026-11-21T10:00:05Z"), list[0].time)
     }
 
@@ -51,8 +51,8 @@ class CrashStoreTest {
         }
         val list = store.reports()
         assertEquals(CRASH_REPORTS_KEPT, list.size)
-        assertEquals("java.lang.RuntimeException: crash 24", list.first().summary)
-        assertEquals("java.lang.RuntimeException: crash 5", list.last().summary)
+        assertEquals(RuntimeException("crash 24").toString(), list.first().summary)
+        assertEquals(RuntimeException("crash 5").toString(), list.last().summary)
     }
 
     @Test fun aCrashIsUnseenUntilAcknowledgedAndDeleteAllClearsEverything() {

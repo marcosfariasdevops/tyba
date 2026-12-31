@@ -71,6 +71,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TrailingIcon
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberInstalledExtensions
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberPref
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.sliderAt
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.typeLabel
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
@@ -152,10 +153,8 @@ private fun RuleDialog(initial: ArchiveRule, extensions: List<InstalledExtension
                 }
                 Label(stringResource(SettingsRes.string.dlset_rules_length) + ": " + lengthLabel(r.longerThanSeconds))
                 Slider(
-                    ARCHIVE_LENGTH_STOPS.indexOf(r.longerThanSeconds).coerceAtLeast(0).toFloat(),
+                    sliderAt(ARCHIVE_LENGTH_STOPS.indexOf(r.longerThanSeconds).coerceAtLeast(0).toFloat(), 0f..ARCHIVE_LENGTH_STOPS.lastIndex.toFloat(), ARCHIVE_LENGTH_STOPS.size - 2),
                     { r = r.copy(longerThanSeconds = ARCHIVE_LENGTH_STOPS[it.toInt().coerceIn(ARCHIVE_LENGTH_STOPS.indices)]) },
-                    valueRange = 0f..ARCHIVE_LENGTH_STOPS.lastIndex.toFloat(),
-                    steps = ARCHIVE_LENGTH_STOPS.size - 2,
                 )
                 Label(stringResource(SettingsRes.string.dlset_rules_then))
                 for (a in ArchiveAction.entries) {

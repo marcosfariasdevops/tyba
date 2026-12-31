@@ -162,7 +162,7 @@ class CollectionLayoutTest : UiTest() {
         val offered = onNode(slider).fetchSemanticsNode().config[SemanticsProperties.ProgressBarRangeInfo]
         assertEquals(across().toFloat(), offered.current)
         val most = offered.range.endInclusive
-        onNode(slider).performSemanticsAction(SemanticsActions.SetProgress) { it(most) }
+        onNode(slider).performSemanticsAction(SemanticsActions.SetProgress) { val _ = it(most) }
         waitUntil(timeoutMillis = 10_000) { across() == most.toInt() }
     }
 }

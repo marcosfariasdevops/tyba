@@ -31,6 +31,8 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilledTonalToggleButton
+import androidx.compose.material3.FilledTonalToggleButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonColors
 import androidx.compose.material3.LinearProgressIndicator
@@ -38,8 +40,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.ToggleButtonDefaults
-import androidx.compose.material3.TonalToggleButton
+import androidx.compose.material3.ToggleButtonShapes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
@@ -340,7 +341,7 @@ private fun DetailArtwork(art: DetailArt, identity: DetailIdentity, size: ArtSiz
         }
 
         // why: an initial or a face would name a blurred creator, and a mosaic shows its covers, so a blurred page draws neither
-        is DetailArt.Portrait -> Avatar(if (blurred) "" else identity.title, art.imageUrl.takeUnless { blurred }, size.avatar, art.source ?: identity.source, onArt)
+        is DetailArt.Portrait -> Avatar(if (blurred) "" else identity.title, art.imageUrl.takeUnless { blurred }, size = size.avatar, source = art.source ?: identity.source, onLoaded = onArt)
 
         is DetailArt.Collage -> Box(Modifier.size(size.square).clip(shape).testTag("detail-collage")) {
             val thumbnails = if (blurred) emptyList() else art.thumbnails
@@ -558,13 +559,13 @@ private fun ActionTiles(actions: DetailActions, modifier: Modifier = Modifier) {
                     FilledTonalButton({}, size.testTag("detail-follow-pending"), enabled = false, shape = slot.shape) { Text(stringResource(CoreRes.string.a11y_sr_loading)) }
                 } else {
                     val words = stringResource(if (follow.followed) CoreRes.string.detail_following else CoreRes.string.detail_follow)
-                    TonalToggleButton(
+                    FilledTonalToggleButton(
                         follow.followed,
                         follow.onChange,
                         size.testTag("detail-follow"),
                         enabled = follow.enabled,
-                        shapes = ToggleButtonDefaults.shapes(shape = slot.shape, pressedShape = slot.shape, checkedShape = slot.shape),
-                        colors = ToggleButtonDefaults.tonalToggleButtonColors(scheme.surfaceContainerHighest, scheme.onSurface, checkedContainerColor = scheme.secondaryContainer, checkedContentColor = scheme.onSecondaryContainer),
+                        shapes = ToggleButtonShapes(slot.shape, slot.shape, slot.shape),
+                        colors = FilledTonalToggleButtonDefaults.colors(scheme.surfaceContainerHighest, scheme.onSurface, checkedContainerColor = scheme.secondaryContainer, checkedContentColor = scheme.onSecondaryContainer),
                         contentPadding = PaddingValues(Spacing.xs),
                     ) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.xs)) { TileContent(if (follow.followed) Icons.Default.Check else Icons.Default.Add, words, words) }
@@ -612,14 +613,14 @@ private fun LabelledActions(actions: DetailActions, modifier: Modifier = Modifie
         if (follow?.pending == true) FilledTonalButton({}, button.testTag("detail-follow-pending"), enabled = false, contentPadding = padding) { Text(stringResource(CoreRes.string.a11y_sr_loading)) }
         follow?.takeUnless { it.pending }?.let {
             val scheme = MaterialTheme.colorScheme
-            TonalToggleButton(
+            FilledTonalToggleButton(
                 it.followed,
                 it.onChange,
                 button.testTag("detail-follow"),
                 enabled = it.enabled,
                 // why: Follow and Save are a pair in one look, and the words and the icon say which is on
-                shapes = ToggleButtonDefaults.shapes(checkedShape = ButtonDefaults.shape),
-                colors = ToggleButtonDefaults.tonalToggleButtonColors(scheme.secondaryContainer, scheme.onSecondaryContainer, checkedContainerColor = scheme.secondaryContainer, checkedContentColor = scheme.onSecondaryContainer),
+                shapes = FilledTonalToggleButtonDefaults.shapesFor(FilledTonalToggleButtonDefaults.size).copy(checkedShape = ButtonDefaults.shape),
+                colors = FilledTonalToggleButtonDefaults.colors(scheme.secondaryContainer, scheme.onSecondaryContainer, checkedContainerColor = scheme.secondaryContainer, checkedContentColor = scheme.onSecondaryContainer),
                 contentPadding = padding,
             ) {
                 ButtonContent(if (it.followed) Icons.Default.Check else Icons.Default.Add, stringResource(if (it.followed) CoreRes.string.detail_following else CoreRes.string.detail_follow))

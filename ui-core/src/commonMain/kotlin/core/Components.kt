@@ -384,7 +384,7 @@ fun GroupedOverflowAction(actions: List<DetailAction>, round: Boolean = false, c
         val groups = actions.groupBy { it.group }.entries.toList()
         groups.forEachIndexed { index, (name, rows) ->
             DropdownMenuGroup(MenuDefaults.groupShape(index, groups.size), containerColor = MaterialTheme.colorScheme.surfaceContainerHigh) {
-                name?.let { MenuDefaults.Label { Text(it, color = MaterialTheme.colorScheme.primary) } }
+                name?.let { MenuDefaults.DropdownMenuGroupLabel { Text(it, color = MaterialTheme.colorScheme.primary) } }
                 rows.forEachIndexed { i, a ->
                     DropdownMenuItem(
                         {
@@ -445,7 +445,7 @@ fun IconAction(
     enabled: Boolean = true,
     tint: Color = LocalContentColor.current,
 ) {
-    Tip(label, TooltipAnchorPosition.Below) {
+    Tip(label, TipSide.Below) {
         IconButton(onClick = onClick, shapes = IconButtonDefaults.shapes(), modifier = modifier, enabled = enabled) { Icon(icon, label, tint = if (enabled) tint else LocalContentColor.current) }
     }
 }
@@ -463,7 +463,7 @@ private const val IMAGE_SCRIM = 0.45f
 /** An icon button on a round container as large as its touch target, for an action in the page beside its labelled buttons. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun RoundAction(icon: ImageVector, label: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, colors: IconButtonColors = pageActionColors()) = Tip(label, TooltipAnchorPosition.Below) {
+fun RoundAction(icon: ImageVector, label: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, colors: IconButtonColors = pageActionColors()) = Tip(label, TipSide.Below) {
     FilledIconButton(
         onClick,
         IconButtonDefaults.shapes(),
@@ -473,13 +473,23 @@ fun RoundAction(icon: ImageVector, label: String, onClick: () -> Unit, modifier:
     ) { Icon(icon, label) }
 }
 
+/** Where a tooltip shows, next to its control. */
+// why: Material's TooltipAnchorPosition is experimental, and in a signature it would ask every caller to opt in
+enum class TipSide { Above, Below }
+
+@OptIn(ExperimentalMaterial3Api::class)
+internal fun TipSide.anchor(): TooltipAnchorPosition = when (this) {
+    TipSide.Above -> TooltipAnchorPosition.Above
+    TipSide.Below -> TooltipAnchorPosition.Below
+}
+
 /** Material's plain tooltip of [label] over [content], for a button that shows no label of its own; with [show] false, [content] alone. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun Tip(label: String, position: TooltipAnchorPosition = TooltipAnchorPosition.Above, show: Boolean = true, content: @Composable () -> Unit) {
+fun Tip(label: String, side: TipSide = TipSide.Above, show: Boolean = true, content: @Composable () -> Unit) {
     if (!show) return content()
     TooltipBox(
-        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(position),
+        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(side.anchor()),
         tooltip = { PlainTooltip { Text(label) } },
         state = rememberTooltipState(),
         content = content,
@@ -576,7 +586,7 @@ fun SkeletonBlock(modifier: Modifier = Modifier, shape: Shape = MaterialTheme.sh
 
 // why: same shape and colour as [Thumbnail] before its image arrives, so the card fills in without a jump
 @Composable
-fun ThumbnailSkeleton(modifier: Modifier, shape: Shape, aspect: Float = CardShape.LANDSCAPE.aspect, height: Dp? = null) = Box(modifier.then(if (height == null) Modifier.aspectRatio(aspect) else Modifier.height(height)).testTag("skeleton-thumb").background(MaterialTheme.colorScheme.surfaceContainerHighest, shape))
+fun ThumbnailSkeleton(shape: Shape, modifier: Modifier = Modifier, aspect: Float = CardShape.LANDSCAPE.aspect, height: Dp? = null) = Box(modifier.then(if (height == null) Modifier.aspectRatio(aspect) else Modifier.height(height)).testTag("skeleton-thumb").background(MaterialTheme.colorScheme.surfaceContainerHighest, shape))
 
 @Composable
 @ReadOnlyComposable
@@ -586,7 +596,7 @@ private fun lineHeight(style: TextStyle): Dp = with(LocalDensity.current) {
 
 /** A box of [lines] lines of [style] holding bars of the given width fractions, each a bit shorter than a line. */
 @Composable
-fun SkeletonLines(style: TextStyle, modifier: Modifier, vararg widths: Float) {
+fun SkeletonLines(style: TextStyle, modifier: Modifier = Modifier, vararg widths: Float) {
     val line = lineHeight(style)
     Column(modifier.fillMaxWidth().height(line * widths.size)) {
         widths.forEach { w -> Box(Modifier.fillMaxWidth().height(line), Alignment.CenterStart) { SkeletonBlock(Modifier.fillMaxWidth(w).height(line - 4.dp)) } }
@@ -615,13 +625,15 @@ fun DelayedSkeleton(delayMillis: Long = 200, content: @Composable () -> Unit) {
 
 /** Measures like [MediaRow]; keep in step when MediaRow changes. */
 @Composable
-fun SkeletonRow(thumbnail: Dp = Sizes.rowThumbnail, large: Boolean = false, shape: CardShape = CardShape.LANDSCAPE) {
+fun SkeletonRow(modifier: Modifier = Modifier, thumbnail: Dp = Sizes.rowThumbnail, large: Boolean = false, shape: CardShape = CardShape.LANDSCAPE) {
     val type = MaterialTheme.typography
+    // why: 10dp is what a Material list item leaves above and below its content
+    val vertical = if (large) Spacing.sm else 10.dp
     Row(
-        Modifier.fillMaxWidth().padding(start = if (large) Spacing.sm else LocalGridMargin.current, end = Spacing.xs, top = Spacing.sm, bottom = Spacing.sm),
+        modifier.fillMaxWidth().padding(start = if (large) Spacing.sm else LocalGridMargin.current, end = Spacing.xs, top = vertical, bottom = vertical),
         verticalAlignment = if (large) Alignment.Top else Alignment.CenterVertically,
     ) {
-        ThumbnailSkeleton(Modifier.width(rowThumbnailWidth(thumbnail, shape)), MaterialTheme.shapes.medium, shape.aspect)
+        ThumbnailSkeleton(MaterialTheme.shapes.medium, Modifier.width(rowThumbnailWidth(thumbnail, shape)), shape.aspect)
         Column(Modifier.weight(1f).padding(start = if (large) Spacing.lg else Spacing.md, end = Spacing.xs, top = if (large) Spacing.xs else 0.dp)) {
             SkeletonLines(if (large) type.titleMedium else type.titleSmall, Modifier, 1f, 0.6f)
             SkeletonLines(if (large) type.bodyMedium else type.bodySmall, Modifier.padding(top = if (large) Spacing.xs else 2.dp), 0.5f)
@@ -632,10 +644,10 @@ fun SkeletonRow(thumbnail: Dp = Sizes.rowThumbnail, large: Boolean = false, shap
 
 /** Measures like [MediaCard]; keep in step when MediaCard changes. */
 @Composable
-fun SkeletonCard(large: Boolean = false, shape: CardShape = CardShape.LANDSCAPE, cell: JustifiedCell? = null) {
+fun SkeletonCard(modifier: Modifier = Modifier, large: Boolean = false, shape: CardShape = CardShape.LANDSCAPE, cell: JustifiedCell? = null) {
     val type = MaterialTheme.typography
-    Column(Modifier.padding(horizontal = cell?.inset ?: Spacing.sm, vertical = Spacing.sm)) {
-        ThumbnailSkeleton(Modifier.fillMaxWidth(), MaterialTheme.shapes.medium, shape.aspect, cell?.height)
+    Column(modifier.padding(horizontal = cell?.inset ?: Spacing.sm, vertical = Spacing.sm)) {
+        ThumbnailSkeleton(MaterialTheme.shapes.medium, Modifier.fillMaxWidth(), shape.aspect, cell?.height)
         if (shape == CardShape.LANDSCAPE || cell != null) {
             SkeletonLines(if (large) type.titleMedium else type.titleSmall, Modifier.padding(top = Spacing.sm), 1f)
         } else {
@@ -709,8 +721,8 @@ fun ConfirmDialog(
 }
 
 @Composable
-fun SectionHeader(text: String, inset: Dp = Spacing.gutter, help: String? = null, trailing: (@Composable () -> Unit)? = null, learnMore: (() -> Unit)? = null) {
-    val padding = Modifier.fillMaxWidth().padding(start = inset, end = inset, top = Spacing.lg, bottom = Spacing.xs)
+fun SectionHeader(text: String, modifier: Modifier = Modifier, inset: Dp = Spacing.gutter, help: String? = null, trailing: (@Composable () -> Unit)? = null, learnMore: (() -> Unit)? = null) {
+    val padding = modifier.fillMaxWidth().padding(start = inset, end = inset, top = Spacing.lg, bottom = Spacing.xs)
     if (trailing != null) {
         return Row(padding, verticalAlignment = Alignment.CenterVertically) {
             Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
@@ -729,20 +741,20 @@ fun SectionHeader(text: String, inset: Dp = Spacing.gutter, help: String? = null
 
 /** The image when there is one that loads, otherwise the name's initial; [onLoaded] gets the image once it is drawn. */
 @Composable
-fun Avatar(name: String, imageUrl: String? = null, size: Dp = Sizes.avatar, source: String? = null, onLoaded: (url: String) -> Unit = {}) = AvatarCircle(name, size) {
+fun Avatar(name: String, imageUrl: String?, modifier: Modifier = Modifier, size: Dp = Sizes.avatar, source: String? = null, onLoaded: (url: String) -> Unit = {}) = AvatarCircle(name, size, modifier) {
     if (imageUrl != null) AsyncImage(sourceImageModel(LocalPlatformContext.current, imageUrl, source), null, Modifier.fillMaxSize().mediaCorrection(), contentScale = ContentScale.Crop, onSuccess = { onLoaded(imageUrl) })
 }
 
 /** [Avatar] with a [picture] the app holds in memory, which has no URL. */
 @Composable
-fun PictureAvatar(name: String, picture: ByteArray?, size: Dp = Sizes.avatar) = AvatarCircle(name, size) {
+fun PictureAvatar(name: String, picture: ByteArray?, modifier: Modifier = Modifier, size: Dp = Sizes.avatar) = AvatarCircle(name, size, modifier) {
     if (picture != null) AsyncImage(picture, null, Modifier.fillMaxSize().mediaCorrection(), contentScale = ContentScale.Crop)
 }
 
 @Composable
-private fun AvatarCircle(name: String, size: Dp, image: @Composable () -> Unit) {
+private fun AvatarCircle(name: String, size: Dp, modifier: Modifier, image: @Composable () -> Unit) {
     Box(
-        Modifier.size(size).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer),
+        modifier.size(size).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer),
         contentAlignment = Alignment.Center,
     ) {
         Text(

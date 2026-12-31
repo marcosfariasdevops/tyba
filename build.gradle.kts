@@ -55,3 +55,7 @@ kover {
 }
 
 tasks.named<CoverageRatchet>("coverageRatchet") { modules.set(measured.map { it.removePrefix(":") }) }
+
+// why: gradle/gradle-daemon-jvm.properties picks the JVM the daemon starts on; it is written by this task, so the version comes from the
+// same catalog entry as the toolchain
+tasks.updateDaemonJvm { languageVersion = JavaLanguageVersion.of(libs.versions.jdk.get()) }

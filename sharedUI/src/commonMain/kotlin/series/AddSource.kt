@@ -67,6 +67,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.InstalledSources
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LoadingBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalExtensionTexts
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalVoiceTyping
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.QueryField
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SearchHint
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Thumbnail
@@ -165,7 +166,7 @@ internal fun SourceSearchField(query: String, onQuery: (String) -> Unit, onSearc
     val voice = rememberSpokenField(text)
     Column(modifier) {
         Surface(Modifier.fillMaxWidth(), SearchBarDefaults.inputFieldShape, color) {
-            SearchBarDefaults.InputField(
+            QueryField(
                 state = text,
                 onSearch = {
                     focus.clearFocus()

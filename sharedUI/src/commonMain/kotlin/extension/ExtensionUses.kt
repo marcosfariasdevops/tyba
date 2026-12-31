@@ -121,7 +121,7 @@ internal fun ExtensionUses(usage: ExtensionUsage, cookies: Int, now: Long, onBro
     BoxWithConstraints {
         val wide = maxWidth >= WIDE_ROWS
         Column {
-            SectionHeader(if (since == null) stringResource(Res.string.ext_used_days, USAGE_DAYS) else stringResource(Res.string.ext_used_since, dateText(since)), GroupInset)
+            SectionHeader(if (since == null) stringResource(Res.string.ext_used_days, USAGE_DAYS) else stringResource(Res.string.ext_used_since, dateText(since)), inset = GroupInset)
             SettingsGroup(Modifier.testTag("ext-used")) {
                 pages?.let {
                     UseRow(Icons.Outlined.Public, stringResource(Res.string.ext_use_browser), stringResource(Res.string.ext_use_browser_about), pluralStringResource(Res.plurals.ext_use_opened, it.count, it.count), lastText(it, now), wide, onClick = onBrowser)
@@ -151,7 +151,7 @@ internal fun ExtensionUses(usage: ExtensionUsage, cookies: Int, now: Long, onBro
                 if (listOf(pages, checks, early, recorded).all { it == null } && cookies == 0) SettingNote(stringResource(Res.string.ext_used_nothing))
             }
             if (recorded == null) {
-                SectionHeader(stringResource(Res.string.ext_unused_title), GroupInset)
+                SectionHeader(stringResource(Res.string.ext_unused_title), inset = GroupInset)
                 SettingsGroup {
                     UseRow(Icons.AutoMirrored.Outlined.Article, stringResource(Res.string.ext_use_record), stringResource(Res.string.ext_use_record_about), stringResource(Res.string.ext_use_not_asked), null, wide, used = false)
                 }
@@ -235,12 +235,11 @@ internal fun DialogHeading(text: String, top: Dp = Spacing.lg) = Text(
 
 @Composable
 private fun HostRow(h: UsedHost, now: Long, first: Boolean, last: Boolean) = ListItem(
-    headlineContent = { Text(h.host, fontWeight = FontWeight.Medium) },
     modifier = Modifier.clip(segment(first, last)),
     supportingContent = { Text(whenText(h.lastAtMillis, now), style = MaterialTheme.typography.bodySmall) },
     trailingContent = { Text(pluralStringResource(Res.plurals.ext_use_times, h.count, h.count), color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.labelLarge) },
     colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerHighest),
-)
+) { Text(h.host, fontWeight = FontWeight.Medium) }
 
 /** The shape of a row in a list of segments, round at the ends of the list. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)

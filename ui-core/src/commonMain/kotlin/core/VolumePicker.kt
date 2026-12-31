@@ -37,7 +37,6 @@ internal fun VolumePicker(b: SeriesBody, st: ShelfState, onDismiss: () -> Unit) 
                 // why: a group of the app's is called by its number alone, so its entries tell where one is
                 val line = listOfNotNull(volumeRange(b, v).takeIf { v.volume.kind == VolumeKind.BLOCK }, volumeState(b, v).label).joinToString(" · ").ifEmpty { null }
                 ListItem(
-                    { GroupName(b, v, blurred) },
                     Modifier.selectable(v.id == open, role = Role.RadioButton) {
                         b.shelf?.open(v.id)
                         onDismiss()
@@ -45,7 +44,7 @@ internal fun VolumePicker(b: SeriesBody, st: ShelfState, onDismiss: () -> Unit) 
                     supportingContent = line?.takeUnless { blurred }?.let { { Text(it) } },
                     leadingContent = { RadioButton(v.id == open, null) },
                     colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                )
+                ) { GroupName(b, v, blurred) }
             }
         }
     }

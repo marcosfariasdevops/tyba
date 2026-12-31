@@ -123,7 +123,7 @@ private fun VoiceSection(model: SettingsModel) {
     if (available != true) return
     val on = rememberPref(model.prefs, VoiceTypingPref)
     val show = rememberOpenPage()
-    SectionHeader(stringResource(SettingsRes.string.voice_fields), GroupInset)
+    SectionHeader(stringResource(SettingsRes.string.voice_fields), inset = GroupInset)
     SettingsGroup { NavRow(Setting.voiceTyping, stringResource(if (on.value) SettingsRes.string.voice_on else CoreRes.string.common_off)) { show(AiPage.VOICE) } }
 }
 
@@ -144,17 +144,17 @@ private fun TranslationSection(model: SettingsModel) {
 
         loaded.providers.isEmpty() -> {
             FirstProvider()
-            SectionHeader(stringResource(SettingsRes.string.ai_panel_until), GroupInset)
+            SectionHeader(stringResource(SettingsRes.string.ai_panel_until), inset = GroupInset)
             TranslationRows(model, loaded.providers)
             KeptHistory(loaded.history)
         }
 
         else -> {
-            SectionHeader(stringResource(SettingsRes.string.ai_panel_translation), GroupInset)
+            SectionHeader(stringResource(SettingsRes.string.ai_panel_translation), inset = GroupInset)
             TranslationRows(model, loaded.providers)
-            SectionHeader(stringResource(SettingsRes.string.ai_provider_list), GroupInset)
+            SectionHeader(stringResource(SettingsRes.string.ai_provider_list), inset = GroupInset)
             SettingsGroup { ProviderRows(loaded.translating) }
-            SectionHeader(stringResource(SettingsRes.string.ai_panel_activity), GroupInset)
+            SectionHeader(stringResource(SettingsRes.string.ai_panel_activity), inset = GroupInset)
             ActivityRows(model, loaded)
         }
     }
@@ -213,7 +213,7 @@ private fun Explained(icon: ImageVector, title: StringResource, text: StringReso
 @Composable
 private fun KeptHistory(history: HistorySummary) {
     if (history.count == 0) return
-    SectionHeader(stringResource(SettingsRes.string.ai_panel_kept), GroupInset)
+    SectionHeader(stringResource(SettingsRes.string.ai_panel_kept), inset = GroupInset)
     SettingsGroup { HistoryRow(historyLabel(history)) }
 }
 

@@ -294,7 +294,7 @@ class Journey {
                             log("FAIL  line $n: $line: ${t.message?.lineSequence()?.firstOrNull()}")
                             // why: Koin says which class it could not create, and only the innermost cause says why
                             generateSequence(t.cause) { it.cause }.lastOrNull()?.let { log("      cause: ${it.brief()}") }
-                            runCatching { capture("FAILED-line-$n") }
+                            val _ = runCatching { capture("FAILED-line-$n") }
                             throw t
                         }
                     }
@@ -544,7 +544,7 @@ class Journey {
                 val tag = need().substringBefore(' ')
                 val value = need().substringAfter(' ').toFloat()
                 settle()
-                onNode(hasTestTag(tag)).performScrollTo().performSemanticsAction(SemanticsActions.SetProgress) { it(value) }
+                onNode(hasTestTag(tag)).performScrollTo().performSemanticsAction(SemanticsActions.SetProgress) { val _ = it(value) }
                 settle()
             }
 
@@ -595,7 +595,7 @@ class Journey {
                 val step = nodes[biggest].boundsInRoot.height * FLING_SHARE * n.sign
                 mainClock.autoAdvance = false
                 repeat(abs(n)) {
-                    lists[biggest].performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, step) }
+                    lists[biggest].performSemanticsAction(SemanticsActions.ScrollBy) { val _ = it(0f, step) }
                     timeFrames(need().substringBefore(' '), FLING_FRAMES)
                 }
                 mainClock.autoAdvance = true

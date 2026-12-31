@@ -149,7 +149,7 @@ fun ColorCorrectionRows(model: SettingsModel, os: OsCorrection, mac: Boolean, hi
         val on = os.type?.let { stringResource(SettingsRes.string.a11y_cc_os_on, correctionLabel(it.asCorrection())) } ?: stringResource(SettingsRes.string.a11y_cc_os_on_any)
         Box(Modifier.testTag("cc-os")) {
             SettingRow(if (os.on) on else stringResource(SettingsRes.string.a11y_cc_os_off)) {
-                OutlinedButton({ openSystem() }) { Text(stringResource(SettingsRes.string.a11y_cc_os_open)) }
+                OutlinedButton({ val _ = openSystem() }) { Text(stringResource(SettingsRes.string.a11y_cc_os_open)) }
             }
         }
         if (os.on && type.value != CorrectionType.OFF) Box(Modifier.testTag("cc-double")) { SettingNote(stringResource(SettingsRes.string.a11y_cc_double)) }

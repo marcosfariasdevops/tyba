@@ -16,6 +16,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.SUBTITLES_DIR
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.isFresh
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.lruMap
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.pruneCaches
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ChannelCacheEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TextVariant
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TextVariantKind
@@ -71,7 +72,7 @@ class SourceCacheTest {
 
     @Test fun aFailedFetchStoresNothing() = runBlocking<Unit> {
         val l = testGraph()
-        runCatching { l.sourceCalls.cachedOrFetch(ENTRY) { error("down") } }
+        runCatchingExceptions { l.sourceCalls.cachedOrFetch(ENTRY) { error("down") } }
         assertNull(l.db.channelCache().get("s", "", "explore:sections"))
     }
 
@@ -122,7 +123,7 @@ class SourceCacheTest {
         val m = lruMap<String, Int>(2)
         m["a"] = 1
         m["b"] = 2
-        m["a"]
+        val _ = m["a"]
         m["c"] = 3
         assertEquals(setOf("a", "c"), m.keys)
     }

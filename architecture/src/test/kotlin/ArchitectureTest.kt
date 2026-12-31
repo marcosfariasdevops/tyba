@@ -15,7 +15,7 @@ class ArchitectureTest {
     private val project = Konsist.scopeFromProject()
     private val sharedLogic = Konsist.scopeFromProject(moduleName = "sharedLogic")
     private val base = "io.gitlab.marcosfariasdev.tyba"
-    private val mainSets = listOf("/src/commonMain/", "/src/jvmSharedMain/", "/src/skiaMain/", "/src/jvmMain/", "/src/androidMain/", "/src/iosMain/", "/src/main/")
+    private val mainSets = listOf("/src/commonMain/", "/src/nonWebMain/", "/src/jvmSharedMain/", "/src/skiaMain/", "/src/jvmMain/", "/src/androidMain/", "/src/iosMain/", "/src/main/")
     private val featureResourcePackages = listOf("$base.featurereader.resources", "$base.featureplayer.resources", "$base.featuresubscriptions.resources", "$base.featuresettings.resources")
 
     private fun assertNone(rule: String, found: List<String>) = assertTrue(found.isEmpty(), "$rule: $found")
@@ -311,7 +311,7 @@ class ArchitectureTest {
         val main = project.files.filter { f -> mainSets.any { it in f.path } }
         val classes = main.filter { it.packagee?.name == "$base.sharedlogic.integrations" }.flatMap { f -> f.classes().map { "$base.sharedlogic.integrations.${it.name}" } }
         assertNone("a service this rule names is gone: update its list", services - classes.toSet())
-        val found = main.filter { "/sharedLogic/src/commonMain/kotlin/di/" !in it.path }.flatMap { f -> f.imports.filter { i -> i.name in services || i.name.startsWith("$base.sharedlogic.integrations.parse") }.map { "${f.name}: ${it.name}" } }
+        val found = main.filter { "/sharedLogic/src/nonWebMain/kotlin/di/" !in it.path }.flatMap { f -> f.imports.filter { i -> i.name in services || i.name.startsWith("$base.sharedlogic.integrations.parse") }.map { "${f.name}: ${it.name}" } }
         assertNone("ask for a SegmentProvider or the VoteProvider, not for the service behind it or its response parser (ADR 0005)", found)
     }
 
@@ -329,7 +329,7 @@ class ArchitectureTest {
      * ADR 0002: core holds only what several features share. A file of `sharedui.core` or `sharedlogic.core` (or a subpackage), in any
      * main source set, is used by main code of at least two features (the package after `sharedlogic.` or `sharedui.`; the sharedUI
      * root and the apps are one, "app"), or by a core file that is. An `actual` is judged with its `expect` file (same name without
-     * `.android`, `.jvm`, `.jvmShared`, `.skia` or `.ios`), and what a platform file offers counts as one with it. A Koin module (`*Module`) and
+     * `.android`, `.jvm`, `.jvmShared`, `.nonWeb`, `.skia` or `.ios`), and what a platform file offers counts as one with it. A Koin module (`*Module`) and
      * the apps' platform wiring (`Platform.android.kt`, `Platform.jvm.kt`, `Platform.ios.kt`) are exempt, and a ViewModel belongs to its destination, never to core.
      */
     @Test fun coreHoldsOnlyWhatSeveralFeaturesShare() {
@@ -350,7 +350,7 @@ class ArchitectureTest {
             return declared.filterNot { it is KoVisibilityModifierProvider && it.hasPrivateModifier }.map { it.name }.toSet()
         }
         // a unit is a file with its platform actuals, so an actual follows its expect
-        val platformSuffix = Regex("""\.(?:android|jvmShared|jvm|skia|ios)$""")
+        val platformSuffix = Regex("""\.(?:android|jvmShared|jvm|nonWeb|skia|ios)$""")
         val common = coreFiles.filter { "/src/commonMain/" in it.path }
         fun KoFileDeclaration.unitKey(): String {
             val module = path.substringBefore("/src/")
@@ -408,18 +408,18 @@ class ArchitectureTest {
         "androidx.media3" to listOf("androidApp/src/main/kotlin/player/", "androidApp/src/main/kotlin/book/BookSpeechService.kt", "androidApp/src/main/kotlin/download/AndroidDownloadHost.kt"),
         "androidx.webkit" to listOf("androidApp/src/main/kotlin/webview/"),
         "androidx.work" to listOf("androidApp/src/main/kotlin/download/", "androidApp/src/main/kotlin/notify/AndroidUploads.kt"),
-        "com.dokar.quickjs" to listOf("sharedLogic/src/commonMain/kotlin/extension/Runtime.kt"),
+        "com.dokar.quickjs" to listOf("sharedLogic/src/nonWebMain/kotlin/extension/Runtime.nonWeb.kt"),
         "com.fleeksoft.ksoup" to listOf(
-            "sharedLogic/src/commonMain/kotlin/backup/MalImport.kt",
+            "sharedLogic/src/nonWebMain/kotlin/backup/MalImport.nonWeb.kt",
             "sharedLogic/src/commonMain/kotlin/backup/Opml.kt",
             "sharedLogic/src/commonMain/kotlin/book/",
             "sharedLogic/src/commonMain/kotlin/download/DashSegments.kt",
             "sharedLogic/src/commonMain/kotlin/extension/ChallengeDetector.kt",
-            "sharedLogic/src/commonMain/kotlin/extension/Runtime.kt",
             "sharedLogic/src/commonMain/kotlin/feed/Rss.kt",
             "sharedLogic/src/commonMain/kotlin/subtitle/Convert.kt",
+            "sharedLogic/src/nonWebMain/kotlin/extension/Runtime.nonWeb.kt",
         ),
-        "com.frostwire" to listOf("sharedLogic/src/jvmSharedMain/kotlin/torrent/JlibtorrentEngine.kt"),
+        "com.frostwire" to listOf("sharedLogic/src/jvmSharedMain/kotlin/torrent/JlibtorrentEngine.jvmShared.kt"),
         "com.github.panpf.zoomimage" to listOf("feature-reader/src/commonMain/kotlin/reader/PageRequests.kt", "feature-reader/src/commonMain/kotlin/reader/PagedReader.kt"),
         "com.google.common" to listOf("androidApp/src/main/kotlin/player/"),
         "com.google.zxing" to listOf(
@@ -439,8 +439,8 @@ class ArchitectureTest {
             "desktopApp/src/main/kotlin/secrets/",
             "desktopApp/src/main/kotlin/voice/",
         ),
-        "com.traneptora.jxlatte" to listOf("ui-core/src/jvmMain/kotlin/core/JavaImageDecoder.kt"),
-        "dev.g000sha256" to listOf("sharedLogic/src/jvmSharedMain/kotlin/telegram/TdlTelegramClient.kt"),
+        "com.traneptora.jxlatte" to listOf("ui-core/src/jvmMain/kotlin/core/JavaImageDecoder.jvm.kt"),
+        "dev.g000sha256" to listOf("sharedLogic/src/jvmSharedMain/kotlin/telegram/TdlTelegramClient.jvmShared.kt"),
         "dev.whyoleg.cryptography" to listOf("sharedLogic/src/iosMain/kotlin/crypto/", "sharedLogic/src/iosMain/kotlin/sync/Identity.ios.kt"),
         "io.github.vinceglb.filekit" to listOf(
             "feature-reader/src/commonMain/kotlin/book/BookNotes.kt",
@@ -458,7 +458,7 @@ class ArchitectureTest {
             "sharedUI/src/commonMain/kotlin/torrents/AddTorrent.kt",
             "ui-core/src/commonMain/kotlin/core/CoverViewer.kt",
         ),
-        "javax.jmdns" to listOf("sharedLogic/src/jvmSharedMain/kotlin/sync/MdnsDiscovery.kt"),
+        "javax.jmdns" to listOf("sharedLogic/src/jvmSharedMain/kotlin/sync/MdnsDiscovery.jvmShared.kt"),
         "okhttp3" to listOf(
             "androidApp/src/main/kotlin/player/Media3Engine.kt",
             "desktopApp/src/main/kotlin/SessionMediaBridge.kt",
@@ -466,11 +466,11 @@ class ArchitectureTest {
             "desktopApp/src/main/kotlin/player/",
             "sharedLogic/src/jvmSharedMain/kotlin/extension/PublicOnlyDns.jvmShared.kt",
             "sharedLogic/src/jvmSharedMain/kotlin/network/",
-            "sharedLogic/src/jvmSharedMain/kotlin/sync/OkHttpRelayClients.kt",
+            "sharedLogic/src/jvmSharedMain/kotlin/sync/OkHttpRelayClients.jvmShared.kt",
         ),
         "org.bouncycastle" to listOf("harness/src/main/kotlin/Harness.kt", "sharedLogic/src/jvmSharedMain/kotlin/crypto/", "sharedLogic/src/jvmSharedMain/kotlin/sync/Identity.jvmShared.kt"),
         "org.freedesktop.dbus" to listOf("desktopApp/src/main/kotlin/Inhibit.kt", "desktopApp/src/main/kotlin/SessionBus.kt", "desktopApp/src/main/kotlin/secrets/LinuxSecretVault.kt", "desktopApp/src/main/kotlin/tray/"),
-        "org.glavo.avif" to listOf("ui-core/src/jvmMain/kotlin/core/JavaImageDecoder.kt"),
+        "org.glavo.avif" to listOf("ui-core/src/jvmMain/kotlin/core/JavaImageDecoder.jvm.kt"),
         "org.intellij.markdown" to listOf("sharedLogic/src/commonMain/kotlin/book/Markdown.kt"),
     )
 
@@ -538,11 +538,33 @@ class ArchitectureTest {
 
     // why: runBlocking blocks a thread and exists only on the JVM and Android; common code suspends or launches in an injected scope, and a platform's blocking thread bridges in its own source set
     @Test fun commonMainNeverBlocksOnACoroutine() {
-        val files = project.files.filter { "/src/commonMain/" in it.path }
+        val files = project.files.filter { "/src/commonMain/" in it.path || "/src/nonWebMain/" in it.path }
         assertTrue(files.size > 100, "found only ${files.size} files: is the source path right?")
         val call = Regex("""\brunBlocking\b""")
         val found = files.filter { f -> call.containsMatchIn(commentsAndStrings.replace(f.text, " ")) }.map { "${it.moduleName}: ${it.name}" }
-        assertNone("suspend, or launch in an injected CoroutineScope, instead of runBlocking in commonMain", found)
+        assertNone("suspend, or launch in an injected CoroutineScope, instead of runBlocking in commonMain or nonWebMain", found)
+    }
+
+    // why: a coroutine on a scope nobody holds cannot be cancelled. One that fails has to reach the platform's own handler, which saves a crash
+    // report and on Android ends the app: with a handler of its own the app would go on with whatever followed the proxy, the lock or sync dead
+    @Test fun scopesHaveAnOwnerAndNoHandlerOfTheirOwn() {
+        val files = project.files.filter { f -> mainSets.any { it in f.path } && "/testing/" !in f.path && "/spikes/" !in f.path }.associateWith { commentsAndStrings.replace(it.text, " ") }
+        assertTrue(files.size > 500, "found only ${files.size} files: is the source path right?")
+        val unheld = Regex("""\bGlobalScope\b|\b(?:MainScope|CoroutineScope)\((?:[^()]|\([^()]*\))*\)\s*\.(?:launch|async)\b""")
+        assertNone("launch in an injected CoroutineScope, or keep the scope in a property and cancel it", files.filterValues { unheld.containsMatchIn(it) }.keys.map { it.path })
+        // why: the sockets' handler replaces the selector that failed, so nothing is left on a dead one
+        val handled = files.filterValues { "CoroutineExceptionHandler" in it }.keys.map { it.path }.filterNot { it.endsWith("/network/KtorSockets.ios.kt") }
+        assertNone("leave an exception nobody caught to the platform's handler", handled)
+    }
+
+    // why: detekt's InjectDispatcher does not see the iOS source sets; a dispatcher comes from the graph or a parameter whose default it is
+    @Test fun iosCodeTakesItsDispatchers() {
+        val files = project.files.filter { "/src/iosMain/" in it.path }
+        assertTrue(files.size > 50, "found only ${files.size} files: is the source path right?")
+        val hardCoded = Regex("""(?<!: CoroutineDispatcher = )\bDispatchers\.(?:IO|Default)\b""")
+        // why: one object per process, since its selector holds a thread, so nothing builds it with a dispatcher
+        val found = files.filter { !it.path.endsWith("/network/KtorSockets.ios.kt") && hardCoded.containsMatchIn(commentsAndStrings.replace(it.text, " ")) }
+        assertNone("take the dispatcher from Koin or as a parameter", found.map { it.path })
     }
 
     // why: Kotlin 2.4.21 crashes when it links iOS (#1625): for each suspend function or lambda it reads the annotations of the extension receiver's
@@ -556,7 +578,9 @@ class ArchitectureTest {
         do {
             val grew = refused.addAll(classes.filter { c -> c.parents().any { it.name.substringBefore('<') in refused } }.map { it.name })
         } while (grew)
-        val files = project.files.filter { f -> listOf("/src/commonMain/", "/src/skiaMain/", "/src/iosMain/").any { it in f.path } }
+        // why: ios.yml links the common tests of these two modules, and of no other, for the simulator (#1934)
+        val linked = listOf("/src/commonMain/", "/src/nonWebMain/", "/src/skiaMain/", "/src/iosMain/", "/src/iosTest/", "/sharedLogic/src/commonTest/", "/extension-api/src/commonTest/")
+        val files = project.files.filter { f -> linked.any { it in f.path } }
         val receiver = Regex("""\bsuspend\s+(?:inline\s+)?(?:fun\s+)?(?:<[^>]*>\s*)?(?:\w+\.)*?([A-Z]\w*)(?:<[^()]*>)?\??\.(?:\(|`?\w+`?\s*\()""")
         val found = files.flatMap { f -> receiver.findAll(commentsAndStrings.replace(f.text, " ")).filter { it.groupValues[1] in refused }.map { "${f.name}: ${it.value}" } }
         assertNone("the iOS link crashes on a suspend function with this receiver: take it as the first parameter", found)

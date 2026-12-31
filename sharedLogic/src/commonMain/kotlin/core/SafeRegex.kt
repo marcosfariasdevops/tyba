@@ -65,7 +65,7 @@ internal fun userRegexOrNull(text: String): UserRegex? = try {
 // why: the nested-quantifier heuristic refuses a few safe patterns, which is fine for a typed filter and the message says why
 internal fun regexProblem(text: String): String? {
     try {
-        Regex(text, RegexOption.IGNORE_CASE)
+        val _ = Regex(text, RegexOption.IGNORE_CASE)
     } catch (e: IllegalArgumentException) {
         return e.message?.lineSequence()?.firstOrNull()?.trim().orEmpty().ifEmpty { "Invalid regex" }
     }

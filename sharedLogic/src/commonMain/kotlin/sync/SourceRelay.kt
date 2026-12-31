@@ -7,7 +7,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRejected
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpFetcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpRequest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpResponse
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.KtorFetcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.isBuiltInSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyPref
@@ -18,7 +17,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import okio.IOException
 import kotlin.concurrent.atomics.AtomicLong
@@ -89,28 +87,6 @@ public interface RelayPeers {
     public suspend fun fetcher(deviceId: String): HttpFetcher
 }
 
-/** [RelayPeers] backed by device sync. */
-public class SyncRelayPeers(private val sync: () -> SyncService) : RelayPeers {
-    private val fetchers = concurrentMap<String, HttpFetcher>()
-
-    override fun relaying(source: String): List<String> = sync().offers.value.filter { (_, o) -> o.relay && source in o.extensions }.keys.sorted()
-    override fun relays(deviceId: String): Boolean = sync().offers.value[deviceId]?.relay == true
-    override suspend fun name(deviceId: String): String = sync().devices().first().firstOrNull { it.id == deviceId }?.name ?: deviceId
-    override suspend fun proxy(deviceId: String): RelayProxy = sync().relayProxy(deviceId)
-    override suspend fun fetcher(deviceId: String): HttpFetcher {
-        fetchers[deviceId]?.let { return it }
-        val p = proxy(deviceId)
-        return fetchers.getOrCreate(deviceId) {
-            KtorFetcher(
-                p.httpClient {
-                    followRedirects = false
-                    expectSuccess = false
-                },
-            )
-        }
-    }
-}
-
 /** One operation of a source, watched for a block so [SourceRelay.reroute] can retry it once through a peer. */
 public class RelayWatch internal constructor(internal val source: String, internal val blocksAtStart: Long) {
     internal var peer: String? = null
@@ -154,7 +130,9 @@ public class SourceRelay internal constructor(private val prefs: PrefStore, priv
     public fun fetcher(source: String, direct: HttpFetcher): HttpFetcher = HttpFetcher { request: HttpRequest ->
         val peer = peerFor(source)
         val res: HttpResponse = (peer?.let { peers.fetcher(it) } ?: direct).fetchWithoutRedirects(request)
-        if (isBlockStatus(res.status)) blocks.getOrCreate(source) { AtomicLong(0) }.incrementAndFetch()
+        if (isBlockStatus(res.status)) {
+            val _ = blocks.getOrCreate(source) { AtomicLong(0) }.incrementAndFetch()
+        }
         res
     }
 

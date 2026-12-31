@@ -114,7 +114,7 @@ internal fun TranslationChoices(prefs: PrefStore, vm: TranslationHubViewModel) {
     val now = state ?: return
     val providers = now.providers
     SettingsGroup { NavRow(stringResource(SettingsRes.string.ai_choose_all), stringResource(SettingsRes.string.ai_choose_all_hint)) { everything = true } }
-    SectionHeader(stringResource(SettingsRes.string.ai_choose_each), GroupInset)
+    SectionHeader(stringResource(SettingsRes.string.ai_choose_each), inset = GroupInset)
     SettingsGroup {
         TranslatedField.entries.forEach { field -> key(field) { NavRow(field.setting, choiceLabel(prefs, field, providers.translatorOf(field))) { open = field } } }
     }
@@ -316,7 +316,7 @@ private fun WhenChoice(automatic: Boolean, enabled: Boolean, onChange: (Boolean)
                 Modifier.weight(1f).semantics { role = Role.RadioButton },
                 enabled = enabled,
                 shapes = if (value) ButtonGroupDefaults.connectedLeadingButtonShapes() else ButtonGroupDefaults.connectedTrailingButtonShapes(),
-                colors = ToggleButtonDefaults.toggleButtonColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHighest, contentColor = MaterialTheme.colorScheme.onSurfaceVariant),
+                colors = ToggleButtonDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerHighest, contentColor = MaterialTheme.colorScheme.onSurfaceVariant),
                 contentPadding = PaddingValues(Spacing.sm),
             ) { Text(whenLabel(value), textAlign = TextAlign.Center) }
         }

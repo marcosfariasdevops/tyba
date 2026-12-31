@@ -88,7 +88,7 @@ class FeedRowsTest : UiTest() {
             assertNear(art[0].top, it.top, "top")
             assertNear(art[0].bottom, it.bottom, "bottom")
         }
-        art.zipWithNext { left, right -> assertNear(16.dp, right.left - left.right, "gap") }
+        val _ = art.zipWithNext { left, right -> assertNear(16.dp, right.left - left.right, "gap") }
         assertNear(art[0].left, 824.dp - art.last().right, "the two margins")
     }
 
@@ -162,7 +162,7 @@ class FeedRowsTest : UiTest() {
         for (last in listOf(FEED_PAGE - 1, count - 1)) {
             // why: the next page loads off the main thread, so the card only exists once it has landed
             waitUntil(timeoutMillis = 10_000) {
-                runCatching { onNode(hasScrollToIndexAction() and !hasAnyAncestor(hasTestTag("feed-highlights"))).performScrollToIndex(last) }
+                val _ = runCatching { onNode(hasScrollToIndexAction() and !hasAnyAncestor(hasTestTag("feed-highlights"))).performScrollToIndex(last) }
                 onAllNodes(hasContentDescription("Card p$last", substring = true)).fetchSemanticsNodes().isNotEmpty()
             }
         }

@@ -12,8 +12,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.RSS_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.encodeDetail
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.writeBytes
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRejected
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tempDirectory
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -35,16 +37,16 @@ class ResolveTest {
 
     @Test fun localDownloadWinsUnlessForDownload() = runTest {
         val l = testGraph()
-        val f = kotlin.io.path.createTempDirectory().toFile().resolve("p.mp3").apply { writeText("x") }
+        val f = (tempDirectory() / "p.mp3").also { it.writeBytes("x".encodeToByteArray()) }.toString()
         l.db.downloads().upsert(
             DownloadEntry(
                 source = RSS_SOURCE, itemId = "p", type = ContentType.PODCAST, title = "P", url = "https://x/p.mp3", kind = DownloadKind.MANUAL,
-                status = DownloadStatus.DONE, path = f.path, detailJson = encodeDetail(Detail(Item("p", ContentType.PODCAST, "P", "u"))), createdAtMillis = 1,
+                status = DownloadStatus.DONE, path = f, detailJson = encodeDetail(Detail(Item("p", ContentType.PODCAST, "P", "u"))), createdAtMillis = 1,
             ),
         )
         val local = l.streams.resolveMedia(rss)
         assertNotNull(local.local)
-        assertEquals(f.path, local.streams.streams.single().url)
+        assertEquals(f, local.streams.streams.single().url)
         val remote = l.streams.resolveMedia(rss, forDownload = true)
         assertNull(remote.local)
         assertEquals("https://x/p.mp3", remote.streams.streams.single().url)

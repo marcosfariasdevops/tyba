@@ -124,7 +124,7 @@ class ViewBesideFiltersTest : UiTest() {
             onNodeWithTag("subs-more").performClick()
             pressViewItem()
         }
-        onNode(columns).performSemanticsAction(SemanticsActions.SetProgress) { it(most.toFloat()) }
+        onNode(columns).performSemanticsAction(SemanticsActions.SetProgress) { val _ = it(most.toFloat()) }
         waitUntil(timeoutMillis = WAIT) {
             val tops = onAllNodesWithTag("channel-cell").fetchSemanticsNodes().map { it.boundsInRoot.top }
             tops.count { it == tops.first() } == most

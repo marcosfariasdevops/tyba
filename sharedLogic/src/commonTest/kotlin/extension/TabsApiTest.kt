@@ -33,7 +33,7 @@ class TabsApiTest {
     };
     """
 
-    private suspend fun <T> withRt(block: suspend (ExtensionRuntime) -> T): T = ExtensionRuntime.load(VerifiedExtension(manifest(), code), { error("no http") }, MemoryStore()).use { block(it) }
+    private suspend fun <T> withRt(block: suspend (ExtensionRuntime) -> T): T = QuickJsRuntime.load(VerifiedExtension(manifest(), code), { error("no http") }, MemoryStore()).use { block(it) }
 
     @Test fun apiVersionGate() {
         requireLoadable(manifest())

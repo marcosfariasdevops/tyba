@@ -52,7 +52,7 @@ class XhtmlRunsPropertyTest {
     private fun nodes(random: Random, depth: Int, inLink: Boolean): List<Node> = List(random.nextInt(0, 6)) {
         when (random.nextInt(if (depth < 4) 9 else 6)) {
             0, 1 -> Break
-            2, 3, 4, 5 -> Text(String(CharArray(random.nextInt(1, 6)) { ALPHABET[random.nextInt(ALPHABET.length)] }))
+            2, 3, 4, 5 -> Text(CharArray(random.nextInt(1, 6)) { ALPHABET[random.nextInt(ALPHABET.length)] }.concatToString())
             6 -> Wrap("i", "", TextMark.ITALIC, null, nodes(random, depth + 1, inLink))
             7 -> Wrap("b", "", TextMark.BOLD, null, nodes(random, depth + 1, inLink))
             else -> link(random, depth + 1, inLink)

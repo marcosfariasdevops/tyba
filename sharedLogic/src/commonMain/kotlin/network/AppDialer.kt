@@ -91,7 +91,11 @@ internal suspend fun Sockets.connectAny(host: String, addresses: List<IpAddress>
                         failed.trySend(Unit)
                         return@launch
                     }
-                    if (first.complete(connection)) keep(connection) else connection.close()
+                    if (first.complete(connection)) {
+                        val _ = keep(connection)
+                    } else {
+                        connection.close()
+                    }
                 }
                 withTimeoutOrNull(NEXT_ADDRESS) { failed.receive() }
             }

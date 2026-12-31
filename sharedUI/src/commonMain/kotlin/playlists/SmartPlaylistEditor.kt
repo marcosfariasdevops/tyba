@@ -184,7 +184,7 @@ internal fun SmartPlaylistEditor(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Checkbox(key in state.channels, null)
-                        Box(Modifier.clearAndSetSemantics {}) { Avatar(shown.name, shown.avatar, source = sub.source) }
+                        Avatar(shown.name, shown.avatar, Modifier.clearAndSetSemantics {}, source = sub.source)
                         Text(shown.name, Modifier.padding(start = Spacing.md), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }

@@ -70,7 +70,6 @@ kotlin {
             implementation(libs.zxing.core)
             implementation(libs.roborazzi.compose.desktop)
             implementation(libs.roborazzi.core)
-            implementation(compose.desktop.currentOs)
             // why: #725, KoinModulesTest checks that every module resolves
             implementation(libs.koin.test)
         }
@@ -109,6 +108,9 @@ configurations.matching { it.name.startsWith("jvmTest") }.configureEach { exclud
 tasks.named<Test>("jvmTest") {
     filter.excludeTestsMatching("*.screenshots.*")
     filter.excludeTestsMatching("*.captures.*")
+    // why: #2511, what the tests leave outside the heap grows with each class, up to 6 GB for all 459 in one JVM, and the runner of 16 GB went down
+    // under it. A new JVM every 120 classes stays under 3 GB and costs about two minutes
+    setForkEvery(120)
     // why: in the light gate the tests run in halves, on a runner each (#2249). UI_TEST_SHARD says which half this run keeps; a class goes
     // by the hash of its file's name up to the first '$', so it is in exactly one half, with its nested classes, and a new test needs no
     // list. Here and not in an init script: a reused configuration cache entry could not load an init script's filter (#2331)

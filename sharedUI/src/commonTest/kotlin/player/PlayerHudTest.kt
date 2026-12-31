@@ -253,7 +253,7 @@ class PlayerHudTest : UiTest() {
     @Test
     fun theVolumeIsReadAndSetWithoutThePointer() = openPlayer(1300, 900) {
         onNodeWithTag("hud-volume-slider").assertDoesNotExist()
-        onNodeWithContentDescription("Volume").performSemanticsAction(SemanticsActions.SetProgress) { it(0.25f) }
+        onNodeWithContentDescription("Volume").performSemanticsAction(SemanticsActions.SetProgress) { val _ = it(0.25f) }
         waitForIdle()
         assertEquals(0.25f, ui.platform.engine.state.value.volume)
         assertEquals(0.25f, onNodeWithContentDescription("Volume").fetchSemanticsNode().config[SemanticsProperties.ProgressBarRangeInfo].current)
@@ -262,7 +262,7 @@ class PlayerHudTest : UiTest() {
     /** The time [text] at the end of the bar, whole and on a touch target: a cut text overflows the place it is given. */
     private fun ComposeUiTest.assertTimeIsWhole(text: String) {
         val layouts = mutableListOf<TextLayoutResult>()
-        onNode(hasText(text, substring = true) and hasAnyAncestor(hasTestTag("hud-time-end")), useUnmergedTree = true).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        onNode(hasText(text, substring = true) and hasAnyAncestor(hasTestTag("hud-time-end")), useUnmergedTree = true).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { val _ = it(layouts) }
         val layout = layouts.single()
         assertTrue(!layout.didOverflowHeight && layout.multiParagraph.intrinsics.maxIntrinsicWidth <= layout.size.width + 1f, "'${layout.layoutInput.text}' is cut at ${layout.size}")
         val target = bounds("hud-time-end")
@@ -387,7 +387,7 @@ class PlayerHudTest : UiTest() {
         assertEquals(250L, ui.platform.engine.state.value.subtitleDelayMillis)
         press("sub-delay-reset")
         assertEquals(0L, ui.platform.engine.state.value.subtitleDelayMillis)
-        onNodeWithTag("sub-bg").performSemanticsAction(SemanticsActions.SetProgress) { it(1f) }
+        onNodeWithTag("sub-bg").performSemanticsAction(SemanticsActions.SetProgress) { val _ = it(1f) }
         waitUntil { onNodeWithTag("sub-bg").fetchSemanticsNode().config[SemanticsProperties.ProgressBarRangeInfo].current == 1f }
         back()
         onNodeWithText("English").performClick()

@@ -120,7 +120,7 @@ internal fun DeviceTranslationScreen(vm: DeviceTranslationViewModel, back: () ->
         val now = state.languages
         val failed = now.languages.firstOrNull { it.download is ModelDownload.Failed }
         Box(Modifier.padding(horizontal = GroupInset)) { DeviceNotice(state, failed) { vm.download(it.code, overMetered = (it.download as? ModelDownload.Failed)?.problem == ModelProblem.METERED) } }
-        SectionHeader(stringResource(SettingsRes.string.ai_device_into, languageNameInText(now.target)), GroupInset)
+        SectionHeader(stringResource(SettingsRes.string.ai_device_into, languageNameInText(now.target)), inset = GroupInset)
         SettingsGroup {
             DeviceLanguageRows(now, vm::cancel) { dialog = it }
             if (failed != null || state.picked.problem != null) ImportRow(state.picked.running, vm::import)

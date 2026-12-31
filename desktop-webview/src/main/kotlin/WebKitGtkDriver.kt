@@ -602,7 +602,7 @@ internal object WebKitGtkDriver {
             if (headerValue.length > MAX_WEBVIEW_INTERCEPT_HEADER_VALUE_CHARS) return@SoupHeaderCallback
             result[headerName] = headerValue
         }
-        runCatching { soup.soup_message_headers_foreach(headers, callback, Pointer.NULL) }
+        val _ = runCatching { soup.soup_message_headers_foreach(headers, callback, Pointer.NULL) }
         return result
     }
 
@@ -646,6 +646,7 @@ internal object WebKitGtkDriver {
         fun invoke(window: Pointer?, event: Pointer?): Int
     }
 
+    // why: JNA binds by name, so these are GTK's C symbols
     @Suppress("FunctionName")
     internal interface GtkLib : Library {
         fun gtk_init()
@@ -670,6 +671,7 @@ internal object WebKitGtkDriver {
         fun gtk_widget_show_all(widget: Pointer)
     }
 
+    // why: JNA binds by name, so these are GLib's C symbols
     @Suppress("FunctionName")
     internal interface GLib : Library {
         fun g_main_loop_new(context: Pointer?, isRunning: Int): Pointer
@@ -683,6 +685,7 @@ internal object WebKitGtkDriver {
         fun g_free(pointer: Pointer)
     }
 
+    // why: JNA binds by name, so these are GObject's C symbols
     @Suppress("FunctionName")
     internal interface GObjectLib : Library {
         fun g_object_new(type: NativeLong, firstProperty: String, vararg properties: Any?): Pointer
@@ -693,12 +696,14 @@ internal object WebKitGtkDriver {
         fun g_signal_connect_data(instance: Pointer, detailedSignal: String, handler: Callback, data: Pointer?, destroyData: Pointer?, connectFlags: Int): Long
     }
 
+    // why: JNA binds by name, so these are GIO's C symbols
     @Suppress("FunctionName")
     internal interface Gio : Library {
         fun g_cancellable_new(): Pointer
         fun g_cancellable_cancel(cancellable: Pointer)
     }
 
+    // why: JNA binds by name, so these are libsoup's C symbols
     @Suppress("FunctionName")
     internal interface SoupLib : Library {
         fun soup_cookie_parse(header: String, origin: Pointer?): Pointer?
@@ -713,6 +718,7 @@ internal object WebKitGtkDriver {
         fun soup_message_headers_foreach(headers: Pointer, callback: SoupHeaderCallback, userData: Pointer?)
     }
 
+    // why: JNA binds by name, so these are WebKitGTK's C symbols with their C parameter lists
     @Suppress("FunctionName", "LongParameterList")
     internal interface WebKitLib : Library {
         fun webkit_network_proxy_settings_new(defaultProxyUri: String, ignoreHosts: Array<String>?): Pointer?

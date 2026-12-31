@@ -120,19 +120,19 @@ private fun SQLiteConnection.seedSavedComic() {
     }
 }
 
-private suspend fun TybaDatabase.assertSavedComicKept() {
-    assertEquals(listOf<Any?>(1.0, null), pendingProgress().list().single().let { listOf(it.number, it.section) })
-    assertEquals(setOf("m" to true, "n" to false), matches().list().filter { it.linkId == 7L && it.groupKey == "7:m" }.map { it.source to it.preferred }.toSet())
-    val work = tracked().list().single()
+private suspend fun assertSavedComicKept(db: TybaDatabase) {
+    assertEquals(listOf<Any?>(1.0, null), db.pendingProgress().list().single().let { listOf(it.number, it.section) })
+    assertEquals(setOf("m" to true, "n" to false), db.matches().list().filter { it.linkId == 7L && it.groupKey == "7:m" }.map { it.source to it.preferred }.toSet())
+    val work = db.tracked().list().single()
     assertEquals(listOf<Any>("T", 3, "n", "x"), listOf(work.title, work.progress, work.notes, work.tags))
-    assertEquals(listOf("Vol"), customVolumes().listAll().map { it.title })
-    assertEquals(listOf(20), seriesGrouping().listAll().map { it.blockSize })
+    assertEquals(listOf("Vol"), db.customVolumes().listAll().map { it.title })
+    assertEquals(listOf(20), db.seriesGrouping().listAll().map { it.blockSize })
     // why: a series without a row is a work with one source, so none is made for the ones already saved
-    assertEquals(emptyList(), workSources().listAll())
-    assertEquals(emptyList(), entryPlaces().listAll())
+    assertEquals(emptyList(), db.workSources().listAll())
+    assertEquals(emptyList(), db.entryPlaces().listAll())
     val source = WorkSource("m", "s", "m", "s", 0, "T", "u", null, ContentType.COMIC, 5)
-    workSources().upsertAll(listOf(source))
-    assertEquals(listOf(source), workSources().listAll())
+    db.workSources().upsertAll(listOf(source))
+    assertEquals(listOf(source), db.workSources().listAll())
 }
 
 class MigrationTest {
@@ -930,7 +930,7 @@ class MigrationTest {
         }
         val db = Room.databaseBuilder<TybaDatabase>(file.toString()).tyba()
         try {
-            db.assertSavedComicKept()
+            assertSavedComicKept(db)
             assertEquals("Harbor", db.translationHistory().cached("k")?.result)
             assertEquals(listOf(4), db.translationUsage().since("2026-05-18").first().map { it.requests })
         } finally {
@@ -944,7 +944,7 @@ class MigrationTest {
         val file = fileAt(58) { seedSavedComic() }
         val db = Room.databaseBuilder<TybaDatabase>(file.toString()).tyba()
         try {
-            db.assertSavedComicKept()
+            assertSavedComicKept(db)
             assertEquals(0, db.translationHistory().count())
         } finally {
             db.close()

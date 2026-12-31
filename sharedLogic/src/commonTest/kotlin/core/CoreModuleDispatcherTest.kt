@@ -6,6 +6,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
+import kotlinx.coroutines.Runnable
 import kotlinx.coroutines.test.runTest
 import org.koin.dsl.koinApplication
 import org.koin.dsl.module
@@ -20,7 +22,7 @@ private class CountingDispatcher(private val delegate: CoroutineDispatcher) : Co
     private val dispatches = AtomicInt(0)
 
     override fun dispatch(context: CoroutineContext, block: Runnable) {
-        dispatches.incrementAndFetch()
+        val _ = dispatches.incrementAndFetch()
         delegate.dispatch(context, block)
     }
 

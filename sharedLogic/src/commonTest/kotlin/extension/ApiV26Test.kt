@@ -25,7 +25,7 @@ class ApiV26Test {
         assertFailsWith<ExtensionRejected> { requireLoadable(manifest(minApi = "3.0.0")) }
     }
 
-    private suspend fun rt(c: String) = ExtensionRuntime.load(VerifiedExtension(manifest(), c), { error("no http") }, MemoryStore())
+    private suspend fun rt(c: String) = QuickJsRuntime.load(VerifiedExtension(manifest(), c), { error("no http") }, MemoryStore())
 
     @Test fun aBundleWithPagesDecodesImagesAndHeaders() = runTest {
         val code = """globalThis.extension = { pages: (id) => ({

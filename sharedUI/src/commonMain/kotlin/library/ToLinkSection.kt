@@ -483,12 +483,11 @@ private fun OtherSourcesDialog(row: ToLinkRow, names: Map<String, String>, onDis
         LazyColumn(Modifier.heightIn(max = 400.dp).testTag("to-link-others")) {
             items(row.finds.drop(1), key = { it.sourceKey }) { find ->
                 ListItem(
-                    { Text(if (row.blurred) find.target.title.masked() else find.target.title) },
                     Modifier.clickable(role = Role.Button) { onPick(find) },
                     supportingContent = { Text(names[find.sourceKey] ?: find.sourceKey) },
                     leadingContent = { Cover(find, row.blurred) },
                     colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                )
+                ) { Text(if (row.blurred) find.target.title.masked() else find.target.title) }
             }
         }
     },

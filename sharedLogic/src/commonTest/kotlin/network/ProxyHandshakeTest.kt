@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.network
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.ktor.utils.io.readByteArray
 import io.ktor.utils.io.writeFully
 import kotlinx.coroutines.async
@@ -27,7 +28,7 @@ class ProxyHandshakeTest {
         theirs.output.flush()
     }
 
-    private fun TestScope.socks(host: String, user: String = "", password: String = "") = backgroundScope.async { runCatching { ours.socks5Connect(host, 443, user, password, "login") } }
+    private fun TestScope.socks(host: String, user: String = "", password: String = "") = backgroundScope.async { runCatchingExceptions { ours.socks5Connect(host, 443, user, password, "login") } }
 
     @Test fun anHttpProxyGetsTheNameAndTheLogin() = runTest {
         val done = async { ours.httpConnect("a.example", 443, proxy.copy(user = "ana", password = "s3cret"), "login") }

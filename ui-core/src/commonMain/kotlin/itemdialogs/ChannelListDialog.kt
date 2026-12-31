@@ -138,9 +138,8 @@ private fun ChannelListRow(target: ChannelTarget, blurred: Boolean, subscribed: 
     val name = if (blurred) channel.name.masked() else channel.name
     var confirmUnsub by remember { mutableStateOf(false) }
     ListItem(
-        headlineContent = { GatedTitle(channel.name, blurred, LocalTextStyle.current, maxLines = 1) },
         supportingContent = sourceName?.let { { Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis) } },
-        leadingContent = { Avatar(name, channel.avatar.takeUnless { blurred }, Sizes.avatar, source = target.source) },
+        leadingContent = { Avatar(name, channel.avatar.takeUnless { blurred }, size = Sizes.avatar, source = target.source) },
         trailingContent = {
             if (subscribed) {
                 OutlinedButton({ confirmUnsub = true }) {
@@ -152,7 +151,7 @@ private fun ChannelListRow(target: ChannelTarget, blurred: Boolean, subscribed: 
         },
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         modifier = Modifier.clickable(onClick = onOpen),
-    )
+    ) { GatedTitle(channel.name, blurred, LocalTextStyle.current, maxLines = 1) }
     if (confirmUnsub) {
         ConfirmDialog(
             title = stringResource(CoreRes.string.subs_unsub_title),

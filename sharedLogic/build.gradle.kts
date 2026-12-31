@@ -48,7 +48,6 @@ kotlin {
             api(projects.extensionApi)
             // why: its Instant, LocalDate and TimeZone are in the public API of this module
             api(libs.kotlinx.datetime)
-            implementation(libs.quickjs)
             // why: the HttpClient of the network and extension APIs is in this module's public API
             api(libs.ktor.client.core)
             implementation(libs.ksoup)
@@ -56,13 +55,19 @@ kotlin {
             // why: gzip and a byte cap wrap the backup JSON as Okio sinks and sources, with no java.io stream in commonMain
             implementation(libs.serialization.json.okio)
             implementation(libs.serialization.protobuf)
-            // why: TybaDatabase is a public RoomDatabase; consumers that name it need the superclass on their compile classpath
-            api(libs.room.runtime)
-            implementation(libs.sqlite.bundled)
+            // why: the entities and DAO interfaces are public and carry its annotations; it is the one Room artifact with a web target
+            api(libs.room.common)
             api(libs.okio)
             // why: #725, the Koin modules of this library are its public API, so the apps and sharedUI compile against koin-core
             api(project.dependencies.platform(libs.koin.bom))
             api(libs.koin.core)
+        }
+        // why: ADR 0002, these have no web artifact, so what runs on them stays out of commonMain
+        getByName("nonWebMain").dependencies {
+            implementation(libs.quickjs)
+            // why: TybaDatabase is a public RoomDatabase; consumers that name it need the superclass on their compile classpath
+            api(libs.room.runtime)
+            implementation(libs.sqlite.bundled)
         }
         // why: #714, the JVM-only network, TLS and discovery libraries serve the platform code only; commonMain reaches them through expect/actual
         getByName("jvmSharedMain").dependencies {

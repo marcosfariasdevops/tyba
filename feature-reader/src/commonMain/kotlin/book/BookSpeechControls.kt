@@ -76,19 +76,17 @@ fun BookSpeechControls(
                 style = MaterialTheme.typography.titleLarge,
             )
             ListItem(
-                headlineContent = {
-                    TextButton(if (playing) onPause else onPlay, enabled = !starting) {
-                        Text(stringResource(if (playing) ReaderRes.string.book_speech_pause else ReaderRes.string.book_speech_play))
-                    }
-                },
                 trailingContent = { TextButton(onStop, enabled = active) { Text(stringResource(ReaderRes.string.book_speech_stop)) } },
-            )
+            ) {
+                TextButton(if (playing) onPause else onPlay, enabled = !starting) {
+                    Text(stringResource(if (playing) ReaderRes.string.book_speech_pause else ReaderRes.string.book_speech_play))
+                }
+            }
             Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
                 state.status.message()?.let { message ->
                     ListItem(
-                        headlineContent = { Text(stringResource(message)) },
                         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                    )
+                    ) { Text(stringResource(message)) }
                 }
                 SpeechOptions(stringResource(ReaderRes.string.book_speech_speed), BookSpeechSpeed.entries, state.speed, onSpeed) { speed ->
                     stringResource(ReaderRes.string.book_speech_speed_value, speed.multiplier.toString().removeSuffix(".0"))
@@ -117,16 +115,14 @@ private fun <T> SpeechOptions(
 ) {
     Column(modifier.selectableGroup()) {
         ListItem(
-            headlineContent = { Text(title, style = MaterialTheme.typography.titleSmall) },
             modifier = Modifier.semantics { heading() },
-        )
+        ) { Text(title, style = MaterialTheme.typography.titleSmall) }
         options.forEach { option ->
             val chosen = selected == option
             ListItem(
-                headlineContent = { Text(label(option)) },
                 modifier = Modifier.selectable(chosen, role = Role.RadioButton) { onSelection(option) },
                 leadingContent = { RadioButton(selected = chosen, onClick = null) },
-            )
+            ) { Text(label(option)) }
         }
     }
 }

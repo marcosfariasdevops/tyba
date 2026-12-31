@@ -69,11 +69,10 @@ fun BookBookmarksList(rows: List<BookBookmarkRow>, onPick: (BookBookmarkRow) -> 
     LazyColumn(Modifier.testTag("book-bookmarks")) {
         items(rows, key = { it.id }) { row ->
             ListItem(
-                headlineContent = { Text(row.chapterTitle, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 supportingContent = row.note?.let { { Text(it, maxLines = 2, overflow = TextOverflow.Ellipsis) } },
                 trailingContent = { Text(stringResource(CoreRes.string.book_row_percent, row.percent), style = MaterialTheme.typography.labelLarge) },
                 modifier = Modifier.clickable(onClickLabel = go, role = Role.Button) { onPick(row) },
-            )
+            ) { Text(row.chapterTitle, maxLines = 1, overflow = TextOverflow.Ellipsis) }
         }
     }
 }

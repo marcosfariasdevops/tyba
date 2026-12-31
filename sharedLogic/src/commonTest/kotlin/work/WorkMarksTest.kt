@@ -34,7 +34,7 @@ private val HistoryEntry.at get() = EntryKey(source, itemId)
 class WorkMarksTest {
     private var now = 1_000_000L
 
-    private suspend fun TybaDatabase.join(series: List<WorkKey>, type: ContentType) = workSources().upsertAll(series.mapIndexed { i, s -> WorkSource(s.source, s.seriesId, series[0].source, series[0].seriesId, i, "Work", "u", null, type, 1, 1) })
+    private suspend fun join(db: TybaDatabase, series: List<WorkKey>, type: ContentType) = db.workSources().upsertAll(series.mapIndexed { i, s -> WorkSource(s.source, s.seriesId, series[0].source, series[0].seriesId, i, "Work", "u", null, type, 1, 1) })
 
     /** A work with three series, two of which can be of one source, and what the feed, history and the user's hand have of its entries. */
     private inner class Work(private val l: TestGraph, id: Int, private val random: Random) {
@@ -53,7 +53,7 @@ class WorkMarksTest {
         /** Stores the work; what the rules say of its history from then on. */
         suspend fun store(): Rules {
             val db = l.db
-            db.join(series, type)
+            join(db, series, type)
             val places = mutableListOf<PlacedEntry>()
             for (s in series) db.subscriptions().upsert(Subscription(s.source, s.seriesId, "Work", kind = SubscriptionKind.SERIES))
             for ((key, ref) in entries) {
@@ -158,7 +158,7 @@ class WorkMarksTest {
     @Test fun theMarksOfAWorkAreReadOnceForASelection() = runBlocking<Unit> {
         val reads = SavepointCounter("SELECT h.source, h.itemId, h.episode, h.title, h.finished FROM work_sources")
         val l = testGraph(db = reads.database())
-        l.db.join(listOf(a, b), ContentType.COMIC)
+        join(l.db, listOf(a, b), ContentType.COMIC)
         l.db.history().insertAll((1..5).map { begun("b", it) })
         l.prefs.set(TrackSeriesPref, false)
         // the rows read, and the end after them: five begun and the one just marked, then all ten once more to count the progress
@@ -171,7 +171,7 @@ class WorkMarksTest {
     @Test fun aCopyThatTookAnotherNumberIsNoLongerOfItsOldOne() = runBlocking<Unit> {
         val l = testGraph()
         val db = l.db
-        db.join(listOf(a, b), ContentType.VIDEO)
+        join(db, listOf(a, b), ContentType.VIDEO)
         fun ref(season: Int?, number: Int) = EntryRef("x", "Work", null, season, number.toDouble())
         fun fed(source: String, itemId: String) = FeedItem(source, itemId, "x", "Work", ContentType.VIDEO, itemId, "u", entry = ref(1, 5))
         fun begun(itemId: String, entry: EntryRef) = HistoryEntry("b", itemId, ContentType.VIDEO, itemId, "u", "x", "Work", positionMillis = 3, lastWatchedAtMillis = 5, entry = entry)
@@ -198,7 +198,7 @@ class WorkMarksTest {
 
     @Test fun aSelectionThatFailsHalfwayChangesNothingOnAnySource() = runBlocking<Unit> {
         val l = testGraph()
-        l.db.join(listOf(a, b), ContentType.COMIC)
+        join(l.db, listOf(a, b), ContentType.COMIC)
         l.db.history().insertAll((1..3).map { begun("b", it) })
         val before = l.db.history().list()
         assertFailsWith<IllegalStateException> { l.history.markWatched(breaking((1..3).map { chapter("a", it) })) }

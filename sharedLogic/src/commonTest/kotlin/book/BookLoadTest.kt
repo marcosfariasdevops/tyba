@@ -75,13 +75,13 @@ private class LoadEnv(bundle: String? = null, private val epub: ByteArray = test
         testDatabase(),
         http = HttpClient(
             MockEngine { req ->
-                epubCalls.incrementAndFetch()
+                val _ = epubCalls.incrementAndFetch()
                 epubHeaders += req.headers["Referer"]
                 respond(epub, HttpStatusCode.OK, headersOf(HttpHeaders.ContentLength, epub.size.toString()))
             },
         ) { expectSuccess = true },
         extensionHttp = HttpFetcher {
-            sourceCalls.incrementAndFetch()
+            val _ = sourceCalls.incrementAndFetch()
             HttpResponse(it.url, 200, emptyMap(), "{}")
         },
         scope = CoroutineScope(UnconfinedTestDispatcher()),

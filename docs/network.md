@@ -303,7 +303,7 @@ iOS lets no app start a program, so the iOS app links wireproxy's code instead (
 
 ### RSS feeds that did not change
 
-A round asks for every due RSS feed, but reads and writes only one that changed (`RssFeeds.refresh` in `Rss.kt`, `FeedChecks.kt`, both in `sharedLogic/src/commonMain/kotlin/feed/`).
+A round asks for every due RSS feed, but reads and writes only one that changed (`RssFeeds.refresh` in `Rss.nonWeb.kt`, `FeedChecks.nonWeb.kt`, in `sharedLogic/src/nonWebMain/kotlin/feed/`).
 
 - Unchanged is a 304 to the `ETag` and `Last-Modified` of the last answer, sent back as they came, or a body with the same SHA-256. The second catches a server that ignores validators or changes a tag with the compression. A feed that writes the current time into its body changes every time and is read in full.
 - What was read is a `FeedCheck`: parser version, body hash, number of rows, a hash of their ids and the time stamped on them, and the validators with the address that gave them. It is one `text_variants` row per feed (the feed URL as the series, an empty language), saved in the transaction that writes the feed rows. That table stays on the device: `channel_cache` syncs, and a peer would then take rows it lacks for written and show this device's validators to the server.
@@ -315,7 +315,7 @@ Image cache entries also belong to one extension: before Coil reads or writes it
 
 Requests for one image that run at the same time share one download (`SharedDownloads` in `ui-core`), by that same disk cache key, so a picture is downloaded once however many views ask for it and never shared between two extensions. The first request downloads, the others wait and read the disk cache. When the first is cancelled, another starts the download again from its beginning; when it fails, only it fails and one other tries. A request that has waited out two failed downloads tries by itself, so a host that never answers fails every request within three timeouts, however many there are.
 
-How opening a channel or Explore page decides between the cache and the source (`SourceCalls.read` in `extension/SourceCalls.kt` and `isFresh` in `SourceCache.kt`; `SourceCalls.cachedOrFetch` for the one-read case):
+How opening a channel or Explore page decides between the cache and the source (`SourceCalls.read` in `extension/SourceCalls.nonWeb.kt` and `isFresh` in `SourceCache.kt`; `SourceCalls.cachedOrFetch` for the one-read case):
 
 ```mermaid
 flowchart TD

@@ -61,6 +61,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.SessionState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.canChangeItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.movedQueueOrder
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.GateEmptyState
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ListItemActions
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalSfwSwitch
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
@@ -127,7 +128,6 @@ fun WatchQueueSheet(session: SessionControl, playing: NowPlaying?, onDismiss: ()
                 val current = entry.id == snapshot.currentQueueId
                 val addedBy = snapshot.participants.firstOrNull { it.id == entry.addedBy }?.name ?: entry.addedBy
                 ListItem(
-                    headlineContent = { SharedTitle(entry.item) },
                     supportingContent = {
                         Column {
                             if (current) Text(stringResource(PlayerRes.string.watch_queue_playing), color = MaterialTheme.colorScheme.primary)
@@ -136,7 +136,7 @@ fun WatchQueueSheet(session: SessionControl, playing: NowPlaying?, onDismiss: ()
                         }
                     },
                     trailingContent = {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        ListItemActions {
                             if (!current && canChange) {
                                 TextButton({ send(Command.PlayEntry(entry.id, autoplay = true)) }) {
                                     Text(stringResource(PlayerRes.string.watch_queue_play))
@@ -159,7 +159,7 @@ fun WatchQueueSheet(session: SessionControl, playing: NowPlaying?, onDismiss: ()
                             }
                         }
                     },
-                )
+                ) { SharedTitle(entry.item) }
             }
             if (suggestions.isNotEmpty()) {
                 Text(
@@ -170,7 +170,6 @@ fun WatchQueueSheet(session: SessionControl, playing: NowPlaying?, onDismiss: ()
                 suggestions.forEach { suggestion ->
                     val suggestedBy = snapshot.participants.firstOrNull { it.id == suggestion.suggestedBy }?.name ?: suggestion.suggestedBy
                     ListItem(
-                        headlineContent = { SharedTitle(suggestion.item) },
                         supportingContent = {
                             Column {
                                 Text(stringResource(PlayerRes.string.watch_queue_suggested_by, suggestedBy))
@@ -179,7 +178,7 @@ fun WatchQueueSheet(session: SessionControl, playing: NowPlaying?, onDismiss: ()
                         },
                         trailingContent = if (isHost) {
                             {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                ListItemActions {
                                     TextButton({ send(Command.ResolveSuggestion(suggestion.id, accept = true)) }) {
                                         Text(stringResource(PlayerRes.string.watch_queue_accept))
                                     }
@@ -191,7 +190,7 @@ fun WatchQueueSheet(session: SessionControl, playing: NowPlaying?, onDismiss: ()
                         } else {
                             null
                         },
-                    )
+                    ) { SharedTitle(suggestion.item) }
                 }
             }
             if (isHost) {

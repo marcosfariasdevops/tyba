@@ -333,13 +333,13 @@ private fun CardCover(group: InboxGroup, type: ContentType, cover: CardShape?, e
     }
     if (cover == null) {
         // why: an avatar or its initial would name the channel the title masks
-        if (blurred) Box(Modifier.size(PORTRAIT_WIDTH).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant)) else Avatar(group.title, follow?.avatar, PORTRAIT_WIDTH, source = source)
+        if (blurred) Box(Modifier.size(PORTRAIT_WIDTH).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant)) else Avatar(group.title, follow?.avatar, size = PORTRAIT_WIDTH, source = source)
         return
     }
     val size = Modifier.width(if (cover == CardShape.PORTRAIT) PORTRAIT_WIDTH else SQUARE_SIZE)
     val picture = if (group.key is InboxGroupKey.Series) art.poster(source, id) else follow?.avatar
     if (entries == null && picture == null) {
-        ThumbnailSkeleton(size, MaterialTheme.shapes.medium, cover.aspect)
+        ThumbnailSkeleton(MaterialTheme.shapes.medium, size, cover.aspect)
         return
     }
     val gate = LocalContentGate.current
@@ -522,7 +522,7 @@ internal fun InboxCardSkeleton(modifier: Modifier = Modifier) {
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
     ) {
         Row(Modifier.padding(start = Spacing.lg, top = Spacing.lg, end = Spacing.lg, bottom = Spacing.xs), horizontalArrangement = Arrangement.spacedBy(Spacing.lg)) {
-            ThumbnailSkeleton(Modifier.width(PORTRAIT_WIDTH), MaterialTheme.shapes.medium, CardShape.PORTRAIT.aspect)
+            ThumbnailSkeleton(MaterialTheme.shapes.medium, Modifier.width(PORTRAIT_WIDTH), CardShape.PORTRAIT.aspect)
             Column(Modifier.weight(1f).heightIn(min = PORTRAIT_HEIGHT), verticalArrangement = Arrangement.SpaceBetween) {
                 Column(Modifier.padding(end = Spacing.xxl)) {
                     SkeletonLines(type.titleMedium, Modifier, 0.8f)

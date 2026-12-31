@@ -19,12 +19,14 @@ import org.freedesktop.dbus.interfaces.DBusInterface
 import org.freedesktop.dbus.types.UInt32
 import org.freedesktop.dbus.types.Variant
 
+// why: dbus-java takes the D-Bus method name from the Kotlin name, and the portal's is Inhibit
 @DBusInterfaceName("org.freedesktop.portal.Inhibit")
 @Suppress("FunctionName")
 interface InhibitPortal : DBusInterface {
     fun Inhibit(window: String, flags: UInt32, options: Map<String, Variant<*>>): DBusPath
 }
 
+// why: dbus-java takes the D-Bus method name from the Kotlin name, and the portal's is Close
 @DBusInterfaceName("org.freedesktop.portal.Request")
 @Suppress("FunctionName")
 interface PortalRequest : DBusInterface {
@@ -45,7 +47,7 @@ internal fun inhibitFlags(awake: Awake): Long = when (awake) {
 internal fun <T : Any> portalSleepBlocker(inhibit: (flags: Long) -> T, close: (T) -> Unit): SleepBlocker {
     var held: T? = null
     return SleepBlocker { awake ->
-        held?.let { request -> runCatching { close(request) } }
+        val _ = held?.let { request -> runCatching { close(request) } }
         val flags = inhibitFlags(awake)
         held = if (flags == 0L) null else runCatching { inhibit(flags) }.getOrNull()
     }

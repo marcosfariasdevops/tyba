@@ -40,7 +40,6 @@ import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TooltipAnchorPosition
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -54,7 +53,6 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.intl.Locale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -106,7 +104,7 @@ private val BarHeight = 56.dp
 fun VoiceButton(field: SpokenField, modifier: Modifier = Modifier, onPress: () -> Unit = {}) {
     val voice = LocalVoiceTyping.current ?: return
     val step = rememberVoiceStep(voice, field)
-    val language = Locale.current.toLanguageTag()
+    val language = LocalAppLocale.current.toLanguageTag()
     if (step is VoiceStep.Opening || step is VoiceStep.Listening) {
         StopButton(enabled = (step as? VoiceStep.Listening)?.finishing != true, voice::stop, modifier)
     } else {
@@ -127,7 +125,7 @@ fun VoiceButton(field: SpokenField, modifier: Modifier = Modifier, onPress: () -
 @Composable
 private fun StopButton(enabled: Boolean, onStop: () -> Unit, modifier: Modifier) {
     val label = stringResource(CoreRes.string.voice_stop)
-    Tip(label, TooltipAnchorPosition.Below) { FilledIconButton(onStop, IconButtonDefaults.shapes(), modifier.testTag("voice-stop"), enabled) { Icon(Icons.Default.Stop, label) } }
+    Tip(label, TipSide.Below) { FilledIconButton(onStop, IconButtonDefaults.shapes(), modifier.testTag("voice-stop"), enabled) { Icon(Icons.Default.Stop, label) } }
 }
 
 /** What voice typing says of the search bar of the page, over the page; [modifier] places it. */
@@ -337,8 +335,9 @@ private fun NotAllowedDialog(voice: VoiceTyping) = AlertDialog(
 )
 
 /** The languages of [model], the app's own first. */
+@Composable
 private fun voiceLanguages(model: VoiceModel): List<String> {
-    val own = Locale.current.language
+    val own = LocalAppLocale.current.language
     return model.languages.sortedBy { it != own }
 }
 

@@ -109,7 +109,7 @@ class BookPageTest : UiTest() {
                 waitForIdle()
                 val node = onNodeWithText("w1 ", substring = true).fetchSemanticsNode()
                 val results = mutableListOf<TextLayoutResult>()
-                node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(results)
+                val _ = node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(results)
                 assertEquals(measured[0].lineBottoms.size, results.single().lineCount, "the drawn lines are the measured lines")
                 val slice = pages[page]
                 val top = if (slice.from.line == 0) 0f else measured[0].lineBottoms[slice.from.line - 1]

@@ -96,7 +96,7 @@ private suspend fun prepareOne(
                 fs.write(tmp) { writeUtf8(forEngine(text, s.format, s.url, readable).text) }
                 fs.atomicMove(tmp, cached)
             } finally {
-                runCatching { fs.delete(tmp, mustExist = false) }
+                val _ = runCatching { fs.delete(tmp, mustExist = false) }
             }
             s.copy(url = cached.toString(), format = "vtt")
         }

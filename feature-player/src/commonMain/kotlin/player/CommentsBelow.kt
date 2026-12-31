@@ -356,7 +356,7 @@ private fun CommentView(c: Comment, context: LinkContext, links: CommentLinks, a
     CommentMenuArea(c, chapters, using, use, onSeek) {
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
             Box(Modifier.testTag("comment-avatar-${c.id}").clip(CircleShape).then(avatarName).opensAuthor(openLabel, openAuthor)) {
-                Avatar(name, author?.avatar, if (reply) 28.dp else 36.dp, source = item.source)
+                Avatar(name, author?.avatar, size = if (reply) 28.dp else 36.dp, source = item.source)
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {

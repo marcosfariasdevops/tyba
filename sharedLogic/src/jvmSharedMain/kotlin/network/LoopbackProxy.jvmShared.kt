@@ -28,7 +28,7 @@ private class SocketLoopbackProxy(
         ServerSocket(0, 50, loopbackAddress()).also { s ->
             thread(isDaemon = true, name = "loopback-proxy") {
                 // why: a client that stays silent or leaves is how connections end, and an error nobody catches ends the app on Android
-                while (!s.isClosed) runCatching { s.accept() }.onSuccess { c -> thread(isDaemon = true) { runCatching { serve(c) } } }
+                while (!s.isClosed) runCatching { s.accept() }.onSuccess { c -> thread(isDaemon = true) { val _ = runCatching { serve(c) } } }
             }
         }
     }
@@ -38,7 +38,7 @@ private class SocketLoopbackProxy(
     override fun authorization(): String = login.authorization
 
     override fun close() {
-        runCatching { server.close() }
+        val _ = runCatching { server.close() }
     }
 
     private fun serve(client: Socket): Unit = client.use {

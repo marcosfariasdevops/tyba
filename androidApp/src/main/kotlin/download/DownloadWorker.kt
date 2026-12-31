@@ -15,12 +15,12 @@ import androidx.work.WorkerParameters
 import io.gitlab.marcosfariasdev.tyba.AndroidStart
 import io.gitlab.marcosfariasdev.tyba.MainActivity
 import io.gitlab.marcosfariasdev.tyba.R
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.AppScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGatekeeper
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentDownloads
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
@@ -51,11 +51,13 @@ internal fun downloadStates(running: Flow<List<DownloadEntry>>, pending: Flow<Bo
  * Runs [work], the worker's own, and calls [stopSharing] when it is cancelled because the system's time limit for its service ran out, which [stopReason] says.
  */
 // why: without the service sharing would go on with no notification, and so no way to stop it from there (docs/torrents.md)
-internal suspend fun <T> endingSharingAtTimeLimit(stopReason: () -> Int, stopSharing: suspend () -> Unit, work: suspend () -> T): T = try {
-    work()
-} catch (e: CancellationException) {
-    if (stopReason() == WorkInfo.STOP_REASON_FOREGROUND_SERVICE_TIMEOUT) withContext(NonCancellable) { stopSharing() }
-    throw e
+internal suspend fun <T> endingSharingAtTimeLimit(stopReason: () -> Int, stopSharing: suspend () -> Unit, work: suspend () -> T): T {
+    var done = false
+    try {
+        return work().also { done = true }
+    } finally {
+        if (!done && stopReason() == WorkInfo.STOP_REASON_FOREGROUND_SERVICE_TIMEOUT) withContext(NonCancellable) { stopSharing() }
+    }
 }
 
 @OptIn(FlowPreview::class)
@@ -65,7 +67,7 @@ class DownloadWorker(context: Context, params: WorkerParameters) :
     override suspend fun doWork(): Result {
         get<AndroidStart>()
         // after a process death this recreates the manager, whose start() resumes queued rows
-        val m = AndroidDownloads.start(applicationContext, get())
+        val m = AndroidDownloads.start(applicationContext, get(), get(AppScope))
         val torrents = get<TorrentDownloads>()
         val gates = get<ContentGatekeeper>().contentGate()
         setForeground(info(emptyList(), false))

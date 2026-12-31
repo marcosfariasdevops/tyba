@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.decodeCharset
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.executeOrThrow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.readCapped
 import io.ktor.client.HttpClient
 import io.ktor.client.request.prepareRequest
@@ -91,7 +92,7 @@ public class KtorFetcher(private val client: HttpClient) : HttpFetcher {
         method = HttpMethod.parse(request.method.uppercase())
         request.headers.forEach { (k, v) -> headers.append(k, v) }
         request.body?.let { setBody(it) }
-    }.execute { res ->
+    }.executeOrThrow { res ->
         val tooBig = ExtensionRejected("response over 20 MB from $host")
         if ((res.contentLength() ?: 0) > MAX_EXTENSION_BODY_BYTES) throw tooBig
         val bytes = res.bodyAsChannel().readCapped(MAX_EXTENSION_BODY_BYTES) ?: throw tooBig

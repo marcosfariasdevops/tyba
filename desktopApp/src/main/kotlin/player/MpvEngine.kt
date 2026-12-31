@@ -169,7 +169,11 @@ class MpvEngine internal constructor(
         scope.launch(defaultDispatcher) {
             while (true) {
                 delay(250)
-                synchronized(pollLock) { if (!released && source != null) runCatching { poll() } }
+                synchronized(pollLock) {
+                    if (!released && source != null) {
+                        val _ = runCatching { poll() }
+                    }
+                }
             }
         }
     } else {
@@ -758,7 +762,7 @@ class MpvEngine internal constructor(
         if (cachedRangesOf(prop("demuxer-cache-state")).none { at in it }) return false
         file.delete()
         // why: the end only has to pass the time; mpv starts the dump at the keyframe before the start, so the clip opens on a picture
-        runCatching { cmd("dump-cache $at ${at + DUMP_SECONDS} ${quoted(file.path)}") }
+        val _ = runCatching { cmd("dump-cache $at ${at + DUMP_SECONDS} ${quoted(file.path)}") }
         return file.length() > 0
     }
 

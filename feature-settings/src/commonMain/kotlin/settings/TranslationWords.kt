@@ -2,7 +2,6 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.settings
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
-import androidx.compose.ui.text.intl.Locale
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.SettingsRes
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_choose_only_asked
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.ai_device_no_limit
@@ -52,6 +51,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.SavedProvider
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslatedField
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.DeviceFiles
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.providerHost
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalAppLocale
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalCompactWindow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.languageName
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.localized
@@ -97,13 +97,13 @@ internal fun rememberTargetLanguage(prefs: PrefStore): String? {
     val other = rememberPref(prefs, OtherLanguagesPref)
     val legacy = rememberPref(prefs, TitlesLanguagePref)
     val rule = otherLanguagesRule(other.value, legacy.value)
-    return if (rule == ORIGINAL_TEXT) null else languageName(contentLanguageFor(rule, Locale.current.toLanguageTag()))
+    return if (rule == ORIGINAL_TEXT) null else languageName(contentLanguageFor(rule, LocalAppLocale.current.toLanguageTag()))
 }
 
 @Composable
 internal fun languagesLabel(prefs: PrefStore): String {
     val kept = rememberPref(prefs, KeptLanguagesPref)
-    val read = keptLanguagesFor(kept.value, Locale.current.toLanguageTag()).joinToString { languageName(it) }
+    val read = keptLanguagesFor(kept.value, LocalAppLocale.current.toLanguageTag()).joinToString { languageName(it) }
     val target = rememberTargetLanguage(prefs)
     return if (target == null) stringResource(SettingsRes.string.ai_panel_read_original, read) else stringResource(SettingsRes.string.ai_panel_read, read, target)
 }

@@ -193,7 +193,7 @@ internal class DownloadBridge(client: OkHttpClient, private val headersFor: (Str
 
     private fun serve(socket: Socket): Unit = socket.use {
         // why: a body that fails halfway just ends, which ffmpeg takes for the end of the segment, so [arrivals] keeps it
-        runCatching {
+        val _ = runCatching {
             socket.soTimeout = HEAD_MILLIS
             val out = socket.sink().buffer()
             val head = readHead(socket.getInputStream().buffered())?.split("\r\n") ?: return

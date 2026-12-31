@@ -21,7 +21,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.intl.Locale
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.SettingsRes
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.dlset_ahead_off
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.dlset_ahead_value
@@ -69,6 +68,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LanguagesRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LeftOutNote
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ListFilterField
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalAppLocale
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.NavRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Section
@@ -150,7 +150,7 @@ fun DownloadSubtitlesSection(model: SettingsModel, shown: SettingsSection?) = Se
         LanguagesRow(
             Setting.dlsetSubtitleLanguages,
             CONTENT_LANGUAGES,
-            keptLanguagesFor(chosen.value.ifBlank { kept.value }, Locale.current.toLanguageTag()),
+            keptLanguagesFor(chosen.value.ifBlank { kept.value }, LocalAppLocale.current.toLanguageTag()),
         ) { chosen.set(it.joinToString(",")) }
     }
 }

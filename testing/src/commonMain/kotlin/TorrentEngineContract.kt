@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.files.systemFileSystem
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
@@ -255,7 +256,7 @@ public abstract class TorrentEngineContract {
         val engine = started(TorrentRoute.Blocked)
         val torrent = engine.open(link)
         coroutineScope {
-            val waiting = async { runCatching { torrent.files().also { torrent.reader(first()).read(0, ByteArray(10)) } }.exceptionOrNull() }
+            val waiting = async { runCatchingExceptions { torrent.files().also { torrent.reader(first()).read(0, ByteArray(10)) } }.exceptionOrNull() }
             assertNull(withTimeoutOrNull(quiet) { waiting.join() })
             engine.stop()
             assertTrue(waiting.await() is IOException, "it failed with ${waiting.await()}")

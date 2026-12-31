@@ -15,7 +15,7 @@ private val VALID_FOR = (100 * 365).days
 private val ecdsa = CryptographyProvider.CryptoKit.get(ECDSA)
 
 // why: the shape is checked in common code, and CryptoKit then refuses numbers that are no point of the curve
-internal actual fun spkiOf(der: ByteArray): ByteArray = p256KeyOf(der).also { ecdsa.publicKeyDecoder(EC.Curve.P256).decodeFromByteArrayBlocking(EC.PublicKey.Format.DER, it) }
+internal actual fun spkiOf(der: ByteArray): ByteArray = p256KeyOf(der).also { val _ = ecdsa.publicKeyDecoder(EC.Curve.P256).decodeFromByteArrayBlocking(EC.PublicKey.Format.DER, it) }
 
 internal actual fun ecPrivateKeyPkcs8(pkcs8: ByteArray): ByteArray = ecdsa.privateKeyDecoder(EC.Curve.P256).decodeFromByteArrayBlocking(EC.PrivateKey.Format.DER, pkcs8).encodeToByteArrayBlocking(EC.PrivateKey.Format.DER)
 

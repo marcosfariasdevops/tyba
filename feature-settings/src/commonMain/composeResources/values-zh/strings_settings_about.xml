@@ -13,7 +13,7 @@
     <string name="crash_delete_all">全部删除</string>
     <string name="crash_delete_body">从此设备删除所有崩溃报告和错误日志。</string>
     <string name="crash_saved">已保存</string>
-    <string name="crash_prompt_title">tyba 上次意外关闭</string>
+    <string name="crash_prompt_title">上次使用时出现了问题</string>
     <string name="crash_prompt_body">此设备上保存了一份崩溃报告。除非你选择分享，否则不会发送任何内容。</string>
     <string name="crash_prompt_share">分享报告</string>
     <string name="crash_prompt_save">保存报告</string>

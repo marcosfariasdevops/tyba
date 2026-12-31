@@ -1,12 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.settings
 
-import androidx.room.PooledConnection
-import androidx.room.execSQL
-import androidx.room.immediateTransaction
-import androidx.room.useWriterConnection
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Setting
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SettingsDao
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretBackend
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretFailure
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretVault
@@ -70,7 +64,9 @@ public val PrefStore.secretStore: SecretBackend? get() = secrets.store
  * The settings table with secret keys ([isSecretKey]) sealed by [vault], below [Pref]: reads open, writes seal (ADR 0023).
  * A value that does not open reads as unset. Without a vault secrets stay plain, but a sealed value is never rewritten in plain text.
  */
-internal class SecretSettings(private val dao: SettingsDao, private val vault: SecretVault?) {
+internal class SecretSettings(private val storage: SettingsStorage, private val vault: SecretVault?) {
+    private val dao get() = storage.rows
+
     val store: SecretBackend? get() = vault?.store
 
     private val failed = MutableStateFlow<SecretFailure?>(null)
@@ -108,15 +104,13 @@ internal class SecretSettings(private val dao: SettingsDao, private val vault: S
     }
 
     /** Seals the plain secret rows and marks the scrub pending, in one write transaction; how many it sealed. None without a vault. */
-    suspend fun sealPlainRows(db: TybaDatabase): Int {
+    suspend fun sealPlainRows(): Int {
         if (vault == null) return 0
-        return db.useWriterConnection { tx ->
-            tx.immediateTransaction {
-                val plain = dao.list().filter { isSecretKey(it.key) && !it.value.startsWith(SEALED_PREFIX) }
-                plain.forEach { put(it.key, it.value) }
-                if (plain.isNotEmpty()) dao.put(Setting(SecretScrubPendingPref.key, SecretScrubPendingPref.encode(true)))
-                plain.size
-            }
+        return storage.atOnce {
+            val plain = dao.list().filter { isSecretKey(it.key) && !it.value.startsWith(SEALED_PREFIX) }
+            plain.forEach { put(it.key, it.value) }
+            if (plain.isNotEmpty()) dao.put(Setting(SecretScrubPendingPref.key, SecretScrubPendingPref.encode(true)))
+            plain.size
         }
     }
 
@@ -171,18 +165,8 @@ internal class SecretSettings(private val dao: SettingsDao, private val vault: S
  * copy (ADR 0023). The mark goes only when [scrub] returns true, so a crash or a busy checkpoint leaves it for the next start.
  * Start-up runs it. Returns how many rows it sealed.
  */
-internal suspend fun PrefStore.sealPlainSecrets(scrub: suspend () -> Boolean = { scrubDatabase() }): Int {
-    val n = secrets.sealPlainRows(db)
+internal suspend fun PrefStore.sealPlainSecrets(scrub: suspend () -> Boolean = { storage.scrub() }): Int {
+    val n = secrets.sealPlainRows()
     if (prefValue(SecretScrubPendingPref) && scrub()) set(SecretScrubPendingPref, false)
     return n
 }
-
-/** Checkpoints the WAL, runs VACUUM and checkpoints again; false when a checkpoint was busy (a reader held the WAL), so pages may remain. */
-private suspend fun PrefStore.scrubDatabase(): Boolean = db.useWriterConnection { c ->
-    if (!c.checkpoint()) return@useWriterConnection false
-    c.execSQL("VACUUM")
-    c.checkpoint()
-}
-
-// why: a busy checkpoint does not throw; it says so in the first column of its row
-private suspend fun PooledConnection.checkpoint(): Boolean = usePrepared("PRAGMA wal_checkpoint(TRUNCATE)") { st -> !st.step() || st.getLong(0) == 0L }

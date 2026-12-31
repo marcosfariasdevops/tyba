@@ -118,7 +118,7 @@ internal class ProcessDesktopWebViewRunner(
         // Pipe I/O runs outside the caller's job. Teardown kills the writers before the caller releases the request lock.
         val read = CompletableDeferred<HelperResult>()
         Thread.startVirtualThread {
-            runCatching { worker.exchange(command) }.fold(read::complete, read::completeExceptionally)
+            val _ = runCatching { worker.exchange(command) }.fold(read::complete, read::completeExceptionally)
         }
         suspend fun awaitFrame(): HelperResult = select {
             worker.stopped.onAwait { throw ExtensionRejected("WebView helper was cleared") }

@@ -35,6 +35,7 @@ import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -55,6 +56,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.isTraversalGroup
@@ -259,7 +261,7 @@ fun ScreenSearchBar(
     val text = rememberQueryState({ spec.query }, spec.onQuery)
     val voice = rememberSpokenField(text, floats = !expanded)
     val inputField: @Composable () -> Unit = {
-        SearchBarDefaults.InputField(
+        QueryField(
             state = text,
             onSearch = { if (inline) focus.clearFocus() else spec.collapse() },
             expanded = expanded,
@@ -295,16 +297,17 @@ fun ScreenSearchBar(
             trailingIcon = searchTrailing(voice, LocalVoiceTyping.current != null, spec.query, { spec.onQuery("") }, spec.trailing) { if (!inline && !expanded) scope.launch { state.animateToExpanded() } },
         )
     }
+    var barWidth by remember { mutableIntStateOf(0) }
     val panel: @Composable ColumnScope.() -> Unit = {
         SearchVoicePanel(voice)
         spec.results?.invoke(this)
     }
-    SearchTopBar(state, inputField, chrome, onBack, scroll, actions, margin = spec.margin ?: window.windowMargin)
+    SearchTopBar(state, inputField, chrome, onBack, scroll, actions, margin = spec.margin ?: window.windowMargin, onFieldWidth = { barWidth = it })
     if (inline) return
     if (fullScreen) {
         ExpandedFullScreenSearchBar(state = state, inputField = inputField, content = panel)
     } else {
-        DockedSearchView(state, inputField, panel)
+        DockedSearchView(state, inputField, barWidth, panel)
     }
 }
 
@@ -324,12 +327,11 @@ fun searchTrailing(voice: SpokenField, offered: Boolean, query: String, onClear:
 @Composable
 fun SearchVoicePanel(voice: SpokenField) = VoicePanel(voice, Modifier.padding(horizontal = Spacing.gutter, vertical = Spacing.sm))
 
-/** The open search from medium width up: Material's docked dropdown, as wide as the bar it covers rather than Material's 360dp. */
+/** The open search from medium width up: Material's docked dropdown, as wide as the bar it covers ([barWidth], in pixels, 0 until it is measured) rather than Material's 360dp. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun DockedSearchView(state: SearchBarState, inputField: @Composable () -> Unit, content: @Composable ColumnScope.() -> Unit) {
-    val bar = state.collapsedCoords?.takeIf { it.isAttached }?.size?.width
-    val width = if (bar == null) Modifier else with(LocalDensity.current) { Modifier.width(bar.toDp()) }
+fun DockedSearchView(state: SearchBarState, inputField: @Composable () -> Unit, barWidth: Int, content: @Composable ColumnScope.() -> Unit) {
+    val width = if (barWidth == 0) Modifier else with(LocalDensity.current) { Modifier.width(barWidth.toDp()) }
     // why: the dropdown lays its rows out to the field's width, so the width goes on the field
     val field: @Composable () -> Unit = { Box(width, propagateMinConstraints = true) { inputField() } }
     ExpandedDockedSearchBar(state = state, inputField = field, content = content)
@@ -342,7 +344,8 @@ fun SearchHint(hint: String) = Text(hint, maxLines = 1, overflow = TextOverflow.
 /**
  * The top bar of every screen search (docs/ui.md): Material's [SearchBar] starting on the window margin, where the chips and the grid
  * below start, and filling the bar up to Material's 720dp, with [actions] at the end. [AppBarWithSearch] centres a 360dp field between
- * the back arrow and the actions instead, so the field moved from screen to screen with the number of actions.
+ * the back arrow and the actions instead, so the field moved from screen to screen with the number of actions. [onFieldWidth] gets the
+ * bar's own width in pixels, which [DockedSearchView] takes.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -355,11 +358,12 @@ fun SearchTopBar(
     actions: @Composable RowScope.() -> Unit,
     modifier: Modifier = Modifier,
     margin: Dp = LocalShell.current.window.windowMargin,
+    onFieldWidth: (Int) -> Unit = {},
 ) {
     // why: an icon button is 48dp around a 24dp icon, so this puts the back arrow and the last action's icon on the window margin
     val iconInset = (margin - 12.dp).coerceAtLeast(0.dp)
     Surface(
-        modifier.then(if (scroll == null) Modifier else with(scroll) { Modifier.searchBarScrollBehavior() }).fillMaxWidth()
+        modifier.then(if (scroll == null) Modifier else scroll.searchBarScrollBehaviorModifier).fillMaxWidth()
             .semantics { isTraversalGroup = true },
         color = chrome,
     ) {
@@ -367,7 +371,7 @@ fun SearchTopBar(
         Row(Modifier.windowInsetsPadding(barInsets()).padding(start = if (onBack == null) margin else iconInset, end = iconInset), verticalAlignment = Alignment.CenterVertically) {
             if (onBack != null) IconAction(Icons.AutoMirrored.Filled.ArrowBack, stringResource(CoreRes.string.nav_back), onBack, Modifier.padding(end = Spacing.xs))
             Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                SearchBar(state, inputField, Modifier.padding(vertical = Spacing.xs).widthIn(max = SearchFieldMax).fillMaxWidth())
+                SearchBar(state, inputField, Modifier.padding(vertical = Spacing.xs).widthIn(max = SearchFieldMax).fillMaxWidth().onSizeChanged { onFieldWidth(it.width) })
             }
             Row(Modifier.padding(start = Spacing.xs), verticalAlignment = Alignment.CenterVertically, content = actions)
         }

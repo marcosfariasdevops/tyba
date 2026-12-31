@@ -43,7 +43,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.UploadWork
 import io.gitlab.marcosfariasdev.tyba.sharedui.shell.newUploadsSummary
 import io.gitlab.marcosfariasdev.tyba.sharedui.shell.newUploadsText
 import io.gitlab.marcosfariasdev.tyba.sharedui.shell.newUploadsTitle
-import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
@@ -73,10 +73,10 @@ object AndroidUploads {
     /** The activity is on screen: the feed shows the new items, so nothing is posted. */
     @Volatile var inForeground: Boolean = false
 
-    fun attach(context: Context, prefs: PrefStore, device: DeviceState) {
+    fun attach(context: Context, prefs: PrefStore, device: DeviceState, scope: CoroutineScope) {
         val app = context.applicationContext
         device.onNewUploads = { works -> if (!inForeground) post(app, works) }
-        MainScope().launch {
+        scope.launch {
             combine(prefs.pref(BackgroundRefreshPref), prefs.pref(BackgroundCheckPref)) { on, every -> on to every }.distinctUntilChanged().collect { (on, every) ->
                 val wm = WorkManager.getInstance(app)
                 when (val schedule = uploadsSchedule(on, every)) {

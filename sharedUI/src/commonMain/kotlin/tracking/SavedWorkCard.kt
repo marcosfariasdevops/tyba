@@ -272,7 +272,7 @@ private fun progressWords(work: TrackedWork, progress: WorkProgress): String = w
 
 /** The work's poster in the shape every series has unless told another ([aspect]), or the user's own cover ([custom]); [blurred] by the content gate, it says only that it is adult. */
 @Composable
-internal fun WorkPoster(w: TrackedWork, custom: KeptImage?, blurred: Boolean, modifier: Modifier, shape: Shape = MaterialTheme.shapes.medium, aspect: CardShape = CardShape.PORTRAIT, overlay: @Composable BoxScope.() -> Unit = {}) {
+internal fun WorkPoster(w: TrackedWork, custom: KeptImage?, blurred: Boolean, modifier: Modifier = Modifier, shape: Shape = MaterialTheme.shapes.medium, aspect: CardShape = CardShape.PORTRAIT, overlay: @Composable BoxScope.() -> Unit = {}) {
     val context = LocalPlatformContext.current
     Box(modifier.aspectRatio(aspect.aspect).clip(shape).background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
         (custom?.let { keptImageModel(context, it) } ?: w.poster?.let { sourceImageModel(context, it, w.source) })?.let { if (blurred) MaskedArt(it, Modifier.fillMaxSize().mediaCorrection()) else AsyncImage(it, null, Modifier.fillMaxSize().mediaCorrection(), contentScale = ContentScale.Crop) }
@@ -462,7 +462,7 @@ internal fun TrackedCardSkeleton(list: Boolean = false) = if (list) RowSkeleton(
 
 @Composable
 private fun RowSkeleton() = Row(Modifier.padding(bottom = Spacing.sm).fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer, MaterialTheme.shapes.large).padding(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-    ThumbnailSkeleton(Modifier.width(ROW_COVER), MaterialTheme.shapes.medium, CardShape.PORTRAIT.aspect)
+    ThumbnailSkeleton(MaterialTheme.shapes.medium, Modifier.width(ROW_COVER), CardShape.PORTRAIT.aspect)
     Column(Modifier.weight(1f).padding(start = Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
         SkeletonLines(MaterialTheme.typography.titleMedium, Modifier, 0.6f)
         SkeletonLines(MaterialTheme.typography.bodyMedium, Modifier, 0.4f)
@@ -471,7 +471,7 @@ private fun RowSkeleton() = Row(Modifier.padding(bottom = Spacing.sm).fillMaxWid
 
 @Composable
 private fun CoverSkeleton() = Column(Modifier.padding(bottom = Spacing.lg)) {
-    ThumbnailSkeleton(Modifier.fillMaxWidth(), MaterialTheme.shapes.medium, CardShape.PORTRAIT.aspect)
+    ThumbnailSkeleton(MaterialTheme.shapes.medium, Modifier.fillMaxWidth(), CardShape.PORTRAIT.aspect)
     SkeletonLines(MaterialTheme.typography.titleSmall, Modifier.padding(top = Spacing.sm), 0.8f)
     SkeletonLines(MaterialTheme.typography.bodySmall, Modifier.padding(top = 2.dp), 0.5f)
 }

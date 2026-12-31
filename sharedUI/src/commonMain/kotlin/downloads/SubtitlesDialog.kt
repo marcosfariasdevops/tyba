@@ -113,11 +113,10 @@ private fun SubtitleRow(s: Subtitle, original: String?, checked: Boolean, onTogg
         stringResource(Res.string.downloads_subtitles_auto).takeIf { s.auto },
     ).joinToString(" · ")
     ListItem(
-        headlineContent = { Text(language) },
+        modifier = if (onToggle == null) Modifier else Modifier.toggleable(checked, role = Role.Checkbox) { onToggle() },
         supportingContent = if (note.isEmpty()) null else ({ Text(note) }),
         leadingContent = { LanguageFlag(s.language, height = 16.dp) },
         trailingContent = { Checkbox(checked, null, enabled = onToggle != null) },
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        modifier = if (onToggle == null) Modifier else Modifier.toggleable(checked, role = Role.Checkbox) { onToggle() },
-    )
+    ) { Text(language) }
 }

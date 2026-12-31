@@ -36,7 +36,7 @@ class PaginatePropertyTest {
             val pages = paginate(blocks, h)
             assertEquals(PageMark(0, 0), pages.first().from)
             assertEquals(PageMark(blocks.size, 0), pages.last().to)
-            pages.zipWithNext { a, b -> assertEquals(a.to, b.from) }
+            val _ = pages.zipWithNext { a, b -> assertEquals(a.to, b.from) }
             var covered = 0
             for (p in pages) {
                 var m = p.from

@@ -174,14 +174,14 @@ public class WatchHost internal constructor(
         val closing = lock.withLock {
             if (!ending) {
                 ending = true
-                runCatching { server?.close() }
+                val _ = runCatching { server?.close() }
                 server = null
                 boundPort.value = null
                 invites.clear()
             }
             connections.toMap()
         }
-        closing.keys.forEach { runCatching { it.close() } }
+        closing.keys.forEach { val _ = runCatching { it.close() } }
         eventQueue.close()
         closed.complete(Unit)
         scope.cancel()
@@ -313,10 +313,11 @@ public class WatchHost internal constructor(
     private fun forget(connection: WatchConnection) {
         connections.remove(connection)
         if (pending.values.removeAll { it.connection === connection }) publishRequests()
-        val peer = admitted.entries.firstOrNull { it.value === connection } ?: return
-        admitted.remove(peer.key)
-        admittedPeers.value = admittedPeers.value.filterNot { it.id == peer.key }
-        eventQueue.trySend(HostEvent.Left(peer.key))
+        // why: the id, not the entry, which Kotlin/Native refuses to read once the map has changed
+        val peer = admitted.entries.firstOrNull { it.value === connection }?.key ?: return
+        admitted.remove(peer)
+        admittedPeers.value = admittedPeers.value.filterNot { it.id == peer }
+        eventQueue.trySend(HostEvent.Left(peer))
         if (!ending && admitted.isEmpty()) scheduleIdle()
     }
 
@@ -341,7 +342,7 @@ public class WatchHost internal constructor(
 
                 else -> {
                     ending = true
-                    runCatching { server?.close() }
+                    val _ = runCatching { server?.close() }
                     server = null
                     boundPort.value = null
                     invites.clear()

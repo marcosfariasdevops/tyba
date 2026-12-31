@@ -6,18 +6,17 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.FakeEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerController
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tempDirectory
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
-import okio.Path.Companion.toOkioPath
-import kotlin.io.path.createTempDirectory
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class PlaybackMarkersTest {
-    private val dir = createTempDirectory("diagnostics").toFile()
+    private val dir = tempDirectory("diagnostics")
 
     @AfterTest fun reset() {
         Diagnostics.memory = null
@@ -26,8 +25,8 @@ class PlaybackMarkersTest {
     private fun markers() = currentSession(Diagnostics.memory!!.entries()).filterIsInstance<HistoryEntry.Event>().map { it.text }
 
     @Test fun aRunThatStartsWithNothingPlayingMarksNoCloseEvenAfterAnEarlierRunPlayed() = runTest {
-        Diagnostics.open(dir.toOkioPath()) { emptyMap() }.mark("playback opened")
-        Diagnostics.open(dir.toOkioPath()) { emptyMap() }
+        Diagnostics.open(dir) { emptyMap() }.mark("playback opened")
+        Diagnostics.open(dir) { emptyMap() }
         val c = PlayerController(testGraph(), FakeEngine(), backgroundScope)
         Diagnostics.watchPlayback(c.nowPlaying, backgroundScope)
         runCurrent()
@@ -64,7 +63,7 @@ class PlaybackMarkersTest {
     private fun playing(loading: Boolean = true, audioOnly: Boolean = false) = NowPlaying(PlayItem(RSS_SOURCE, "p", ContentType.PODCAST, "P", "https://x/p.mp3"), loading = loading, audioOnly = audioOnly)
 
     @Test fun anAudioOnlyToggleClosesThenOpens() = runTest {
-        Diagnostics.open(dir.toOkioPath()) { emptyMap() }
+        Diagnostics.open(dir) { emptyMap() }
         val flow = MutableStateFlow<NowPlaying?>(null)
         Diagnostics.watchPlayback(flow, backgroundScope)
         runCurrent()
@@ -76,7 +75,7 @@ class PlaybackMarkersTest {
     }
 
     @Test fun loadingStatesOfOneItemMarkOnce() = runTest {
-        Diagnostics.open(dir.toOkioPath()) { emptyMap() }
+        Diagnostics.open(dir) { emptyMap() }
         val flow = MutableStateFlow<NowPlaying?>(null)
         Diagnostics.watchPlayback(flow, backgroundScope)
         runCurrent()

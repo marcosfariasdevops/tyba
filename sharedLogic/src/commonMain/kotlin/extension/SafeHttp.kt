@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.executeOrThrow
 import io.ktor.client.HttpClient
 import io.ktor.client.HttpClientConfig
 import io.ktor.client.engine.HttpClientEngineConfig
@@ -55,7 +56,7 @@ internal suspend fun <T> HttpClient.followRedirects(
                 this.method = currentMethod
                 headersFor(currentUrl).forEach { (name, value) -> headers.append(name, value) }
                 onRequest()
-            }.execute { response ->
+            }.executeOrThrow { response ->
                 val location = response.headers[HttpHeaders.Location]
                 if (response.status.value in SAFE_REDIRECT_STATUSES && location != null) {
                     nextUrl = resolveRedirectUrl(currentUrl, location) ?: throw IOException("bad redirect from $currentUrl")
@@ -67,6 +68,7 @@ internal suspend fun <T> HttpClient.followRedirects(
             }
             val next = nextUrl
             if (next == null) {
+                // why: a hop with no next URL ran onResponse, whose T the Any? shared with the redirect branch holds; T may be nullable, so a cast and not !!
                 @Suppress("UNCHECKED_CAST")
                 return result as T
             }

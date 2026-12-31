@@ -207,7 +207,7 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
                 try {
                     steps(e)
                 } catch (t: Throwable) {
-                    runCatching { capture("FAILED-$name") }
+                    val _ = runCatching { capture("FAILED-$name") }
                     throw t
                 }
                 quiet()

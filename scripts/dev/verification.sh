@@ -21,9 +21,8 @@ cd "$(git rev-parse --show-toplevel)"
 gradle=./gradlew
 command -v tyba-gradle >/dev/null && gradle=tyba-gradle
 ktlint=$(sed -n 's/^ktlint = "\(.*\)"$/\1/p' gradle/libs.versions.toml)
-compose=$(sed -n 's/^compose = "\(.*\)"$/\1/p' gradle/libs.versions.toml)
 kotlin=$(sed -n 's/^kotlin = "\(.*\)"$/\1/p' gradle/libs.versions.toml)
-[ -n "$ktlint" ] && [ -n "$compose" ] && [ -n "$kotlin" ] || { echo "verification.sh: no ktlint, compose or kotlin version in gradle/libs.versions.toml" >&2; exit 1; }
+[ -n "$ktlint" ] && [ -n "$kotlin" ] || { echo "verification.sh: no ktlint or kotlin version in gradle/libs.versions.toml" >&2; exit 1; }
 
 # why: the empty Gradle home below fills with every dependency of the build (several GB), more than a tmpfs /tmp may hold; build/ is
 # on the checkout's disk and ignored by git
@@ -43,16 +42,12 @@ gradle.taskGraph.whenReady { graph ->
 // resolveDetached: what plugins and other runners resolve in configurations no project holds, at the coordinates they use
 // - ktlint: Spotless resolves it in a detached configuration of its own only when its task runs or the configuration cache stores it,
 //   neither of which happens here
-// - Compose for Desktop on the other hosts: compose.desktop.currentOs picks the artifacts of the OS and architecture Gradle runs on, and
-//   .github/workflows/desktop.yml packages on Windows, macOS and both Linux runners
 // - the Kotlin/Native compiler for Apple silicon: the Kotlin plugin picks the one of the host, and .github/workflows/ios.yml builds on macOS
 rootProject {
     tasks.register('resolveDetached') {
         notCompatibleWithConfigurationCache('resolves at execution')
         doLast {
-            def compose = project.property('verification.compose')
-            def modules = ["com.pinterest.ktlint:ktlint-cli:${project.property('verification.ktlint')}"] +
-                ['linux-x64', 'linux-arm64', 'windows-x64', 'macos-arm64', 'macos-x64'].collect { "org.jetbrains.compose.desktop:desktop-jvm-$it:$compose" }
+            def modules = ["com.pinterest.ktlint:ktlint-cli:${project.property('verification.ktlint')}"]
             modules.each { m ->
                 def c = project.configurations.detachedConfiguration(project.dependencies.create(m))
                 // why: the attributes a JVM runtime classpath asks with; without them Gradle cannot pick the JVM variant of a multiplatform
@@ -115,7 +110,7 @@ write() {
     # why: the init script resolves configurations at execution time, which neither the configuration cache nor Isolated Projects
     # allow; --no-parallel keeps one project's resolution from creating tasks in another while that one resolves
     "$gradle" --no-daemon --no-configuration-cache -Dorg.gradle.isolated-projects=false --no-parallel -I "$tmp/resolve-all.gradle" \
-        -Pverification.ktlint="$ktlint" -Pverification.compose="$compose" -Pverification.kotlin="$kotlin" \
+        -Pverification.ktlint="$ktlint" -Pverification.kotlin="$kotlin" \
         --write-verification-metadata pgp,sha256 --export-keys "$@"
     rm -f gradle/verification-keyring.gpg
 }
@@ -149,12 +144,13 @@ plan "$@" check coverageRatchet spotlessCheck detektChecks lint koverXmlReport :
 # why: only -Pios adds :iosApp and the iOS targets of the shared modules, with the Kotlin/Native compiler and the iOS libraries
 write "$@" -Pios --continue resolveAllDependencies
 plan "$@" -Pios :iosApp:spotlessCheck detektIosChecks :iosApp:compileKotlinIosArm64 :iosApp:compileKotlinIosSimulatorArm64 \
-    :iosApp:linkReleaseFrameworkIosArm64 :iosApp:linkDebugFrameworkIosSimulatorArm64
+    :iosApp:linkReleaseFrameworkIosArm64 :iosApp:linkDebugFrameworkIosSimulatorArm64 \
+    :extension-api:linkDebugTestIosSimulatorArm64 :sharedLogic:linkDebugTestIosSimulatorArm64
 
 f=gradle/verification-metadata.xml
 # why: a key server can miss a key in one of the two passes and serve it in the other; the key then ends up both ignored and trusted,
 # the ignored entry wins, and the artifacts it signed fail. Drop such entries. An ignored key with another reason stays: "PGP
-# verification failed" (compose-gradle-plugin-1.12.2.module, whose published metadata differs from what was signed) makes Gradle take
+# verification failed" (compose-gradle-plugin-1.13.0.module, whose published metadata differs from what was signed) makes Gradle take
 # the artifact's SHA-256 instead of the signature, which fails even though the same key is trusted for the group
 awk '
     FNR == NR { if (match($0, /<trusted-key id="[0-9A-F]+"/)) trusted = trusted " " substr($0, RSTART + 17, RLENGTH - 18); next }

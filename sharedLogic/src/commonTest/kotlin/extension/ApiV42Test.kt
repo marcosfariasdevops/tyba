@@ -22,7 +22,7 @@ class ApiV42Test {
 
     private fun runtime(block: suspend (ExtensionRuntime) -> Unit) = runTest {
         val manifest = manifest().copy(capabilities = setOf(Capability.STREAMS))
-        ExtensionRuntime.load(VerifiedExtension(manifest, BUNDLE), fetcher, MemoryStore(), callTimeoutMillis = 10_000).use { block(it) }
+        QuickJsRuntime.load(VerifiedExtension(manifest, BUNDLE), fetcher, MemoryStore(), callTimeoutMillis = 10_000).use { block(it) }
     }
 
     @Test fun streamsReadsWhatThePlayerWillDo() = runtime { runtime ->

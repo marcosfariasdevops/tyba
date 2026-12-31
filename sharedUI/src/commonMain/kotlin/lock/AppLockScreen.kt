@@ -50,14 +50,13 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.AppLock
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.Attempt
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockSecrets
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.PIN_LENGTH
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.SecretKind
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SecretTextField
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.WindowTitleBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Wordmark
@@ -206,7 +205,11 @@ private fun AttemptField(
     }
     val waiting = now < retryAt
     val focus = remember { FocusRequester() }
-    LaunchedEffect(waiting) { if (!waiting) runCatching { focus.requestFocus() } }
+    LaunchedEffect(waiting) {
+        if (!waiting) {
+            val _ = runCatching { focus.requestFocus() }
+        }
+    }
     val submit = {
         if (!busy && !waiting && text.isNotEmpty()) {
             busy = true
@@ -227,20 +230,19 @@ private fun AttemptField(
         }
     }
     val waitText = if (waiting) stringResource(Res.string.lock_wait, duration((retryAt - now + 999) / 1_000)) else null
-    OutlinedTextField(
+    SecretTextField(
         text, {
             text = it
             wrongShown = false
         },
         Modifier.fillMaxWidth().focusRequester(focus).testTag("lock-field"),
         label = { Text(label) },
-        singleLine = true,
         enabled = !waiting,
         isError = wrongShown || waiting,
         supportingText = (waitText ?: wrong.takeIf { wrongShown })?.let { { Text(it) } },
-        visualTransformation = if (hidden) PasswordVisualTransformation() else VisualTransformation.None,
+        shown = !hidden,
         keyboardOptions = KeyboardOptions(keyboardType = keyboard),
-        keyboardActions = KeyboardActions(onDone = { submit() }),
+        onDone = { submit() },
     )
     Button({ submit() }, Modifier.padding(top = Spacing.md), enabled = !busy && !waiting && text.isNotEmpty()) { Text(action) }
 }
@@ -269,22 +271,25 @@ internal fun ColumnScope.SecretSetup(secrets: LockSecrets, title: String, onCanc
         }
         val keyboard = KeyboardOptions(keyboardType = if (kind == SecretKind.PIN) KeyboardType.NumberPassword else KeyboardType.Password)
         val typed = { v: String -> if (kind == SecretKind.PIN) v.filter { it in '0'..'9' }.take(PIN_LENGTH.last) else v }
-        OutlinedTextField(
+        SecretTextField(
             first,
-            { first = typed(it) },
+            { first = it },
             Modifier.fillMaxWidth().padding(top = Spacing.md).testTag("lock-new"),
             label = { Text(stringResource(if (kind == SecretKind.PIN) Res.string.lock_pin else Res.string.lock_password)) },
             supportingText = { Text(stringResource(if (kind == SecretKind.PIN) Res.string.lock_pin_rule else Res.string.lock_password_rule)) },
-            singleLine = true,
-            visualTransformation = PasswordVisualTransformation(),
             keyboardOptions = keyboard,
+            accept = typed,
         )
         val mismatch = second.isNotEmpty() && second != first
-        OutlinedTextField(
-            second, { second = typed(it) }, Modifier.fillMaxWidth().testTag("lock-repeat"),
+        SecretTextField(
+            second,
+            { second = it },
+            Modifier.fillMaxWidth().testTag("lock-repeat"),
             label = { Text(stringResource(Res.string.lock_confirm)) },
             supportingText = if (mismatch) ({ Text(stringResource(Res.string.lock_mismatch)) }) else null,
-            isError = mismatch, singleLine = true, visualTransformation = PasswordVisualTransformation(), keyboardOptions = keyboard,
+            isError = mismatch,
+            keyboardOptions = keyboard,
+            accept = typed,
         )
         Row(Modifier.fillMaxWidth().padding(top = Spacing.md), horizontalArrangement = Arrangement.End) {
             if (onCancel != null) TextButton(onCancel) { Text(stringResource(CoreRes.string.common_cancel)) }

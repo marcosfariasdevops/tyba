@@ -315,7 +315,7 @@ fun VolumeShelfSkeleton(modifier: Modifier = Modifier, cover: Dp = SHELF_COVER, 
     ) {
         items(4) {
             Column(Modifier.width(width + Spacing.sm * 2).padding(Spacing.sm)) {
-                ThumbnailSkeleton(Modifier.width(width), MaterialTheme.shapes.small, CardShape.PORTRAIT.aspect)
+                ThumbnailSkeleton(MaterialTheme.shapes.small, Modifier.width(width), CardShape.PORTRAIT.aspect)
                 SkeletonLines(type.labelLarge, Modifier.padding(top = Spacing.xs), 1f)
                 SkeletonLines(type.bodySmall, Modifier, 0.6f)
             }
@@ -631,7 +631,7 @@ internal class EntryRow(val ui: MediaItemUi, val menu: ItemMenuEvents, val new: 
 
 /** An entry's row over all its releases: read or downloaded in any of them is read or downloaded, whichever release [play] opens, and its menu marks the entry. */
 @Composable
-internal fun entryRow(b: SeriesBody, st: ShelfState, entry: EntryTranslations, play: PlayItem): EntryRow {
+internal fun rememberEntryRow(b: SeriesBody, st: ShelfState, entry: EntryTranslations, play: PlayItem): EntryRow {
     val ui = b.ui(play)
     val new = entry.itemIds.any { it in b.pending }
     if (entry.translations.size == 1) return EntryRow(ui, b.items.menu, new)
@@ -737,20 +737,18 @@ fun VolumeDialogs(events: VolumeEvents, body: SeriesBody, dialog: VolumeDialog?,
                 Column {
                     body.shelfState?.custom.orEmpty().forEach { v ->
                         ListItem(
-                            { Text(if (blurred) v.title.masked() else v.title, Modifier.sfwBlur(blurred)) },
                             Modifier.clickable(role = Role.Button) {
                                 val ids = body.shelfState?.selected.orEmpty()
                                 events.onMove(v.id, ids)
                                 body.shelf?.clearSelection()
                                 close()
                             },
-                        )
+                        ) { Text(if (blurred) v.title.masked() else v.title, Modifier.sfwBlur(blurred)) }
                     }
                     ListItem(
-                        { Text(stringResource(words.new)) },
                         Modifier.clickable(role = Role.Button) { change(VolumeDialog.Create(body.shelfState?.selected.orEmpty())) },
                         leadingContent = { Icon(Icons.Default.Add, null) },
-                    )
+                    ) { Text(stringResource(words.new)) }
                 }
             },
             confirmButton = {},

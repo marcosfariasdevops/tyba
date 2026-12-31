@@ -3,7 +3,7 @@ name: ios
 # Builds the iOS app: the Kotlin framework of :iosApp, which only links on macOS, the Swift app around it for the simulator and for a device,
 # and a start on a simulator with a screenshot. The .ipa is not signed, so it installs only through a tool that signs it with the user's own
 # certificate and profile; the simulator's app is signed ad hoc, which takes no certificate. release.yml starts it on the tag with upload, which
-# builds the .ipa alone and attaches it to the tag's GitHub release. A pull request into dev that changes iOS code or what this workflow runs starts it,
+# builds the .ipa alone and attaches it to the tag's GitHub release. Its tests job runs the common tests on a simulator. A pull request into dev that changes iOS code or what this workflow runs starts it,
 # and so does each night on which something the iOS app is built from changed on dev; it also runs by hand (`gh workflow run ios.yml --ref
 # <branch>`). No gate waits for it, since macOS runners are few; the gate's ios job compiles the Kotlin on Linux.
 on:
@@ -15,6 +15,7 @@ on:
     paths:
       - 'iosApp/**'
       - '*/src/iosMain/**'
+      - '*/src/iosTest/**'
       - '*/src/skiaMain/**'
       - 'scripts/ios/**'
       - 'scripts/package/device-library.sh'
@@ -30,6 +31,10 @@ on:
     inputs:
       upload:
         description: On a tag, build the .ipa alone and attach it to the tag's GitHub release
+        type: boolean
+        default: false
+      tests:
+        description: Run the common tests on the simulator alone, without building the app
         type: boolean
         default: false
 
@@ -87,7 +92,7 @@ jobs:
   app:
     needs: plan
     # why: plan runs only at night, and a skipped job in needs would skip this one too
-    if: ${{ !cancelled() && (github.event_name != 'schedule' || needs.plan.outputs.run == 'true') }}
+    if: ${{ !cancelled() && !inputs.tests && (github.event_name != 'schedule' || needs.plan.outputs.run == 'true') }}
     name: app-${{ matrix.sdk }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: ${{ matrix.timeout }}
@@ -97,13 +102,13 @@ jobs:
       matrix:
         # why: a release needs the device's .ipa alone, and the proofs run only in a debug build, so the .ipa is the release configuration and
         # the simulator's app the debug one. A release link optimises the whole program, which ran out of a heap of 5 GB (#1691) and then of 9 GB
-        # (#2489), so the device's build gets 12 GB on the Intel runner, which has 14 GB of memory to the Apple silicon one's 7; the simulator's
-        # app is arm64 and needs the latter
-        # why: that link takes two hours and grows with the app (118 min for v0.23.0), so the device's job has five, and a pull request
+        # (#2489), so the device's build gets 13 GB: more than the runner's memory of 7 GB, and the system swaps the rest. The Intel runner has
+        # 14 GB, but Kotlin 2.5 has no compiler for it
+        # why: that link takes an hour with Kotlin 2.5 and took two with 2.4 (125 min for nearly the same code), and it grows with the app, so the device's job has five, and a pull request
         # builds the simulator's app alone, the night both
-        include: ${{ fromJSON(inputs.upload && '[{"sdk":"iphoneos","target":"IosArm64","configuration":"Release","runner":"macos-15-intel","heap":"12g","timeout":300}]'
+        include: ${{ fromJSON(inputs.upload && '[{"sdk":"iphoneos","target":"IosArm64","configuration":"Release","runner":"macos-26","heap":"13g","timeout":300}]'
           || github.event_name == 'pull_request' && '[{"sdk":"iphonesimulator","target":"IosSimulatorArm64","configuration":"Debug","runner":"macos-15","heap":"5g","timeout":120}]'
-          || '[{"sdk":"iphonesimulator","target":"IosSimulatorArm64","configuration":"Debug","runner":"macos-15","heap":"5g","timeout":120},{"sdk":"iphoneos","target":"IosArm64","configuration":"Release","runner":"macos-15-intel","heap":"12g","timeout":300}]') }}
+          || '[{"sdk":"iphonesimulator","target":"IosSimulatorArm64","configuration":"Debug","runner":"macos-15","heap":"5g","timeout":120},{"sdk":"iphoneos","target":"IosArm64","configuration":"Release","runner":"macos-26","heap":"13g","timeout":300}]') }}
     defaults:
       run:
         shell: bash
@@ -121,7 +126,7 @@ jobs:
           echo "VERSION=$version" >> "$GITHUB_ENV"
           # why: Xcode's build phase runs Gradle again and must ask for the same version, or it would link the framework a second time
           echo "ORG_GRADLE_PROJECT_appVersion=$version" >> "$GITHUB_ENV"
-      # why: the image starts on Xcode 16, and Kotlin 2.4.21 is made for Xcode 26, so the newest 26 the image carries is the closest
+      # why: the image starts on Xcode 16, and neither image has the Xcode 27 Kotlin 2.5.0 is made for, so the newest 26 it carries is the closest
       - name: xcode
         run: |
           xcode=$(find /Applications -maxdepth 1 -name 'Xcode_26*.app' | sort -V | tail -1)
@@ -136,7 +141,7 @@ jobs:
           cache: 'false'
           android-sdk: 'false'
       # why: Kotlin/Native compiles and links inside the Gradle daemon, which gradle.properties holds to 2 GB; the simulator's 5 GB fits its
-      # runner's 7 GB and the release's 12 GB its runner's 14 GB (the matrix above), and no Kotlin daemon of 4 GB runs beside it, since these tasks compile nothing for the JVM besides build-logic
+      # runner's 7 GB, the release's 13 GB swaps (the matrix above), and no Kotlin daemon of 4 GB runs beside it, since these tasks compile nothing for the JVM besides build-logic
       - name: heap
         env:
           HEAP: ${{ matrix.heap }}
@@ -273,10 +278,50 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
 
+  # why: a job of its own, so it answers long before the app is built and runs without it (`-f tests=true`). The gate compiles these tests on Linux,
+  # where no iOS binary links
+  tests:
+    needs: plan
+    # why: plan runs only at night, and a skipped job in needs would skip this one too; a release waits for its .ipa alone
+    if: ${{ !cancelled() && !inputs.upload && (github.event_name != 'schedule' || needs.plan.outputs.run == 'true') }}
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # why: as in the app job
+      - name: xcode
+        run: |
+          xcode=$(find /Applications -maxdepth 1 -name 'Xcode_26*.app' | sort -V | tail -1)
+          [ -n "$xcode" ] || { echo "no Xcode 26 on this image" >&2; ls -d /Applications/Xcode*.app >&2; exit 1; }
+          sudo xcode-select -s "$xcode"
+      - uses: ./.github/actions/gradle
+        with:
+          cache: 'false'
+          android-sdk: 'false'
+      # why: as in the app job, the simulator's heap
+      - name: heap
+        run: echo 'org.gradle.jvmargs=-Xmx5g -XX:+UseG1GC -XX:+UseCompactObjectHeaders' >> "${GRADLE_USER_HOME:-$HOME/.gradle}/gradle.properties"
+      # why: a step of its own, so a link that fails reads apart from a test that does
+      - name: link
+        run: ./gradlew --console=plain -Pios :extension-api:linkDebugTestIosSimulatorArm64 :sharedLogic:linkDebugTestIosSimulatorArm64
+      - name: tests
+        run: ./gradlew --console=plain --continue -Pios :extension-api:iosSimulatorArm64Test :sharedLogic:iosSimulatorArm64Test
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ failure() }}
+        with:
+          name: ios-tests
+          path: |
+            */build/reports/tests
+            */build/test-results
+          if-no-files-found: ignore
+          retention-days: 7
+
   # why: a night that failed or was not run leaves the last passed commit as it was, so the next night tries again
   passed:
-    needs: app
-    if: ${{ !cancelled() && github.event_name == 'schedule' && needs.app.result == 'success' }}
+    needs: [app, tests]
+    if: ${{ !cancelled() && github.event_name == 'schedule' && needs.app.result == 'success' && needs.tests.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
