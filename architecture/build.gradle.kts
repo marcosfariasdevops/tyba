@@ -12,5 +12,7 @@ val repoKotlin = fileTree(layout.settingsDirectory) {
     exclude(".git/**", "**/build/**", "**/.gradle/**", "**/.kotlin/**")
 }
 tasks.named<Test>("test") {
+    // why: Konsist holds the parsed tree of every Kotlin file of the repo, which outgrew Gradle's default of 512 MB
+    maxHeapSize = "1g"
     inputs.files(repoKotlin).withPropertyName("repoKotlin").withPathSensitivity(PathSensitivity.RELATIVE)
 }
