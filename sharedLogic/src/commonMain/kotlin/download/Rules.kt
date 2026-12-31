@@ -6,6 +6,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.isBuiltInSource
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.downloadsChapters
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.paged
 
 /** Stored in DownloadEntry.error when nothing downloadable exists (live, or manifest-only without ffmpeg); the UI shows "Download unavailable". */
 public const val UNAVAILABLE_ERROR: String = "unavailable"
@@ -103,10 +106,14 @@ public fun usedBytes(entries: List<DownloadEntry>): Long = entries.sumOf { e ->
     }
 }
 
-public enum class DownloadAction { PAUSE, RESUME, RETRY, DOWNLOAD_AGAIN, CANCEL, DELETE, PIN, UNPIN }
+public enum class DownloadAction { PAUSE, RESUME, RETRY, DOWNLOAD_AGAIN, CANCEL, DELETE, PIN, UNPIN, SUBTITLES }
 
 /** [primary]: the row's main button, or null; [menu]: the rest, in display order. */
 public data class RowActions(val primary: DownloadAction?, val menu: List<DownloadAction>)
+
+/** A finished video or audio file, which its source can give more subtitles for. */
+private val DownloadEntry.takesSubtitles: Boolean
+    get() = status == DownloadStatus.DONE && !type.paged && type != ContentType.BOOK && !type.downloadsChapters && !isBuiltInSource(source)
 
 public fun rowActions(e: DownloadEntry): RowActions {
     val primary = when {
@@ -118,6 +125,7 @@ public fun rowActions(e: DownloadEntry): RowActions {
     }
     val menu = listOfNotNull(
         DownloadAction.CANCEL.takeIf { e.status != DownloadStatus.DONE && e.status != DownloadStatus.MISSING },
+        DownloadAction.SUBTITLES.takeIf { e.takesSubtitles },
         DownloadAction.DELETE.takeIf { e.status == DownloadStatus.DONE || e.status == DownloadStatus.FAILED || e.status == DownloadStatus.MISSING },
         if (e.pinned) DownloadAction.UNPIN else DownloadAction.PIN,
     )

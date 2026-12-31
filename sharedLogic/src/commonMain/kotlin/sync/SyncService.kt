@@ -4,6 +4,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.newLock
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.boolPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.optionalStringPref
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.withLock
 
 public const val SYNC_PORT: Int = 47110

@@ -20,6 +20,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.RSS_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.KeptLanguagesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toDownloadEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelOnPref
@@ -29,6 +30,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlaybackStats
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerController
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SeriesKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.seriesAudioPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.survivableErrors
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.FakePeers
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.RelayRoute
@@ -97,7 +99,7 @@ private class Env(manifests: Boolean = false, scope: CoroutineScope? = null, pee
     val answered = CompletableDeferred<Unit>()
     val bodies = mutableMapOf<String, ByteArray>()
     var streams = Streams(listOf(prog("https://m/v.mp4")), playerHeaders = mapOf("Referer" to "r"))
-    val detail = Detail(Item("x", ContentType.VIDEO, "T", "u"), description = "d")
+    var detail = Detail(Item("x", ContentType.VIDEO, "T", "u"), description = "d")
     val http = HttpClient(
         MockEngine { req ->
             val u = req.url.toString()
@@ -811,6 +813,74 @@ class ManagerTest {
         assertTrue(subs.all { testFile(it.url).exists() && it.url.startsWith(testFile(t.dir, "a").path) })
         t.m.delete("ext", "1")
         assertNull(t.dao.get("ext", "1"))
+        assertEquals(emptyList(), t.files())
+    }
+
+    private suspend fun languagesKept(streams: List<Stream> = listOf(prog("https://m/v.mp4")), originalLanguage: String? = null, set: suspend (PrefStore) -> Unit = {}): Set<String> {
+        val t = Env()
+        set(t.lib.prefs)
+        t.detail = t.detail.copy(item = t.detail.item.copy(originalLanguage = originalLanguage))
+        t.streams = Streams(streams, subtitles = listOf("en", "de", "ja", "pt").map { Subtitle("https://m/$it.vtt", it) })
+        t.m.download(item("1"))
+        t.m.runNext()
+        return decodeSubtitles(t.row("1").subtitlesJson).map { it.language }.toSet()
+    }
+
+    @Test fun aDownloadKeepsTheLanguagesIReadAndTheOriginalAudios() = runTest {
+        val japanese = listOf(prog("https://m/v.mp4"), Stream("https://m/a.m4a", StreamKind.AUDIO_ONLY, language = "ja", original = true))
+        assertEquals(setOf("pt", "ja"), languagesKept(japanese) { it.set(KeptLanguagesPref, "pt") })
+    }
+
+    @Test fun theWorksOriginalLanguageCountsWhenNoAudioSaysIt() = runTest {
+        assertEquals(setOf("de", "ja"), languagesKept(originalLanguage = "ja"))
+    }
+
+    @Test fun theDownloadSettingPicksTheSubtitles() = runTest {
+        assertEquals(setOf("en", "de", "ja", "pt"), languagesKept { it.set(DownloadSubtitlesPref, SubtitleKeep.ALL) })
+        assertEquals(
+            setOf("ja", "pt"),
+            languagesKept {
+                it.set(DownloadSubtitlesPref, SubtitleKeep.CHOSEN)
+                it.set(DownloadSubtitleLanguagesPref, "ja,pt")
+            },
+        )
+    }
+
+    private suspend fun downloadedWith(vararg listed: Subtitle): Env {
+        val t = Env()
+        t.streams = Streams(listOf(prog("https://m/v.mp4")), subtitles = listed.toList())
+        t.m.download(item("1"))
+        t.m.runNext()
+        return t
+    }
+
+    @Test fun aFinishedDownloadFetchesMoreSubtitlesAlone() = runTest {
+        val t = downloadedWith(Subtitle("https://m/en.vtt", "en"), Subtitle("https://m/fr.vtt", "fr"), Subtitle("https://m/es.vtt", "es"))
+        val found = t.m.subtitles("ext", "1")
+        assertEquals(listOf("en"), found.kept.map { it.language })
+        assertEquals(listOf("fr", "es"), found.offered.map { it.language })
+        assertEquals(1, t.m.addSubtitles("ext", "1", found, found.offered.take(1)))
+        val kept = decodeSubtitles(t.row("1").subtitlesJson)
+        assertEquals(listOf("en", "fr"), kept.map { it.language })
+        assertTrue(kept.all { testFile(it.url).exists() })
+        assertEquals(1, t.requests.count { it.first == "https://m/v.mp4" })
+    }
+
+    @Test fun aSubtitleAddedInAKeptLanguageHasItsOwnFile() = runTest {
+        val t = downloadedWith(Subtitle("https://m/en.vtt", "en"))
+        t.streams = t.streams.copy(subtitles = t.streams.subtitles + Subtitle("https://m/sdh.vtt", "en", label = "SDH"))
+        val found = t.m.subtitles("ext", "1")
+        t.m.addSubtitles("ext", "1", found, found.offered)
+        val kept = decodeSubtitles(t.row("1").subtitlesJson)
+        assertEquals(2, kept.map { it.url }.toSet().size)
+        assertTrue(kept.all { testFile(it.url).exists() })
+    }
+
+    @Test fun subtitlesOfADeletedDownloadAreNotKept() = runTest {
+        val t = downloadedWith(Subtitle("https://m/en.vtt", "en"), Subtitle("https://m/fr.vtt", "fr"))
+        val found = t.m.subtitles("ext", "1")
+        t.m.delete("ext", "1")
+        assertFails { t.m.addSubtitles("ext", "1", found, found.offered) }
         assertEquals(emptyList(), t.files())
     }
 

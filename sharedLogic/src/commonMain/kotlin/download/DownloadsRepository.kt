@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.download
 
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Subtitle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadEntry
 import kotlinx.coroutines.flow.Flow
 
@@ -29,6 +30,12 @@ public interface DownloadsRepository {
 
     /** The done rows among [rows] whose item was read to its end. */
     public suspend fun readRows(rows: List<DownloadEntry>): List<DownloadEntry>
+
+    /** What the source of a finished download lists beside the subtitles kept with it; throws when the source cannot be asked. */
+    public suspend fun subtitles(source: String, itemId: String): DownloadSubtitles
+
+    /** Fetches [picked] of [found] beside a finished download and answers how many arrived. */
+    public suspend fun addSubtitles(source: String, itemId: String, found: DownloadSubtitles, picked: List<Subtitle>): Int
 
     /** What is still free where the downloads go, in bytes; null when the system does not say. */
     public suspend fun freeBytes(): Long?

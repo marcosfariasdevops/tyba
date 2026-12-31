@@ -12,6 +12,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.UploadFrequency
@@ -82,8 +84,8 @@ fun FacetFilterBar(filters: FacetFilters, state: FacetFilterState, tag: String, 
 
 /**
  * The list [main] with the editor of its [filters] (docs/ui.md), open while [state] holds a draft: a supporting pane from an expanded [width], else the modal
- * sheet. [main] gets the width it is left. [pane] is what the list shows beside itself otherwise, under [paneTag], when it has something; the editor stands in
- * front of it. [chipModifier] adds to the chip of a value.
+ * sheet. [main] gets the width it is left, and [onRoom] hears it too, for a View in the page's bar. [pane] is what the list shows beside itself otherwise,
+ * under [paneTag], when it has something; the editor stands in front of it. [chipModifier] adds to the chip of a value.
  */
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)
 @Composable
@@ -96,10 +98,12 @@ fun FacetFilteredList(
     chipModifier: @Composable (FacetValue) -> Modifier = { Modifier },
     pane: (@Composable () -> Unit)? = null,
     paneTag: String? = null,
+    onRoom: (Dp) -> Unit = {},
     main: @Composable (Dp) -> Unit,
 ) {
     val open = state.draft != null
     val wide = paneSizeClass(width).atLeastExpanded
+    val density = LocalDensity.current
     var tap by rememberFilterTap(open)
     val editor: @Composable ColumnScope.() -> Unit = { state.draft?.let { FacetPanel(state.offers, it, tap, tag, filters::edit, chipModifier, name) } }
     SidePaneScaffold(
@@ -108,7 +112,7 @@ fun FacetFilteredList(
         tag,
         if (open) "$tag-filter-pane" else paneTag,
         Modifier.fillMaxSize(),
-        main = { BoxWithConstraints(Modifier.fillMaxSize()) { main(maxWidth) } },
+        main = { BoxWithConstraints(Modifier.fillMaxSize().onSizeChanged { onRoom(with(density) { it.width.toDp() }) }) { main(maxWidth) } },
         side = { if (open) FilterEditorPane(tag, tap, { tap = it }, filters::apply, filters::reset, filters::cancel, content = editor) else pane?.invoke() },
     )
     if (open && !wide) FilterEditorSheet(tag, tap, { tap = it }, filters::apply, filters::reset, filters::cancel, content = editor)

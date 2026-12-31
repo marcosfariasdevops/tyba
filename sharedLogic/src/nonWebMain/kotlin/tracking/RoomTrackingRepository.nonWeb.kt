@@ -162,6 +162,8 @@ internal class RoomTrackingRepository(
         return if (db.history().get(home.source, film)?.finished == true) 1 else 0
     }
 
+    override suspend fun newFilm(item: PlayItem): TrackedWork = newFilm(item, filmId(item.itemId), db.history().get(item.source, item.itemId))
+
     override suspend fun saveFilm(item: PlayItem) {
         require(item.isFilm) { "Only a video of no series is a film" }
         prefs.atOnce {
@@ -171,6 +173,10 @@ internal class RoomTrackingRepository(
             raiseFacts(item.source, item.itemId, item.filmFacts.strictest(seen?.filmFacts))
             if (db.tracked().get(item.source, id) == null) db.tracked().upsert(newFilm(item, id, seen))
         }
+    }
+
+    override suspend fun rateFilm(item: PlayItem): Unit = prefs.atOnce {
+        if (item.isFilm && db.tracked().get(item.source, filmId(item.itemId)) != null) raiseFacts(item.source, item.itemId, item.filmFacts)
     }
 
     /** A row for the film [item], as far as [seen], its row of history, says it was watched. */

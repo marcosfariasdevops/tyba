@@ -65,7 +65,7 @@ class FilmGateTest {
             assertTrue(told.size > 4, "the film is in hand-made, rule and ready-made lists: ${told.keys}")
             told.forEach { (part, works) -> assertEquals(listOf("plain"), works.map { it.title }, part) }
             both.allLists(gate).orEmpty().forEach { assertEquals(1, it.count, it.name) }
-            assertEquals(1, LibraryCounts().of(LibrarySection.WORKS, both.shown(gate).rows.orEmpty()))
+            for (section in listOf(LibrarySection.WORKS, LibrarySection.FILMS)) assertEquals(1, LibraryCounts().of(section, both.shown(gate).rows.orEmpty()), section.name)
         }
         assertEquals(2, both.told(ContentGate()).getValue("library").size)
     }
@@ -116,10 +116,13 @@ class FilmGateTest {
         for (gate in listOf(sfw, limit)) assertEquals(emptyList(), state.shown(gate).continuing)
     }
 
-    @Test fun aFilmIsAWorkAndNoAlbumOfTheVideos() {
+    @Test fun aFilmCountsInFilmsAndNotAmongTheVideos() {
         val rows = both.rows.orEmpty()
         assertEquals(2, LibraryCounts().of(LibrarySection.WORKS, rows))
+        assertEquals(2, LibraryCounts().of(LibrarySection.FILMS, rows))
+        assertEquals(listOf(LibrarySection.WORKS, LibrarySection.VIDEOS, LibrarySection.FILMS, LibrarySection.SERIES), LibraryCounts().media.take(4))
         assertEquals(3, LibraryCounts(mapOf(FeedKind.VIDEOS to 3)).of(LibrarySection.VIDEOS, rows))
+        assertEquals(rows, rows.collection(CollectionFilter(CollectionList(family = FeedKind.FILMS))))
         assertEquals(emptyList(), rows.collection(CollectionFilter(CollectionList(family = FeedKind.SERIES))))
     }
 }

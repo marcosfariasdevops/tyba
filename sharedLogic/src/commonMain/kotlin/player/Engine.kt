@@ -162,6 +162,12 @@ public interface PlayerEngine {
      */
     public fun addSubtitles(track: Subtitle, lines: List<TranscriptCue>)
 
+    /**
+     * Shows [lines] in [track], which [addSubtitles] added, from now on; the file was written anew with them. What plays goes on, with the subtitles that are selected.
+     * Nothing happens for a track the loaded source does not have.
+     */
+    public fun updateSubtitles(track: Subtitle, lines: List<TranscriptCue>)
+
     /** One frame forward or back; only while paused. */
     public fun frameStep(forward: Boolean)
 

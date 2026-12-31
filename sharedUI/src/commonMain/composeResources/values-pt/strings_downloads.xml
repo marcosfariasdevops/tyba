@@ -85,4 +85,18 @@
     <string name="downloads_status_failed">Com falha</string>
     <string name="downloads_sort_recent">Adicionados recentemente</string>
     <string name="downloads_sort_size">Tamanho</string>
+    <string name="downloads_subtitles">Baixar legendas</string>
+    <string name="downloads_subtitles_fetch">Baixar %1$d</string>
+    <string name="downloads_subtitles_kept">Já baixadas</string>
+    <string name="downloads_subtitles_offered">Disponíveis na fonte</string>
+    <string name="downloads_subtitles_original">Original</string>
+    <string name="downloads_subtitles_auto">Automática</string>
+    <string name="downloads_subtitles_searching">Procurando legendas…</string>
+    <string name="downloads_subtitles_none">A fonte não tem outras legendas.</string>
+    <string name="downloads_subtitles_nothing">Não foi possível baixar nenhuma das legendas escolhidas.</string>
+    <string name="downloads_subtitles_failed">Não foi possível obter as legendas: %1$s</string>
+    <plurals name="downloads_subtitles_saved">
+        <item quantity="one">%1$d legenda baixada</item>
+        <item quantity="other">%1$d legendas baixadas</item>
+    </plurals>
 </resources>

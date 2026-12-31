@@ -1,8 +1,8 @@
 name: record-screenshots
 
 # Records the screen goldens on a runner, so an intended screen change gets its new PNGs without a local Gradle run (#1408).
-# Dispatch it on the branch to record (gh workflow run record-screenshots.yml --ref <branch>), download the goldens artifact, look at
-# the changed PNGs and commit them. It never pushes.
+# Dispatch it on the branch to record (gh workflow run record-screenshots.yml --ref <branch>), take the goldens from the branch
+# goldens/<branch> it leaves (or its artifact), look at the changed PNGs and commit them (docs/testing.md, Screen goldens).
 # why: no ref input. The job runs the dispatched branch's own code, so its Actions cache writes stay in that branch's scope; an input ref
 # (a fork's refs/pull/<n>/head, say) would run untrusted code that could poison the default branch's caches
 on:
@@ -53,3 +53,53 @@ jobs:
           path: sharedUI/src/jvmTest/screenshots/golden
           if-no-files-found: error
           retention-days: 7
+
+  # why: the artifact's storage has a new host name on each run, which a session with a list of allowed hosts cannot reach (#2496); git it can
+  # why: a push with this token starts no workflow, so a commit on the recorded branch would leave its pull request without checks. On a
+  # branch of its own a person looks at the PNGs, and their push of the commit runs the gate
+  # why: a failed scene keeps its old PNG, as in the artifact, so the others are pushed too
+  push:
+    needs: record
+    if: ${{ !cancelled() && github.ref_type == 'branch' && github.ref_name != 'dev' && github.ref_name != 'master' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      GOLDEN: sharedUI/src/jvmTest/screenshots/golden
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # why: the download adds files to the directory, so a golden whose test is gone would stay
+      - name: clear
+        run: rm -r "${GOLDEN:?}"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: screen-goldens
+          path: ${{ env.GOLDEN }}
+      - name: push
+        env:
+          BRANCH: ${{ github.ref_name }}
+          GH_TOKEN: ${{ github.token }}
+          GIT_AUTHOR_NAME: github-actions[bot]
+          GIT_AUTHOR_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+          GIT_COMMITTER_NAME: github-actions[bot]
+          GIT_COMMITTER_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+        run: |
+          git add -A "$GOLDEN"
+          if git diff --cached --quiet; then
+            echo "No golden changed, so nothing is pushed." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          # why: a branch is named <type>/<issue>-<slug>; one with no issue, such as a milestone's, names this workflow's
+          issue=$(printf '%s\n' "$BRANCH" | sed -n 's|^[a-z]*/\([0-9][0-9]*\)-.*|\1|p')
+          case $BRANCH in milestone/*) issue= ;; esac
+          git commit -q -m "test(screenshots): record the screen goldens" -m "Refs #${issue:-2496}"
+          gh auth setup-git
+          # why: the branch holds one recording, so a newer one takes its place
+          git push --force origin "HEAD:refs/heads/goldens/$BRANCH"
+          {
+            echo "The goldens are on \`goldens/$BRANCH\`:"
+            git show --format= --name-status HEAD | sed 's/^/- /'
+          } >> "$GITHUB_STEP_SUMMARY"

@@ -15,14 +15,14 @@ import okio.Path.Companion.toPath
 internal data class Artifact(val file: Path, val subtitles: List<Subtitle>)
 
 internal class ArtifactFetcher(private val http: HttpClient, private val host: DownloadHost) {
-    /** Writes [choice] of [streams] into [dir] as `<base>.<ext>`: fetches into `<base>.part` (resuming), or video+audio parts then mux, or the manifest; then the subtitles picked for [language] (converted, else kept with a fallback suffix); then renames the part. [choice] is never Unavailable. */
+    /** Writes [choice] of [streams] into [dir] as `<base>.<ext>`: fetches into `<base>.part` (resuming), or video+audio parts then mux, or the manifest; then the subtitles [subtitleChoice] picks (converted, else kept with a fallback suffix); then renames the part. [choice] is never Unavailable. */
     suspend fun fetch(
         choice: DownloadChoice,
         streams: Streams,
         audioOnly: Boolean,
         dir: Path,
         base: String,
-        language: String,
+        subtitleChoice: SubtitleChoice,
         files: FileFetch = FileFetch(http),
         subtitles: HttpClient = http,
         onProgress: (done: Long, total: Long?) -> Unit,
@@ -66,13 +66,28 @@ internal class ArtifactFetcher(private val http: HttpClient, private val host: D
 
             DownloadChoice.Unavailable -> error("unreachable")
         }
-        val subs = pickSubtitles(streams.subtitles, language).mapNotNull { s ->
+        val subs = saveSubtitles(pickSubtitles(streams.subtitles, subtitleChoice), streams.playerHeaders, dir, base, subtitles)
+        val file = dir / "$base.$ext"
+        file.deleteQuietly()
+        check(part.renameOver(file)) { "Cannot write $file" }
+        totalFile(part).deleteQuietly()
+        return Artifact(file, subs)
+    }
+
+    /**
+     * Writes each of [wanted] into [dir] as `<base>.<language>.<ext>` (converted, else kept with a fallback suffix) and answers those written. A language
+     * in [taken], or written already, is numbered, so no file is written over another.
+     */
+    suspend fun saveSubtitles(wanted: List<Subtitle>, headers: Map<String, String>, dir: Path, base: String, client: HttpClient, taken: Set<String> = emptySet()): List<Subtitle> {
+        val used = taken.toMutableSet()
+        return wanted.mapNotNull { s ->
             runCatchingExceptions {
-                val lang = s.language.replace(Regex("[^A-Za-z0-9-]"), "_")
+                val tag = s.language.replace(Regex("[^A-Za-z0-9-]"), "_")
+                val lang = generateSequence(1) { it + 1 }.map { if (it == 1) tag else "$tag.$it" }.first { used.add(it) }
                 val sub = dir / "$base.$lang.sub.part"
                 sub.deleteQuietly()
                 totalFile(sub).deleteQuietly()
-                fetchTo(subtitles, s.url, streams.playerHeaders, sub)
+                fetchTo(client, s.url, headers, sub)
                 // shortcut: a 10 MiB cap, no streaming; real subtitles are far smaller
                 if (sub.size() > 10L shl 20) {
                     sub.deleteQuietly()
@@ -99,11 +114,6 @@ internal class ArtifactFetcher(private val http: HttpClient, private val host: D
                 }
             }.getOrNull()
         }
-        val file = dir / "$base.$ext"
-        file.deleteQuietly()
-        check(part.renameOver(file)) { "Cannot write $file" }
-        totalFile(part).deleteQuietly()
-        return Artifact(file, subs)
     }
 
     /** Deletes what [fetch] wrote (the row was cancelled meanwhile). */

@@ -5,6 +5,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.localDestination
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.parseUri
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.read
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.DEVICE_PROVIDER
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.MODEL_NAME
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.OnDevice
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -25,34 +28,77 @@ internal data class StoredProvider(
     val keySaved: Boolean = false,
     val allowedAtMillis: Long? = null,
 ) {
-    val ready: Boolean get() = saved(inUse = false, health = null).ready
+    /** Whether it is this device, which no list holds ([DeviceProvider]). */
+    val onDevice: Boolean get() = id == DEVICE_PROVIDER
+
+    val ready: Boolean get() = saved().ready
 
     /** Whether what [asked], this provider at another time, answered tells of this one: the address, the model and the key are the same. */
     fun answersFor(asked: StoredProvider): Boolean = baseUrl == asked.baseUrl && model == asked.model && keyVersion == asked.keyVersion && keySaved == asked.keySaved
 
-    fun saved(inUse: Boolean, health: ProviderHealth?): SavedProvider = SavedProvider(id, name, baseUrl, model, modelName, external, keyName?.let { ProviderKey(it, keyVersion, keySaved) }, allowedAtMillis, inUse, health)
+    fun saved(translates: Set<TranslatedField> = emptySet(), health: ProviderHealth? = null): SavedProvider = SavedProvider(id, name, baseUrl, model, modelName, external, keyName?.let { ProviderKey(it, keyVersion, keySaved) }, allowedAtMillis, translates, health)
 }
 
 private val json = Json { ignoreUnknownKeys = true }
+
+/** This device as a provider. It is among them while it holds a model, so nothing of it is stored but what it is chosen for. The history keeps this name; the screens have it in the app's language. */
+internal val DeviceProvider: StoredProvider = StoredProvider(DEVICE_PROVIDER, name = "This device", baseUrl = "", model = MODEL_NAME)
 
 /** Every saved provider, in the order they were added. */
 internal suspend fun PrefStore.translationProviders(): List<StoredProvider> = providersOf(prefValue(TranslationProvidersPref))
 
 internal suspend fun PrefStore.setTranslationProviders(all: List<StoredProvider>) = set(TranslationProvidersPref, if (all.isEmpty()) "" else json.encodeToString(all))
 
-/** The provider in use, also one that is not [ready][StoredProvider.ready]. */
-internal suspend fun PrefStore.translationProviderInUse(): StoredProvider? = prefValue(TranslationInUsePref).let { id -> translationProviders().firstOrNull { it.id == id } }
+/** The provider chosen for [field], also one that is not [ready][StoredProvider.ready]. [device], whether this device is among them, is asked only when it is the one. */
+internal suspend fun PrefStore.translatorOf(field: TranslatedField, device: () -> Boolean): StoredProvider? = providerOf(translatorId(field), device) { translationProviders() }
+
+/** The id of the provider chosen for [field], whether it is saved or not; empty for none. */
+internal suspend fun PrefStore.translatorId(field: TranslatedField): String = prefValue(TranslationInUsePref).ifEmpty { prefValue(field.provider) }
+
+/** What a provider gets where nobody translates anything. The rest is far more text, and may still be on for a provider that is gone, so it waits for the person to pick. */
+internal val firstFields: List<TranslatedField> = listOf(TranslatedField.TITLE, TranslatedField.DESCRIPTION)
+
+/** Has the provider [id] translate [fields]. What one provider translated in [TranslationInUsePref] goes to each kind of text first, so those that are not of [fields] keep it. Runs in a transaction. */
+internal suspend fun PrefStore.setTranslator(id: String, fields: Collection<TranslatedField>) {
+    val before = prefValue(TranslationInUsePref)
+    if (before.isNotEmpty()) {
+        (TranslatedField.entries - fields.toSet()).forEach { set(it.provider, before) }
+        set(TranslationInUsePref, "")
+    }
+    fields.forEach { set(it.provider, id) }
+}
 
 internal suspend fun PrefStore.translationHealth(id: String): ProviderHealth? = healthOf(prefValue(translationHealthPref(id)))
 
 internal suspend fun PrefStore.setTranslationHealth(id: String, health: ProviderHealth?) = set(translationHealthPref(id), health?.let { json.encodeToString(it) }.orEmpty())
 
-/** [translationProviderInUse] of rows held in memory. */
-internal fun Map<String, String>.translationProviderInUse(): StoredProvider? = read(TranslationInUsePref).let { id -> providersOf(read(TranslationProvidersPref)).firstOrNull { it.id == id } }
+/** [translatorOf] of rows held in memory. */
+internal fun Map<String, String>.translatorOf(field: TranslatedField, device: () -> Boolean): StoredProvider? = providerOf(translatorId(field), device) { providersOf(read(TranslationProvidersPref)) }
 
-internal fun Map<String, String>.savedTranslationProviders(): List<SavedProvider> {
-    val inUse = read(TranslationInUsePref)
-    return providersOf(read(TranslationProvidersPref)).map { it.saved(it.id == inUse, healthOf(read(translationHealthPref(it.id)))) }
+internal fun Map<String, String>.translatorId(field: TranslatedField): String = read(TranslationInUsePref).ifEmpty { read(field.provider) }
+
+/** The server that is asked what is no translation ([AiAssistant.provider]). */
+internal suspend fun PrefStore.assistingProvider(): StoredProvider? = assisting({ prefValue(it.mode) }) { field -> translatorOf(field) { false } }
+
+/** [assistingProvider] of rows held in memory. */
+internal fun Map<String, String>.assistingProvider(): StoredProvider? = assisting({ read(it.mode) }) { field -> translatorOf(field) { false } }
+
+private inline fun assisting(mode: (TranslatedField) -> String, server: (TranslatedField) -> StoredProvider?): StoredProvider? {
+    // why: one the person took from a kind of text that is off now may still be the only one there is
+    val (off, on) = TranslatedField.entries.partition { mode(it) == AI_MODE_OFF }
+    return (on + off).firstNotNullOfOrNull { server(it) }
+}
+
+private inline fun providerOf(id: String, device: () -> Boolean, all: () -> List<StoredProvider>): StoredProvider? = if (id == DEVICE_PROVIDER) DeviceProvider.takeIf { device() } else all().firstOrNull { it.id == id }
+
+/** Every provider, this [device] first while it is one. */
+internal fun Map<String, String>.savedTranslationProviders(device: OnDevice?): List<SavedProvider> {
+    val chosen = TranslatedField.entries.filter { read(it.mode) != AI_MODE_OFF }.groupBy { translatorId(it) }
+    val assisting = assistingProvider()?.id
+
+    fun fieldsOf(id: String) = chosen[id].orEmpty().toSet()
+    return listOfNotNull(device?.let { DeviceProvider.saved(fieldsOf(DEVICE_PROVIDER)).copy(device = it) }) +
+        providersOf(read(TranslationProvidersPref)).map { it.saved(fieldsOf(it.id), healthOf(read(translationHealthPref(it.id)))).copy(assists = it.id == assisting) }
 }
 
 private fun providersOf(value: String): List<StoredProvider> = if (value.isEmpty()) emptyList() else runCatchingExceptions { json.decodeFromString<List<StoredProvider>>(value) }.getOrDefault(emptyList())

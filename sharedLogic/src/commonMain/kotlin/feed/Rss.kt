@@ -38,6 +38,9 @@ private fun parseDuration(s: String?): Long? {
     return parts.fold(0L) { acc, p -> acc * 60 + p }
 }
 
+/** The id of an entry of the feed at [feedUrl]: by its [guid], or the first of the others it has; null when it has none. */
+internal fun rssItemId(feedUrl: String, guid: String?, enclosure: String?, link: String?, title: String?): String? = (guid ?: enclosure ?: link ?: title)?.let { "$feedUrl#$it" }
+
 public fun parseFeed(feedUrl: String, xml: String, now: Long): ParsedFeed {
     val root = Ksoup.parse(xml, parser = Parser.xmlParser()).children().firstOrNull()
     val atom = root?.tagName().equals("feed", true)
@@ -58,11 +61,11 @@ public fun parseFeed(feedUrl: String, xml: String, now: Long): ParsedFeed {
         val url = encUrl ?: itemLink ?: feedUrl
         if (itemTitle == null && encUrl == null && itemLink == null) return@mapNotNull null
         val group = e.kid("media:group")
-        val guid = e.txt(if (atom) "id" else "guid") ?: encUrl ?: itemLink ?: itemTitle ?: return@mapNotNull null
+        val id = rssItemId(feedUrl, e.txt(if (atom) "id" else "guid"), encUrl, itemLink, itemTitle) ?: return@mapNotNull null
         val video = enclosure?.at("type")?.startsWith("video/") == true || (atom && group != null)
         FeedItem(
             source = RSS_SOURCE,
-            itemId = "$feedUrl#$guid",
+            itemId = id,
             creatorId = feedUrl,
             creatorName = title,
             type = if (video) ContentType.VIDEO else ContentType.PODCAST,

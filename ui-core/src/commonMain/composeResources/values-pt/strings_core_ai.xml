@@ -3,7 +3,7 @@
     <string name="ai_section_hint">Tradução, provedores, histórico</string>
     <string name="ai_entry">Quando a fonte não oferece tradução</string>
     <string name="ai_use">Usar IA</string>
-    <string name="ai_use_hint">Traduz títulos e descrições que suas fontes não traduzem.</string>
+    <string name="ai_use_hint">Traduz títulos, descrições, comentários e legendas que suas fontes não traduzem.</string>
     <string name="ai_what">O que traduzir</string>
     <string name="ai_languages">Idiomas</string>
     <string name="ai_languages_hint">Idiomas que você lê e idioma de destino</string>
@@ -15,6 +15,10 @@
     <string name="ai_titles_hint">Em listas, na busca e nas páginas</string>
     <string name="ai_descriptions">Descrições</string>
     <string name="ai_descriptions_hint">Na página de uma obra ou de um vídeo</string>
+    <string name="ai_comments">Comentários</string>
+    <string name="ai_comments_hint">Abaixo de um vídeo</string>
+    <string name="ai_subtitles">Legendas</string>
+    <string name="ai_subtitles_hint">No player, a partir das que sua fonte tem</string>
     <string name="ai_daily_limit">Solicitações por dia</string>
     <string name="ai_max_length">Texto mais longo</string>
     <string name="ai_metered">Nos dados móveis</string>

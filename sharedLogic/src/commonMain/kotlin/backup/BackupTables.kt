@@ -14,8 +14,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramKeyPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.isFilmFactsKey
 
-internal val PROXY_LOGIN_KEYS: Set<String> = setOf(ProxyUserPref.key, ProxyPasswordPref.key)
-
 // why: not the failure count or the wait, which belong to the tries made on this device
 internal val LOCK_KEYS: Set<String> = setOf(AppLockPref.key, LockTimeoutPref.key, LockSecretPref.key, LockSecretKindPref.key, LockRecoveryPref.key)
 
@@ -39,3 +37,5 @@ public fun backupSectionOf(key: String): BackupSection? = when {
     key == "${DEVICE_PREFIX}net.proxy" || key.startsWith("${DEVICE_PREFIX}relay.") -> BackupSection.NETWORK
     else -> null
 }
+
+internal val PROXY_LOGIN_KEYS: Set<String> = setOf(ProxyUserPref.key, ProxyPasswordPref.key)

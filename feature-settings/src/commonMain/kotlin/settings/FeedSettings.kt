@@ -43,7 +43,8 @@ fun FeedSection(model: SettingsModel, shown: SettingsSection?) = Section(Setting
 /** Feed & library › Library: the section it opens on, and how many episodes a series' groups hold. */
 @Composable
 fun LibraryDefaultsSection(model: SettingsModel, shown: SettingsSection?) = Section(SettingsSection.LIBRARY, shown) {
-    val sections = LibrarySection.entries.filter { (it != LibrarySection.TORRENTS || model.torrentAccess != null) && (it != LibrarySection.TELEGRAM || model.hasTelegram) }
+    // why: To link leaves Library while nothing waits there, so it is no place to start on
+    val sections = LibrarySection.entries.filter { it != LibrarySection.TO_LINK && (it != LibrarySection.TORRENTS || model.torrentAccess != null) && (it != LibrarySection.TELEGRAM || model.hasTelegram) }
     Box(Modifier.testTag("library-start")) { ChoiceRow(Setting.libraryStart, model.prefs, sections.map { it to stringResource(it.label) }) }
     GroupSizeRow(Setting.seriesEpisodesPerGroup, model.prefs, EpisodeBlockPresets)
 }

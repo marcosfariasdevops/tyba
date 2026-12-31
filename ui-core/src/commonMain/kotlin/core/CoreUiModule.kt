@@ -18,6 +18,7 @@ val coreUiModule: Module get() = module {
     factoryOf(::ContentGateUseCase)
     factoryOf(::LayoutDensityUseCase)
     factoryOf(::InstalledSourcesUseCase)
+    factoryOf(::WaitingWorksUseCase)
     factoryOf(::TitlesChangesUseCase)
     factoryOf(::SearchKeysUseCase)
     factoryOf(::WorkArtUseCase)

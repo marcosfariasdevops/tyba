@@ -20,7 +20,10 @@ public data class FeedDensity(val list: Boolean = false, val columns: Int? = nul
     public fun encode(): String = (if (list) "LIST" else "GRID") + ":" + (columns?.toString() ?: "AUTO")
 }
 
-/** A screen with a layout of its own: [setting] is its key, [autoCardDp] and [minCardDp] how wide its card is; a [rowCard] holds its text beside its picture, so one alone fits a phone. */
+/**
+ * A screen with a layout of its own: [setting] is its key, [autoCardDp] and [minCardDp] how wide its card is, and [gridColumns] how few and how many of them its grid has;
+ * a [rowCard] holds its text beside its picture, so one alone fits a phone.
+ */
 // why: the `device.` prefix keeps these out of backups, because a phone and a desktop want different layouts
 public enum class LayoutScreen(
     public val setting: String,
@@ -28,6 +31,7 @@ public enum class LayoutScreen(
     public val autoCardDp: Int = FEED_AUTO_CARD_DP,
     public val minCardDp: Int = FEED_MIN_CARD_DP,
     public val rowCard: Boolean = false,
+    public val gridColumns: IntRange = 1..FEED_MAX_GRID,
 ) {
     FEED("device.feed.density", FeedDensity.AUTO),
     FEED_COMICS("device.feed.comics.density", FeedDensity.AUTO, COMIC_AUTO_CARD_DP, COMIC_MIN_CARD_DP),
@@ -42,11 +46,17 @@ public enum class LayoutScreen(
     GROUPS("device.groups.density", FeedDensity.AUTO, PLAYLIST_AUTO_CARD_DP, PLAYLIST_MIN_CARD_DP),
     SERIES("device.series.density", FeedDensity.AUTO),
     SEARCH("device.search.density", FeedDensity.LIST),
+    LIBRARY("device.library.density", FeedDensity.AUTO, WORK_AUTO_CARD_DP, WORK_MIN_CARD_DP, gridColumns = 2..WORK_MAX_GRID),
+    LIBRARY_VIDEOS("device.library.videos.density", FeedDensity.LIST),
     ;
 
     // why: grill 1: the existing Browse value is their default until they pick one
     public val fallback: LayoutScreen? get() = when (this) {
         CHANNEL, REMOTE_PLAYLIST -> BROWSE
+
+        // why: these pages had the layout of a playlist's contents before one of their own
+        LIBRARY_VIDEOS -> PLAYLIST
+
         else -> null
     }
 }
@@ -61,6 +71,11 @@ public const val FOLLOW_MIN_CARD_DP: Int = 260
 /** The Comics feed's cover cards are portrait pages, so they fit narrower than a video card: auto width and the narrowest a column is allowed. */
 public const val COMIC_AUTO_CARD_DP: Int = 160
 public const val COMIC_MIN_CARD_DP: Int = 120
+
+/** A saved work's cover is a poster too, and Library's grid of them is wider than any other, so it can take more of them. */
+public const val WORK_AUTO_CARD_DP: Int = 180
+public const val WORK_MIN_CARD_DP: Int = 120
+public const val WORK_MAX_GRID: Int = 12
 public const val FEED_AUTO_CARD_DP: Int = 260
 
 /** The auto card width in a compact window: 360-412dp phones get two columns, a 600dp-wide one three. */
@@ -87,30 +102,33 @@ public fun parseFeedDensity(value: String?, default: FeedDensity = FeedDensity.A
 /** The narrowest window, in dp, that still fits two grid columns: every phone, in portrait too. */
 public const val FEED_TWO_COLUMN_DP: Int = 300
 
-/** The most columns that stay comfortable in [widthDp]: cards no narrower than ~200dp but two columns from 300dp, list rows no narrower than ~360dp. */
-public fun maxColumns(list: Boolean, widthDp: Int, minCardDp: Int = FEED_MIN_CARD_DP): Int = if (list) {
+/** The most columns that stay comfortable in [widthDp]: cards no narrower than ~200dp but two columns from 300dp, within [gridColumns]; list rows no narrower than ~360dp. */
+public fun maxColumns(list: Boolean, widthDp: Int, minCardDp: Int = FEED_MIN_CARD_DP, gridColumns: IntRange = 1..FEED_MAX_GRID): Int = if (list) {
     (widthDp / LIST_MIN_COLUMN_DP).coerceIn(1, FEED_MAX_LIST)
 } else {
     // why: a phone in portrait is 360-412dp wide; two compact cards fit, so the column slider must not vanish there (#396)
-    (widthDp / minCardDp).coerceIn(if (widthDp >= FEED_TWO_COLUMN_DP) 2 else 1, FEED_MAX_GRID)
+    (widthDp / minCardDp).coerceIn(if (widthDp >= FEED_TWO_COLUMN_DP) 2 else gridColumns.first, gridColumns.last)
 }
 
 /**
- * Columns for [widthDp] of available width: auto fits ~260dp cards or ~480dp list columns (at most three); a fixed count never exceeds [maxColumns].
+ * Columns for [widthDp] of available width: auto fits ~260dp cards or ~480dp list columns (at most three); a fixed count never exceeds [maxColumns], and a grid has [gridColumns].
  * In a [compactWindow] (a phone, by the window size class) auto fits cards of at most [COMPACT_AUTO_CARD_DP], so a phone shows two columns (#444).
  */
-public fun feedColumns(density: FeedDensity, widthDp: Int, autoCardDp: Int = FEED_AUTO_CARD_DP, minCardDp: Int = FEED_MIN_CARD_DP, compactWindow: Boolean = false): Int = density.columns?.coerceIn(1, maxColumns(density.list, widthDp, minCardDp))
-    ?: if (density.list) (widthDp / LIST_AUTO_COLUMN_DP).coerceIn(1, 3) else (widthDp / if (compactWindow) minOf(autoCardDp, COMPACT_AUTO_CARD_DP) else autoCardDp).coerceIn(1, FEED_MAX_GRID)
+public fun feedColumns(density: FeedDensity, widthDp: Int, autoCardDp: Int = FEED_AUTO_CARD_DP, minCardDp: Int = FEED_MIN_CARD_DP, compactWindow: Boolean = false, gridColumns: IntRange = 1..FEED_MAX_GRID): Int = density.columns?.coerceIn(if (density.list) 1 else gridColumns.first, maxColumns(density.list, widthDp, minCardDp, gridColumns))
+    ?: if (density.list) (widthDp / LIST_AUTO_COLUMN_DP).coerceIn(1, 3) else (widthDp / if (compactWindow) minOf(autoCardDp, COMPACT_AUTO_CARD_DP) else autoCardDp).coerceIn(gridColumns)
 
 public fun LayoutScreen.columnsFor(density: FeedDensity, widthDp: Int, compactWindow: Boolean = false): Int = if (rowCard && !density.list) {
     (density.columns ?: (widthDp / autoCardDp)).coerceIn(1, maxColumnsFor(false, widthDp))
 } else {
-    feedColumns(density, widthDp, autoCardDp, minCardDp, compactWindow)
+    feedColumns(density, widthDp, autoCardDp, minCardDp, compactWindow, gridColumns)
 }
 
-public fun LayoutScreen.maxColumnsFor(list: Boolean, widthDp: Int): Int = if (rowCard && !list) (widthDp / minCardDp).coerceIn(1, FEED_MAX_GRID) else maxColumns(list, widthDp, minCardDp)
+public fun LayoutScreen.maxColumnsFor(list: Boolean, widthDp: Int): Int = if (rowCard && !list) (widthDp / minCardDp).coerceIn(1, FEED_MAX_GRID) else maxColumns(list, widthDp, minCardDp, gridColumns)
 
-/** Null (the default) so [PrefStore.set] stores every value: CHANNEL and REMOTE_PLAYLIST follow BROWSE only while their own key is unset. */
+/** The fewest columns to pick from: a list can always be one row across. */
+public fun LayoutScreen.minColumnsFor(list: Boolean): Int = if (list) 1 else gridColumns.first
+
+/** Null (the default) so [PrefStore.set] stores every value: a screen with a [LayoutScreen.fallback] follows it only while its own key is unset. */
 public val LayoutScreen.pref: Pref<FeedDensity?>
     get() = Pref(setting, PrefScope.DEVICE, null, { checkNotNull(it).encode() }) { parseFeedDensity(it, default) }
 

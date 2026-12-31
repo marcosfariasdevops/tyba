@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackStatus
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.ResponseException
@@ -11,21 +12,25 @@ import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
+import kotlinx.datetime.LocalDate
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
+import kotlin.math.roundToInt
 
-/** AniList's GraphQL API (ADR 0005): the signed-in name, title search and writing one list entry. Never reads the user's list. [http] is the app's client. */
+/** AniList's GraphQL API (ADR 0005): the signed-in name, title search, writing one list entry and reading the user's lists for an import. [http] is the app's client. */
 internal class AniListClient(private val http: HttpClient, private val endpoint: String = "https://graphql.anilist.co") {
     /** The name of the user [token] belongs to. */
     suspend fun viewerName(token: String): String {
@@ -80,6 +85,55 @@ internal class AniListClient(private val http: HttpClient, private val endpoint:
         call(token, SAVE, vars)
     }
 
+    /**
+     * The lists of the user [token] belongs to, anime or (for [comic]) manga, each entry once; [onRead] gets how many so far.
+     */
+    suspend fun list(token: String, comic: Boolean, onRead: (Int) -> Unit): List<TrackerListed> {
+        // why: AniList does not take the user from the token, and a name can change after the sign-in
+        val user = call(token, "query { Viewer { id } }", JsonObject(emptyMap())).getValue("Viewer").jsonObject.getValue("id")
+        val found = LinkedHashMap<String, TrackerListed>()
+        var chunk = 1
+        while (true) {
+            val vars = buildJsonObject {
+                put("user", user)
+                put("type", if (comic) "MANGA" else "ANIME")
+                put("chunk", chunk++)
+            }
+            val part = call(token, LIST, vars)["MediaListCollection"] as? JsonObject
+            val before = found.size
+            // why: an entry can be on lists of the user's own too, and one hidden from the lists of its status is only there
+            for (list in part?.get("lists") as? JsonArray ?: JsonArray(emptyList())) {
+                for (e in list.jsonObject["entries"] as? JsonArray ?: JsonArray(emptyList())) e.jsonObject.let { val _ = found.getOrPut(it.getValue("mediaId").jsonPrimitive.content) { listed(it, comic) } }
+            }
+            onRead(found.size)
+            val more = (part?.get("hasNextChunk") as? JsonPrimitive)?.booleanOrNull == true
+            // why: a part with nothing new would never end
+            if (!more || found.size == before) return found.values.toList()
+        }
+    }
+
+    private fun listed(e: JsonObject, comic: Boolean): TrackerListed {
+        val id = e.getValue("mediaId").jsonPrimitive.content
+        val media = e["media"] as? JsonObject
+        val title = media?.get("title") as? JsonObject
+        val score = (e["score"] as? JsonPrimitive)?.doubleOrNull?.roundToInt()
+        return TrackerListed(
+            ids = listOfNotNull(TrackerService.ANILIST.scheme to id, media.intText("idMal")?.let { TrackerService.MAL.scheme to it }).toMap(),
+            title = title.text("english") ?: title.text("romaji") ?: id,
+            page = "https://anilist.co/${if (comic) "manga" else "anime"}/$id",
+            total = media?.get(if (comic) "chapters" else "episodes")?.intValue()?.takeIf { it > 0 },
+            notes = e.text("notes").orEmpty(),
+            entry = TrackerEntry(
+                status = trackStatus(e.text("status")),
+                score = score?.takeIf { it in 1..BEST_SCORE },
+                progress = e["progress"]?.intValue()?.coerceAtLeast(0) ?: 0,
+                repeats = e["repeat"]?.intValue()?.coerceAtLeast(0) ?: 0,
+                startedOn = day(e["startedAt"]),
+                finishedOn = day(e["completedAt"]),
+            ),
+        )
+    }
+
     private suspend fun call(token: String?, query: String, variables: JsonObject): JsonObject {
         val body = buildJsonObject {
             put("query", query)
@@ -93,21 +147,27 @@ internal class AniListClient(private val http: HttpClient, private val endpoint:
             }.bodyAsText()
         } catch (e: ResponseException) {
             if (e.response.status == HttpStatusCode.Unauthorized) throw TrackerAuthException("AniList refused the token", e)
+            // why: AniList can refuse a token with a status of 400, and only the reply says that it is the token
+            val reply = runCatchingExceptions { Json.parseToJsonElement(e.response.bodyAsText()).jsonObject }.getOrNull()
+            if (reply?.errors().orEmpty().any { it.isAuth() }) throw TrackerAuthException("AniList refused the token", e)
             throw TrackerApiException(e.message.orEmpty(), e.response.status.value, e)
         }
         val root = Json.parseToJsonElement(text).jsonObject
-        val errors = root["errors"] as? JsonArray
-        if (!errors.isNullOrEmpty()) {
-            val objects = errors.mapNotNull { it as? JsonObject }
-            val message = objects.firstOrNull().text("message") ?: "AniList error"
-            val unauthorized = objects.any { it["status"]?.intValue() == HttpStatusCode.Unauthorized.value || it.text("message").equals("Invalid token", ignoreCase = true) }
-            if (unauthorized) throw TrackerAuthException(message)
-            throw TrackerApiException(message, objects.firstOrNull()?.get("status")?.intValue())
+        if (!(root["errors"] as? JsonArray).isNullOrEmpty()) {
+            val errors = root.errors()
+            val message = errors.firstOrNull().text("message") ?: "AniList error"
+            if (errors.any { it.isAuth() }) throw TrackerAuthException(message)
+            throw TrackerApiException(message, errors.firstOrNull()?.get("status")?.intValue())
         }
         return root["data"] as? JsonObject ?: JsonObject(emptyMap())
     }
 
     private companion object {
+        const val BEST_SCORE = 100
+        const val LIST =
+            "query (\$user: Int, \$type: MediaType, \$chunk: Int) { MediaListCollection(userId: \$user, type: \$type, chunk: \$chunk, perChunk: 500) " +
+                "{ hasNextChunk lists { entries { mediaId status score(format: POINT_100) progress repeat notes " +
+                "startedAt { year month day } completedAt { year month day } media { idMal title { romaji english } episodes chapters } } } } }"
         const val MAL_ID = "query (\$id: Int) { Media(id: \$id, type: ANIME) { idMal } }"
         const val SEARCH =
             "query (\$q: String, \$type: MediaType) { Page(perPage: 10) { media(search: \$q, type: \$type) " +
@@ -126,6 +186,16 @@ private fun JsonObject?.intText(key: String): String? = this?.get(key)?.intValue
 
 private fun JsonElement.intValue(): Int? = (this as? JsonPrimitive)?.takeIf { it !is JsonNull }?.intOrNull
 
+private fun JsonObject.errors(): List<JsonObject> = (this["errors"] as? JsonArray).orEmpty().mapNotNull { it as? JsonObject }
+
+private fun JsonObject.isAuth(): Boolean = this["status"]?.intValue() == HttpStatusCode.Unauthorized.value || text("message").equals("Invalid token", ignoreCase = true)
+
+/** The day a FuzzyDate names; null when it leaves out a part. */
+private fun day(date: JsonElement?): String? {
+    val (year, month, day) = listOf("year", "month", "day").map { ((date as? JsonObject)?.get(it))?.intValue() ?: return null }
+    return runCatching { LocalDate(year, month, day) }.getOrNull()?.toString()
+}
+
 private fun fuzzy(iso: String): JsonObject? {
     val p = iso.split('-').map { it.toIntOrNull() }
     if (p.size != 3 || p.any { it == null }) return null
@@ -135,6 +205,9 @@ private fun fuzzy(iso: String): JsonObject? {
         put("day", p[2])
     }
 }
+
+// why: a status this version does not know still leaves the title on the list
+private fun trackStatus(status: String?): TrackStatus = TrackStatus.entries.firstOrNull { aniListStatus(it) == status } ?: TrackStatus.PLANNED
 
 internal fun aniListStatus(s: TrackStatus): String = when (s) {
     TrackStatus.CURRENT -> "CURRENT"

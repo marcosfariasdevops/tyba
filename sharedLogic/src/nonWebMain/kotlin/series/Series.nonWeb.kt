@@ -22,9 +22,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRuntime
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceCalls
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.Fetched
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.failed
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.toFeedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.recordsHistory
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.consumeInbox
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.paged
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.progress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.Copies
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.page
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.read
@@ -163,7 +166,7 @@ internal class SeriesFeed(
                         }
 
                         !p.finished && p.page > 0 && row == null ->
-                            base.copy(positionMillis = p.page.toLong(), durationMillis = null, finished = false, deviceId = deviceId, deviceName = deviceName)
+                            base.copy(positionMillis = p.page.toLong(), durationMillis = if (comic) null else item.durationSeconds?.let { it * 1000 }, finished = false, deviceId = deviceId, deviceName = deviceName)
 
                         else -> null
                     }

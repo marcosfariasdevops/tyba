@@ -1,5 +1,5 @@
 <resources>
-    <string name="mihon_title">从 Mihon 导入</string>
+    <string name="mihon_title">从 %1$s 导入</string>
     <string name="mihon_import_action">导入</string>
     <string name="mihon_summary">%1$d 部作品，%2$d 个分类，%3$d 个来源</string>
     <string name="mihon_sources">来源</string>
@@ -7,10 +7,11 @@
     <string name="mihon_fetch">获取来源列表</string>
     <string name="mihon_fetch_failed">无法读取：%1$s</string>
     <string name="mihon_no_repos">此备份没有列出仓库；来源按名称匹配。</string>
+    <string name="mihon_kotatsu_note">来源按作品的地址匹配。Kotatsu 的备份不写明章节，因此已读章节是根据你在列表中的位置估算的，可能相差几章。书签不会导入。</string>
     <string name="mihon_match_domain">按地址匹配</string>
     <string name="mihon_match_name">按名称匹配</string>
     <string name="mihon_match_picked">由你选择</string>
-    <string name="mihon_match_none">未匹配：其作品不会被导入</string>
+    <string name="mihon_match_none">未匹配：其作品会在“待关联”中等待</string>
     <string name="mihon_skip">跳过</string>
     <string name="mihon_categories">分类</string>
     <string name="mihon_target_tag">标签：%1$s</string>
@@ -19,17 +20,19 @@
     <string name="mihon_follow">关注新章节</string>
     <string name="mihon_follow_hint">把每部作品加入订阅；章节在下次刷新时加载。</string>
     <string name="mihon_repos">仓库</string>
-    <string name="mihon_repos_hint">来自 Mihon 的仓库。只有当它是 Tyba 仓库时，Tyba 才会添加。</string>
+    <string name="mihon_repos_hint">来自备份的仓库。只有当它是 Tyba 仓库时，Tyba 才会添加。</string>
     <string name="mihon_repo_added_already">已添加</string>
     <string name="mihon_repo_checking">检查中…</string>
     <string name="mihon_repo_fingerprint">密钥 %1$s</string>
     <string name="mihon_repo_not_tyba">不是 Tyba 仓库</string>
     <string name="mihon_repo_key_changed">自你添加后其密钥已更改</string>
-    <string name="mihon_not_imported">未导入（%1$d）</string>
+    <string name="mihon_not_imported">没有来源（%1$d）</string>
     <string name="mihon_and_more">另有 %1$d 部</string>
     <string name="mihon_reason_no_source">没有对应来源的扩展</string>
     <string name="mihon_reason_not_recognised">扩展无法识别其链接</string>
-    <string name="mihon_result_title">未导入的作品</string>
+    <string name="mihon_result_title">没有来源的作品</string>
+    <string name="mihon_result_wait">它们会在媒体库的“待关联”中等待，并保留状态、评分、日期和已读章节，直到有来源提供它们。</string>
+    <string name="mihon_result_open">打开“待关联”</string>
     <string name="mihon_close">确定</string>
     <plurals name="mihon_works">
         <item quantity="one">%1$d 部作品</item>

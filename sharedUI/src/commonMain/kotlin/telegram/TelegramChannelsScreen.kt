@@ -28,7 +28,6 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -66,6 +65,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.NoListMatches
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PictureAvatar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Sizes
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.VoiceTextField
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastMedium
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.compactCount
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.paneSizeClass
@@ -133,10 +133,11 @@ private fun ChannelList(rows: List<ChannelRowUi>, chosen: Int, events: TelegramC
     val shown = remember(rows, query) { rows.filter { it.title.contains(query.trim(), ignoreCase = true) } }
     val margin = LocalShell.current.window.windowMargin
     Column(Modifier.widthIn(max = Sizes.formMax + margin * 2).padding(horizontal = margin)) {
-        OutlinedTextField(
+        VoiceTextField(
             query,
             { query = it },
-            Modifier.fillMaxWidth().padding(top = Spacing.md).testTag("telegram-channels-search"),
+            Modifier.fillMaxWidth().padding(top = Spacing.md),
+            fieldModifier = Modifier.testTag("telegram-channels-search"),
             placeholder = { Text(pluralStringResource(Res.plurals.telegram_channels_search, rows.size, rows.size)) },
             leadingIcon = { Icon(Icons.Default.Search, null) },
             singleLine = true,

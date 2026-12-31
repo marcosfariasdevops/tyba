@@ -55,7 +55,6 @@ class MihonImportViewModelTest {
         vm.start(preview)
         val draft = assertNotNull(vm.uiState.first { it.draft != null }.draft)
         assertSame(preview, draft.preview)
-        assertEquals(0, draft.importable)
         assertTrue(draft.notImported.isNotEmpty())
     }
 

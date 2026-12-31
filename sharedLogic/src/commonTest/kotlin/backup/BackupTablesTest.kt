@@ -28,6 +28,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.MediaLink
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.MediaLinkMember
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PartProgress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PendingProgress
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PendingWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PlacedEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Playlist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PlaylistEntry
@@ -39,6 +40,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Setting
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Tables
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackerRecord
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.WatchSession
@@ -87,6 +89,9 @@ internal suspend fun TestGraph.seedEveryTable(tag: String) {
     db.workSources().upsertAll(listOf(workSource("s$tag", "s$tag"), workSource("t$tag", "s$tag", position = 1)))
     db.entryPlaces().upsertAll(listOf(PlacedEntry("rss", "e$tag", "s$tag", 1, 2.5, 5), PlacedEntry("rss", "apart$tag", "s$tag", null, null, 5)))
     db.pendingProgress().insertAll(listOf(PendingProgress("rss", "s$tag", "/c/1", 1.5, "C1", true, 3, 81)))
+    db.pendingWorks().upsertAll(
+        listOf(PendingWork("w$tag", "Mihon", ContentType.COMIC, "W$tag", "https://w", "wp", "mal:7", TrackStatus.PAUSED, 80, 4, 12, 1, "2020-01-02", "2021-03-04", "n", "t", "rss|s$tag", 83, 84)),
+    )
     db.trackerRecords().upsertAll(listOf(TrackerRecord("rss", "s$tag", "anilist", "r$tag", 5, "T", "http://t", 2, 7.5, 12.0, 30, "2020-01-02", "2021-03-04", 82)))
     db.history().upsert(HistoryEntry("rss", "h$tag", ContentType.VIDEO, "H", "http://h", "hc", "hn", "ht", 21, 22, 23, true, "p", 2, 3, "episodes", "dev", "Desk"))
     db.partProgress().upsert(PartProgress("rss", "h$tag", "p", 31, 32, true, 33))
@@ -132,6 +137,7 @@ private val rows: Map<String, suspend TestGraph.() -> Set<Any>> = mapOf(
     "workSources" to { db.workSources().listAll().map { it.copy(homeAtMillis = 0) }.toSet() },
     "entryPlaces" to { db.entryPlaces().listAll().toSet() },
     "pendingProgress" to { db.pendingProgress().list().toSet() },
+    "pendingWorks" to { db.pendingWorks().listAll().toSet() },
     "trackerRecords" to { db.trackerRecords().list().toSet() },
     "history" to { db.history().list().toSet() },
     "partProgress" to { db.partProgress().list().toSet() },
@@ -153,8 +159,8 @@ private val coveredElsewhere = mapOf(
     "secrets" to "needs a password: EncryptedBackupTest",
 )
 
-/** Tables a replace empties when the file is from before them: a join left over would hide a title of the backup in another work (ADR 0030). */
-private val emptiedWhenAbsent = setOf("workSources", "entryPlaces")
+/** Tables a replace empties when the file is from before them: a join left over would hide a title of the backup in another work (ADR 0030), and a work that waits would lose its marks. */
+private val emptiedWhenAbsent = setOf("workSources", "entryPlaces", "pendingWorks")
 
 private suspend fun TestGraph.rawRows(sql: String): Set<List<String?>> = db.useReaderConnection { c ->
     c.usePrepared(sql) { st ->

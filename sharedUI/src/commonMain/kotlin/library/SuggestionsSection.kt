@@ -43,6 +43,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -98,11 +100,12 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_selected
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_selection_clear
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 
 /** From this width of the page its rows have room for their two buttons beside them. */
-private val WideRows = 600.dp
+internal val WideRows = 600.dp
 
 /** The title as the page and its notices say it, masked under SFW mode's blur. */
 private val SuggestionRow.title: String get() = if (blurred) suggestion.into.title.masked() else suggestion.into.title
@@ -183,7 +186,7 @@ private fun PageBar(bar: SectionBar, wide: Boolean, state: SuggestionsUiState, o
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SelectionTopBar(selected: Set<String>, wide: Boolean, events: SuggestionEvents, onSelectAll: () -> Unit, onClear: () -> Unit) = TopAppBar(
-    title = { Text(stringResource(CoreRes.string.series_selected, selected.size), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+    title = { Text(pluralStringResource(CoreRes.plurals.series_selected, selected.size, selected.size), maxLines = 1, overflow = TextOverflow.Ellipsis) },
     navigationIcon = { IconAction(Icons.Default.Close, stringResource(CoreRes.string.series_selection_clear), onClear) },
     actions = {
         IconAction(Icons.Default.SelectAll, stringResource(CoreRes.string.series_select_all), onSelectAll)
@@ -257,7 +260,7 @@ private fun SuggestionCard(row: SuggestionRow, state: SuggestionsUiState, wide: 
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(Spacing.md),
         ) {
-            if (wide && !kept) Checkbox(on, { events.toggle(row.id) })
+            if (wide && !kept) Checkbox(on, { events.toggle(row.id) }, Modifier.semantics { contentDescription = row.title })
             Covers(row)
             Column(Modifier.weight(1f)) {
                 Text(row.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -272,7 +275,7 @@ private fun SuggestionCard(row: SuggestionRow, state: SuggestionsUiState, wide: 
                     FilledTonalButton({ events.join(ids) }, Modifier.testTag("suggestion-join")) { Text(stringResource(Res.string.suggestions_join)) }
                 }
 
-                selecting -> Checkbox(on, { events.toggle(row.id) })
+                selecting -> Checkbox(on, { events.toggle(row.id) }, Modifier.semantics { contentDescription = row.title })
 
                 else -> RowMenu(row, kept, events)
             }

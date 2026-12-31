@@ -7,7 +7,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.update
 
 /**
- * [TranslationProviders] over a list in memory, for the pages that show and change them. It follows the rules of the interface for the use, the key versions, the consent and
+ * [TranslationProviders] over a list in memory, for the pages that show and change them. It follows the rules of the interface for the choices, the key versions, the consent and
  * a key that must not go to another host; [refuse] makes the next saves fail and [testing] is what a test of a draft does.
  */
 public class FakeTranslationProviders(saved: List<SavedProvider> = emptyList(), private val clock: () -> Long = { 0L }) : TranslationProviders {
@@ -33,6 +33,9 @@ public class FakeTranslationProviders(saved: List<SavedProvider> = emptyList(), 
     /** The ids of [retry], in order. */
     public val retried: MutableList<String> = mutableListOf()
 
+    /** When each kind of text is translated, as [choose] said it: as it shows, or on demand. */
+    public val automatics: MutableMap<TranslatedField, Boolean> = mutableMapOf()
+
     private var added = 0
 
     // how many keys each provider had, which one that asks for none now does not say
@@ -52,7 +55,7 @@ public class FakeTranslationProviders(saved: List<SavedProvider> = emptyList(), 
             external = draft.external,
             key = draft.key?.let { ProviderKey(it.alias, version) },
             allowedAtMillis = before?.allowedAtMillis.takeIf { sameHost && draft.external },
-            inUse = before?.inUse ?: saved.value.isEmpty(),
+            translates = before?.translates ?: if (saved.value.isEmpty()) setOf(TranslatedField.TITLE, TranslatedField.DESCRIPTION) else emptySet(),
             health = before?.health,
         )
         versions[next.id] = version
@@ -76,7 +79,11 @@ public class FakeTranslationProviders(saved: List<SavedProvider> = emptyList(), 
         }
     }
 
-    override suspend fun use(id: String): Unit = saved.update { all -> if (all.none { it.id == id }) all else all.map { it.copy(inUse = it.id == id) } }
+    override suspend fun choose(id: String?, fields: Collection<TranslatedField>, automatic: Boolean?): Unit = saved.update { all ->
+        if (id != null && all.none { it.id == id }) return@update all
+        if (id != null && automatic != null) fields.forEach { automatics[it] = automatic }
+        all.map { it.copy(translates = if (it.id == id) it.translates + fields else it.translates - fields.toSet()) }
+    }
 
     override suspend fun delete(id: String): Unit = saved.update { all -> all.filterNot { it.id == id } }
 

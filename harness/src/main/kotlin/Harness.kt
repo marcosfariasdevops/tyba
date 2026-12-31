@@ -1,5 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.harness
 
+import io.gitlab.marcosfariasdev.tyba.desktop.webview.DesktopWebViewBackend
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ChatEndpoint
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CommentSort
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorTab
@@ -10,6 +12,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.WebViewCookie
 import io.gitlab.marcosfariasdev.tyba.extensionapi.WebViewRequest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingContained
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ChatConnector
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRejected
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpFetcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpRequest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpResponse
@@ -36,6 +39,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.OkHttpNetworkEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.SocketLoopbackProxies
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
@@ -44,11 +48,13 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.encodeToJsonElement
 import okio.Path
+import okio.Path.Companion.toOkioPath
 import org.bouncycastle.math.ec.rfc8032.Ed25519
 import java.io.File
 import java.net.URLEncoder
 import java.security.SecureRandom
 import kotlin.io.encoding.Base64
+import kotlin.io.path.createTempDirectory
 
 internal val json = Json {
     prettyPrint = true
@@ -75,6 +81,8 @@ data class Recording(
     val webViewExchanges: List<WebViewExchange> = emptyList(),
     val cookies: List<WebViewCookie> = emptyList(),
     val userAgent: String? = null,
+    // why: the cookies a web engine brings back carry the date they end, so a replay runs at the time of the recording
+    val recordedAtMillis: Long? = null,
 )
 
 class ExtensionDir(val dir: File) {
@@ -135,6 +143,9 @@ internal fun checkedSettings(m: Manifest, settings: Map<String, String>): Map<St
     return settings
 }
 
+/** The engine of the desktop this runs on, with the app's allowlist, proxy and cookie rules; what it keeps on the disk goes with the recording. */
+internal fun systemWebView(): WebViewBackend = DesktopWebViewBackend { System.err.println("webview: $it") }
+
 suspend fun record(
     ext: VerifiedExtension,
     call: String,
@@ -147,70 +158,127 @@ suspend fun record(
     cookies: List<WebViewCookie> = emptyList(),
     userAgent: String? = null,
 ): Recording {
-    val exchanges = mutableListOf<Exchange>()
-    val tap = HttpFetcher { req -> live.fetchWithoutRedirects(req).also { synchronized(exchanges) { exchanges += Exchange(req, it) } } }
-    val wvExchanges = mutableListOf<WebViewExchange>()
-    val tapWebView = webView?.let { backend ->
-        object : WebViewBackend {
-            override val available: Boolean get() = backend.available
-            override suspend fun loadHeadless(
-                policy: WebViewPolicy,
-                proxy: WebViewProxy,
-                request: WebViewRequest,
-                cookies: List<WebViewCookie>,
-                storageDir: Path,
-            ): WebViewLoadOutcome = backend.loadHeadless(policy, proxy, request, cookies, storageDir).also { out ->
-                synchronized(wvExchanges) { wvExchanges += WebViewExchange(request, out) }
-            }
+    val run = LiveRun(ext, live, webView, cookies, userAgent)
+    val output = run.use(grants, settings, sourceId) { rt -> rt.invoke(call, args) }
+    val secrets = settings.filterKeys { k -> ext.manifest.settings.any { it.key == k && it.type == SETTING_SECRET } }
+    return run.recording(call, args, output, secrets).copy(grants = grants, settings = settings - secrets.keys, sourceId = sourceId)
+}
 
-            override suspend fun openInteractive(
-                policy: WebViewPolicy,
-                proxy: WebViewProxy,
-                url: String,
-                title: String,
-                cookies: List<WebViewCookie>,
-                storageDir: Path,
-            ): WebViewSessionSnapshot = backend.openInteractive(policy, proxy, url, title, cookies, storageDir)
+/** One live run of [ext]: what it fetched and which pages it loaded, and the recording of it without the secrets. */
+private class LiveRun(
+    private val ext: VerifiedExtension,
+    private val live: HttpFetcher,
+    private val webView: WebViewBackend?,
+    private val cookies: List<WebViewCookie> = emptyList(),
+    private val userAgent: String? = null,
+) {
+    private val exchanges = mutableListOf<Exchange>()
+    private val webViewExchanges = mutableListOf<WebViewExchange>()
+    private val session = MemoryWebViewSessionStore(cookies, userAgent)
+    private val recordedAt = System.currentTimeMillis().takeIf { Capability.WEBVIEW in ext.manifest.capabilities }
 
-            override suspend fun clearStorage(extensionId: String, storageDir: Path) = backend.clearStorage(extensionId, storageDir)
+    suspend fun <T> use(grants: List<String>, settings: Map<String, String>, sourceId: String?, block: suspend (QuickJsRuntime) -> T): T {
+        val tap = HttpFetcher { req -> live.fetchWithoutRedirects(req).also { synchronized(exchanges) { exchanges += Exchange(req, it) } } }
+        val pages = webView?.let { TapWebView(it, "tyba-harness.${ext.manifest.id}") { request, outcome -> synchronized(webViewExchanges) { webViewExchanges += WebViewExchange(request, outcome) } } }
+        try {
+            return QuickJsRuntime.load(
+                ext,
+                tap,
+                MemoryStore(),
+                grants,
+                settings,
+                sourceId = sourceId,
+                webView = pages,
+                webViewSession = session,
+                webViewProxies = harnessWebViewProxies,
+            ).use { block(it) }
+        } finally {
+            withContext(NonCancellable) { pages?.clear() }
         }
     }
-    val session = MemoryWebViewSessionStore(cookies, userAgent)
-    var jar = emptyList<WebViewCookie>()
-    val output = QuickJsRuntime.load(
-        ext,
-        tap,
-        MemoryStore(),
-        grants,
-        settings,
-        sourceId = sourceId,
-        webView = tapWebView,
-        webViewSession = session,
-        webViewProxies = harnessWebViewProxies,
-    ).use { rt -> rt.invoke(call, args).also { jar = session.snapshot().cookies } }
+
     // why: a secret setting must not land in a file that is committed; replay is given it on the command line (ADR 0003)
-    val secrets = settings.filterKeys { k -> ext.manifest.settings.any { it.key == k && it.type == SETTING_SECRET } }
-    val kept = settings - secrets.keys
-    // why: the given cookies are a person's signed-in session, and so is every value the server replaces them with on the way
-    val given = cookies.map { it.name }.toSet()
-    val carried = exchanges.flatMap { e -> e.response.setCookies.map { it.substringBefore(';') } + e.request.headers.filterKeys { it.equals("Cookie", ignoreCase = true) }.values.flatMap { it.split(';') } }
-    val fromHttp = carried.filter { it.substringBefore('=').trim() in given }.map { it.substringAfter('=', "").trim() }
-    val fromJars = (cookies + jar + wvExchanges.flatMap { it.outcome.cookies }).filter { it.name in given }.map { it.value }
-    val signedIn = (fromJars + fromHttp).distinct()
-    fun hide(text: String) = hideCookies(redact(text, secrets), signedIn)
-    val savedOutput = json.parseToJsonElement(hide(json.encodeToString(output)))
-    return Recording(
-        call = call,
-        args = args.map { a -> a?.let(::hide) },
-        exchanges = exchanges.map { it.mapText(::hide) },
-        output = savedOutput,
-        grants = grants,
-        settings = kept,
-        sourceId = sourceId,
-        webViewExchanges = wvExchanges.map { it.mapText(::hide) },
-        cookies = cookies.map { it.copy(value = hide(it.value)) },
-        userAgent = userAgent?.let(::hide),
-    )
+    fun recording(call: String, args: List<String?>, output: JsonElement, secrets: Map<String, String> = emptyMap(), chatBatches: List<List<String>> = emptyList(), chatOutputs: List<JsonElement> = emptyList()): Recording {
+        val signedIn = sessionValues(args)
+        fun hide(text: String) = hideCookies(redact(text, secrets), signedIn)
+        fun hide(value: JsonElement) = json.parseToJsonElement(hide(json.encodeToString(value)))
+        return Recording(
+            call = call,
+            args = args.map { a -> a?.let(::hide) },
+            exchanges = exchanges.map { it.mapText(::hide) },
+            output = hide(output),
+            chatBatches = chatBatches.map { it.map(::hide) },
+            chatOutputs = chatOutputs.map(::hide),
+            webViewExchanges = webViewExchanges.map { it.mapText(::hide) },
+            cookies = cookies.map { it.copy(value = hide(it.value)) },
+            userAgent = userAgent?.let(::hide),
+            recordedAtMillis = recordedAt,
+        )
+    }
+
+    // why: the given cookies are a person's signed-in session, and so is every value the server replaces them with on the way. A web engine
+    // comes back with cookies of any name and with the credentials the page itself sent, so all of those count too
+    private fun sessionValues(args: List<String?>): List<String> {
+        val seen = webViewExchanges.flatMap { it.outcome.result.intercepted }.flatMap { it.headers.entries }
+        val seenCookies = seen.filter { it.key.equals("Cookie", ignoreCase = true) }.flatMap { it.value.split(';') }
+        val engineCookies = webViewExchanges.flatMap { it.outcome.cookies }
+        val given = cookies.map { it.name }.toSet()
+        val named = given + engineCookies.map { it.name } + seenCookies.map { it.substringBefore('=').trim() }
+
+        val carried = exchanges.flatMap { e -> e.response.setCookies.map { it.substringBefore(';') } + e.request.headers.filterKeys { it.equals("Cookie", ignoreCase = true) }.values.flatMap { it.split(';') } } + seenCookies
+        val fromHttp = carried.filter { it.substringBefore('=').trim() in named }.map { it.substringBefore('=').trim() to it.substringAfter('=', "").trim() }
+        val fromJars = (cookies + session.snapshot().cookies + engineCookies).filter { it.name in named }.map { it.name to it.value }
+        val authorizations = seen.filter { it.key.equals("Authorization", ignoreCase = true) }.map { "" to it.value.substringAfter(' ').trim() }
+
+        // why: a word the published extension or the call itself holds is no secret, and hiding it would change what the replay asks for
+        val public = (args.filterNotNull() + ext.code + json.encodeToString(ext.manifest)).joinToString("\n")
+        return (fromJars + fromHttp + authorizations).filter { (name, value) -> name in given || value !in public }.map { it.second }.distinct()
+    }
+}
+
+/**
+ * [engine] with every load handed to [onLoad]. It works in a private folder that [clear] deletes, since a signed-in session must not stay on the
+ * disk, and under [id] in place of the extension's own, so it never touches what the app keeps for the same extension.
+ */
+private class TapWebView(private val engine: WebViewBackend, private val id: String, private val onLoad: (WebViewRequest, WebViewLoadOutcome) -> Unit) : WebViewBackend {
+    private val folder = lazy { createTempDirectory("tyba-harness-webview") }
+
+    // why: an interrupted recording (Ctrl+C) ends without its finally blocks
+    private val onExit = Thread { runBlocking { deleteSession() } }.also(Runtime.getRuntime()::addShutdownHook)
+
+    // why: the runtime would refuse a load without naming the engine, which the engine's own refusal does
+    override val available: Boolean get() = true
+
+    override suspend fun loadHeadless(
+        policy: WebViewPolicy,
+        proxy: WebViewProxy,
+        request: WebViewRequest,
+        cookies: List<WebViewCookie>,
+        storageDir: Path,
+    ): WebViewLoadOutcome = engine.loadHeadless(policy.copy(extensionId = id), proxy, request, cookies, folder.value.toOkioPath()).also { onLoad(request, it) }
+
+    override suspend fun openInteractive(
+        policy: WebViewPolicy,
+        proxy: WebViewProxy,
+        url: String,
+        title: String,
+        cookies: List<WebViewCookie>,
+        storageDir: Path,
+    ): WebViewSessionSnapshot = throw ExtensionRejected("the harness opens no sign-in window; pass the session with --cookies")
+
+    override suspend fun clearStorage(extensionId: String, storageDir: Path) = engine.clearStorage(extensionId, storageDir)
+
+    suspend fun clear() {
+        deleteSession()
+        Runtime.getRuntime().removeShutdownHook(onExit)
+    }
+
+    private suspend fun deleteSession() {
+        if (!folder.isInitialized()) return
+        // why: an engine that does not stop cleanly must not lose the recording, nor keep the folder from going
+        runCatchingContained { engine.clearStorage(id, folder.value.toOkioPath()) }
+        folder.value.toFile().deleteRecursively()
+    }
 }
 
 private fun placeholder(key: String, form: String = "") = "{{secret:$key$form}}"
@@ -295,13 +363,13 @@ private suspend fun recordChat(
     live: HttpFetcher,
     grants: List<String>,
     sourceId: String?,
+    webView: WebViewBackend?,
     feed: suspend (QuickJsRuntime, endpoint: ChatEndpoint, add: suspend (List<String>) -> Unit) -> Unit,
 ): Recording {
-    val exchanges = mutableListOf<Exchange>()
-    val tap = HttpFetcher { req -> live.fetchWithoutRedirects(req).also { synchronized(exchanges) { exchanges += Exchange(req, it) } } }
+    val run = LiveRun(ext, live, webView)
     val batches = mutableListOf<List<String>>()
     val outputs = mutableListOf<JsonElement>()
-    val output = QuickJsRuntime.load(ext, tap, MemoryStore(), grants, sourceId = sourceId).use { rt ->
+    val output = run.use(grants, emptyMap(), sourceId) { rt ->
         val out = rt.invoke("chat", listOf(itemId))
         val ep = rt.chat(itemId)
         if (ep.unavailable == null) {
@@ -312,10 +380,10 @@ private suspend fun recordChat(
         }
         out
     }
-    return Recording("chat", listOf(itemId), exchanges, output, grants, batches, outputs, sourceId = sourceId)
+    return run.recording("chat", listOf(itemId), output, chatBatches = batches, chatOutputs = outputs).copy(grants = grants, sourceId = sourceId)
 }
 
-suspend fun recordChatFrames(ext: VerifiedExtension, itemId: String, batches: List<List<String>>, live: HttpFetcher, grants: List<String> = emptyList(), sourceId: String? = null): Recording = recordChat(ext, itemId, live, grants, sourceId) { _, _, add -> batches.forEach { add(it) } }
+suspend fun recordChatFrames(ext: VerifiedExtension, itemId: String, batches: List<List<String>>, live: HttpFetcher, grants: List<String> = emptyList(), sourceId: String? = null, webView: WebViewBackend? = null): Recording = recordChat(ext, itemId, live, grants, sourceId, webView) { _, _, add -> batches.forEach { add(it) } }
 
 suspend fun recordChatLive(
     ext: VerifiedExtension,
@@ -325,7 +393,8 @@ suspend fun recordChatLive(
     live: HttpFetcher,
     grants: List<String> = emptyList(),
     sourceId: String? = null,
-): Recording = recordChat(ext, itemId, live, grants, sourceId) { rt, ep, add ->
+    webView: WebViewBackend? = null,
+): Recording = recordChat(ext, itemId, live, grants, sourceId, webView) { rt, ep, add ->
     val conn = connector.connect(checkNotNull(ep.url) { "chat endpoint has no url" }, ep.binary)
     try {
         ep.send.forEach { conn.sendFrame(it, ep.binary) }
@@ -393,6 +462,7 @@ suspend fun replay(ext: VerifiedExtension, rec: Recording, settings: Map<String,
         sourceId = rec.sourceId,
         webView = offlineWebView,
         webViewSession = session,
+        clock = { rec.recordedAtMillis ?: System.currentTimeMillis() },
         webViewProxies = harnessWebViewProxies,
     ).use { rt ->
         val output = rt.invoke(rec.call, args)

@@ -52,4 +52,15 @@ class RuntimeMemoryTest {
             assertEquals("c:${page.length}", rt.uploads("c").items.single().id)
         }
     }
+
+    @Test fun aBundleThatReplacesInternalErrorStillFailsWithItsOwnMessage() = runTest {
+        val bundle = """
+            globalThis.InternalError = 1;
+            globalThis.extension = { async search() { throw new Error("no such page"); } };
+        """
+        QuickJsRuntime.load(VerifiedExtension(manifest(), bundle), fetcher, MemoryStore()).use { rt ->
+            val e = assertFailsWith<QuickJsException> { rt.search("q") }
+            assertContains(e.message.orEmpty(), "no such page")
+        }
+    }
 }

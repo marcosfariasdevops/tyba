@@ -3,6 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.Pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefScope
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.LocalKeys
 import kotlinx.serialization.encodeToString
 
 /** What was last sent per work to [service]: LocalKeys.tracked key to TrackerEntry.fingerprint(). Device-only (ADR 0005). */

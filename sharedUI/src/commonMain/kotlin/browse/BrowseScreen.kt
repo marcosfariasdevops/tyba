@@ -47,6 +47,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.sourceKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.SourcedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.isMarkedFilm
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.readable
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
@@ -82,6 +83,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastMedium
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.creatorLine
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.masked
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.metaLine
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.releaseYear
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberSearchSources
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.searchedKeys
@@ -374,7 +376,7 @@ internal fun BrowseActions(density: FeedDensity, width: Dp, onManage: (() -> Uni
     }
 }
 
-/** One search result or shelf entry: a card with a Subscribe action for its channel; [showSource] draws the source badge. [cell] is its place in a shelf's row, null in a grid of columns and in a list, and [seriesBadge] says on its cover that it is a series. */
+/** One search result or shelf entry: a card with a Subscribe action for its channel; [showSource] draws the source badge. [cell] is its place in a shelf's row, null in a grid of columns and in a list, and [kindBadge] says on its cover that it is a series or a film. */
 @Composable
 internal fun SourcedEntry(
     sourced: SourcedItem,
@@ -382,7 +384,7 @@ internal fun SourcedEntry(
     env: ShelfEnv,
     showSource: Boolean = true,
     cell: JustifiedCell? = null,
-    seriesBadge: Boolean = true,
+    kindBadge: Boolean = true,
 ) {
     val (source, item, sourceId) = sourced
     val key = sourceKey(source, sourceId)
@@ -404,35 +406,37 @@ internal fun SourcedEntry(
         },
         seriesMember?.let { ItemAction(stringResource(CoreRes.string.media_link_menu), Icons.Default.Link) { linking = true } },
     )
+    // why: a film is told by its year and not by how long ago it came out
+    val released = item.publishedAtMillis?.takeIf { play.isMarkedFilm }?.let { releaseYear(it) }
     val badge = if (showSource) SourceBadge(env.names[key] ?: source, env.icons[key]) else null
     // why: enlarged words need the room a wide cover has, so a cover is measured in what it holds at the normal size
     if (cell != null && !cell.copy(width = cell.width / shelfGrowth()).roomy) {
         // why: a cover has no room beside its title for a menu button, so its menu stays on a long press, a right click and a screen reader's action
-        MediaCard(env.statuses.of(play), env.menu, { env.onOpen(play) }, meta = creatorLine(play), compact = true, actions = actions, source = badge, cell = cell, seriesBadge = seriesBadge)
+        MediaCard(env.statuses.of(play), env.menu, { env.onOpen(play) }, meta = released ?: creatorLine(play), compact = true, actions = actions, source = badge, cell = cell, kindBadge = kindBadge)
     } else {
         MediaEntry(
             env.statuses.of(play), env.menu, { env.onOpen(play) }, layout,
-            meta = metaLine(creatorLine(play), item.publishedAtMillis), compactMeta = creatorLine(play),
+            meta = released ?: metaLine(creatorLine(play), item.publishedAtMillis), compactMeta = released ?: creatorLine(play),
             actions = actions,
             source = badge,
             creatorAvatar = creator?.let { c -> CreatorAvatar(c.avatar ?: env.subs.firstOrNull { it.source == source && it.creatorId == c.id }?.avatar) },
             cell = cell,
-            seriesBadge = seriesBadge,
+            kindBadge = kindBadge,
         )
     }
     if (linking && seriesMember != null) AddToMediaLinkScreen(seriesMember) { linking = false }
 }
 
-/** Whether the covers of these items say which are series: among comics and books alone each is one, so the word tells nothing. */
-internal fun List<SourcedItem>.tellSeries(): Boolean = any { !it.item.type.readable }
+/** Whether the covers of these items say which are series and which are films: among comics and books alone, or films alone, each is one, so the word tells nothing. */
+internal fun List<SourcedItem>.tellKinds(): Boolean = any { !it.item.type.readable } && any { it.item.kind != ItemKind.WORK }
 
-/** Items of a section's or a search's list: one card each; [seriesBadge] is what the whole list on screen says ([tellSeries]). */
+/** Items of a section's or a search's list: one card each; [kindBadge] is what the whole list on screen says ([tellKinds]). */
 internal fun LazyGridScope.sourcedItems(
     list: List<SourcedItem>,
     layout: GridLayout,
     env: ShelfEnv,
     showSource: Boolean = true,
-    seriesBadge: Boolean = true,
+    kindBadge: Boolean = true,
 ) = items(list, key = { "${it.key}/${it.item.id}" }, contentType = { "item" }) { sourced ->
-    SourcedEntry(sourced, layout, env, showSource, seriesBadge = seriesBadge)
+    SourcedEntry(sourced, layout, env, showSource, kindBadge = kindBadge)
 }

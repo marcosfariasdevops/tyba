@@ -16,6 +16,7 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.Parameters
 import io.ktor.http.contentType
 import io.ktor.http.formUrlEncode
+import kotlinx.datetime.LocalDate
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -32,7 +33,7 @@ import kotlin.math.roundToInt
 /** A MyAnimeList login: [expiresAtMillis] is when [access] stops working. */
 internal data class MalTokens(val access: String, val refresh: String, val expiresAtMillis: Long)
 
-/** MyAnimeList's API v2 (ADR 0005): OAuth token calls, the signed-in name, title search and writing one list entry. Never reads the user's list. [http] is the app's client. */
+/** MyAnimeList's API v2 (ADR 0005): OAuth token calls, the signed-in name, title search, writing one list entry and reading the user's lists for an import. [http] is the app's client. */
 internal class MalClient(
     private val http: HttpClient,
     private val clientId: String,
@@ -115,6 +116,52 @@ internal class MalClient(
         }
     }
 
+    /** The list of the user [token] belongs to, anime or (for [comic]) manga; [onRead] gets how many so far. */
+    suspend fun list(token: String, comic: Boolean, onRead: (Int) -> Unit): List<TrackerListed> {
+        val found = LinkedHashMap<String, TrackerListed>()
+        var rows = 0
+        while (true) {
+            val text = authed {
+                http.get("$api/users/@me/${kind(comic)}list") {
+                    parameter("fields", if (comic) MANGA_FIELDS else ANIME_FIELDS)
+                    parameter("limit", LIST_PAGE)
+                    // why: counted here and not taken from the address of the next page, which would send the token wherever a reply says
+                    parameter("offset", rows)
+                    // why: without it MyAnimeList leaves adult works out of the user's own list
+                    parameter("nsfw", true)
+                    header(HttpHeaders.Authorization, "Bearer $token")
+                }.bodyAsText()
+            }
+            val page = Json.parseToJsonElement(text).jsonObject
+            val part = page["data"] as? JsonArray ?: JsonArray(emptyList())
+            rows += part.size
+            // why: a list that changes between two pages can give a title again
+            for (row in part) row.jsonObject.let { val _ = found.getOrPut(it.getValue("node").jsonObject.getValue("id").jsonPrimitive.content) { listed(it.getValue("node").jsonObject, it["list_status"] as? JsonObject, comic) } }
+            onRead(found.size)
+            if (part.isEmpty() || (page["paging"] as? JsonObject).text("next") == null) return found.values.toList()
+        }
+    }
+
+    private fun listed(node: JsonObject, status: JsonObject?, comic: Boolean): TrackerListed {
+        val id = node.getValue("id").jsonPrimitive.content
+        fun count(name: String): Int = status?.get(name)?.intValue()?.coerceAtLeast(0) ?: 0
+        return TrackerListed(
+            ids = mapOf(TrackerService.MAL.scheme to id),
+            title = node.text("title") ?: id,
+            page = "https://myanimelist.net/${kind(comic)}/$id",
+            total = node[if (comic) "num_chapters" else "num_episodes"]?.intValue()?.takeIf { it > 0 },
+            notes = status.text("comments").orEmpty(),
+            entry = TrackerEntry(
+                status = trackStatus(status.text("status"), again = status.text(if (comic) "is_rereading" else "is_rewatching") == "true", comic),
+                score = count("score").takeIf { it in 1..BEST_SCORE }?.let { it * SCORE_STEP },
+                progress = count(if (comic) "num_chapters_read" else "num_episodes_watched"),
+                repeats = count(if (comic) "num_times_reread" else "num_times_rewatched"),
+                startedOn = day(status.text("start_date")),
+                finishedOn = day(status.text("finish_date")),
+            ),
+        )
+    }
+
     private suspend fun token(now: Long, form: Parameters): MalTokens {
         val text = authed { http.submitForm("$auth/token", form).bodyAsText() }
         val o = Json.parseToJsonElement(text).jsonObject
@@ -134,6 +181,23 @@ internal class MalClient(
         if (e.response.status == HttpStatusCode.Unauthorized) throw TrackerAuthException("MyAnimeList refused the token")
         throw e
     }
+
+    private companion object {
+        const val LIST_PAGE = 1000
+        const val BEST_SCORE = 10
+        const val SCORE_STEP = 10
+        const val ANIME_FIELDS = "num_episodes,list_status{status,score,num_episodes_watched,is_rewatching,num_times_rewatched,start_date,finish_date,comments}"
+        const val MANGA_FIELDS = "num_chapters,list_status{status,score,num_chapters_read,is_rereading,num_times_reread,start_date,finish_date,comments}"
+    }
+}
+
+// why: MyAnimeList leaves the month or the day out of a date it knows in part
+private fun day(date: String?): String? = date?.let { runCatching { LocalDate.parse(it) }.getOrNull() }?.toString()
+
+// why: a status this version does not know still leaves the title on the list
+private fun trackStatus(status: String?, again: Boolean, comic: Boolean): TrackStatus = when {
+    again -> TrackStatus.REPEATING
+    else -> TrackStatus.entries.firstOrNull { it != TrackStatus.REPEATING && malStatus(it, comic) == status } ?: TrackStatus.PLANNED
 }
 
 private fun JsonObject?.text(key: String): String? = (this?.get(key) as? JsonPrimitive)?.takeIf { it !is JsonNull }?.contentOrNull

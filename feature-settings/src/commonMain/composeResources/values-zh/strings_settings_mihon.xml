@@ -1,7 +1,15 @@
 <resources>
-    <string name="mihon_result">已导入 %1$d 部作品，%2$d 部已在书库中；%3$d 部未导入</string>
+    <string name="mihon_result">已导入 %1$d 部作品，%2$d 部已在书库中；%3$d 部待关联</string>
     <plurals name="mihon_result_repos">
         <item quantity="one">已添加 %1$d 个仓库</item>
         <item quantity="other">已添加 %1$d 个仓库</item>
     </plurals>
+    <plurals name="mihon_exported">
+        <item quantity="one">已导出 %1$d 部漫画</item>
+        <item quantity="other">已导出 %1$d 部漫画</item>
+    </plurals>
+    <string name="mihon_exported_not">%1$d 部未导出</string>
+    <string name="mihon_not_exported_title">未导出的漫画</string>
+    <string name="mihon_not_exported_no_source">不知道此扩展对应的 Mihon 图源。导入使用该图源的 Mihon 备份后，Tyba 就能知道</string>
+    <string name="mihon_not_exported_no_link">没有链接</string>
 </resources>

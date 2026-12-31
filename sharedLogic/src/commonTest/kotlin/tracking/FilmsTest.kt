@@ -56,6 +56,7 @@ class FilmsTest {
 
     @Test fun onlyAVideoOfNoSeriesIsAFilm() {
         assertTrue(film.isFilm)
+        assertTrue(film.copy(kind = ItemKind.WORK).isFilm)
         assertFalse(film.copy(entry = EntryRef("s", "Show")).isFilm)
         assertFalse(film.copy(type = ContentType.LIVE).isFilm)
         assertFalse(film.copy(type = ContentType.MUSIC).isFilm)
@@ -63,17 +64,43 @@ class FilmsTest {
         assertFalse(film.copy(source = TORRENT_SOURCE).isFilm)
     }
 
-    @Test fun aSavedFilmIsAWorkOfOneEntryAmongTheVideos() = runBlocking {
+    @Test fun aSavedFilmIsAWorkOfOneEntryInAFamilyOfItsOwn() = runBlocking {
         val g = graph()
         g.tracking.saveFilm(film)
         val row = assertNotNull(g.row())
         assertTrue(row.isFilm)
         assertEquals("v1", row.filmItemId)
-        assertEquals(FeedKind.VIDEOS, row.family)
+        assertEquals(FeedKind.FILMS, row.family)
         assertEquals(listOf("Harbor lights", film.url, film.thumbnail), listOf(row.title, row.url, row.poster))
         assertEquals(TrackStatus.PLANNED, row.status)
         assertEquals(1, row.total)
         assertEquals(false, row.ongoing)
+    }
+
+    @Test fun aNewRowOfAFilmHasWhatHistoryKnowsAndIsNotStored() = runBlocking {
+        val g = graph()
+        g.watch(0.5)
+        val row = g.tracking.newFilm(film)
+        assertEquals(TrackStatus.CURRENT, row.status)
+        assertEquals(key, SubKey(row.source, row.seriesId))
+        assertNull(g.row())
+        g.tracking.saveFilm(film)
+        g.tracking.save(row.copy(score = 80))
+        assertEquals(80, g.row()?.score)
+        assertEquals("c", g.kept()?.creatorId)
+    }
+
+    @Test fun aStricterRatingLearntLaterIsKeptOnlyWithASavedFilm() = runBlocking {
+        val g = graph()
+        val adult = film.copy(contentRating = ContentRating.EROTICA)
+        g.tracking.rateFilm(adult)
+        assertNull(g.row())
+        assertNull(g.kept())
+        g.tracking.saveFilm(film)
+        g.tracking.rateFilm(adult)
+        assertEquals(ContentRating.EROTICA, g.kept()?.rating)
+        g.tracking.rateFilm(film.copy(contentRating = ContentRating.SAFE))
+        assertEquals(ContentRating.EROTICA, g.kept()?.rating)
     }
 
     @Test fun aSeriesIsNoFilmWhateverItsSourceCallsIt() {

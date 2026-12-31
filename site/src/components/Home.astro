@@ -5,6 +5,7 @@ import "@fontsource/atkinson-hyperlegible-next/latin-400.css";
 import "@fontsource/lexend/latin-600.css";
 import "@fontsource/lexend/latin-700.css";
 import "../style.css";
+import Art from "./Art.astro";
 import Flag from "./Flag.astro";
 import Logo from "./Logo.astro";
 import { addSourceLinks, sourceAddress } from "../altstore.ts";
@@ -169,6 +170,24 @@ const links = [
             ))
           }
         </div>
+        <div class="carousel">
+          <div class="heading">
+            <h3 id="highlights">{t.features.title}</h3>
+            <div class="arrows" hidden>
+              <button type="button" data-step="-1" aria-label={t.features.previous}>‹</button>
+              <button type="button" data-step="1" aria-label={t.features.next}>›</button>
+            </div>
+          </div>
+          <ul tabindex="0" aria-labelledby="highlights">
+            {t.features.cards.map(([key, title, text]) => (
+              <li>
+                <Art art={key} />
+                <h4>{title}</h4>
+                <p>{text}</p>
+              </li>
+            ))}
+          </ul>
+        </div>
       </section>
       <section class="library">
         <div class="wrap">
@@ -251,6 +270,18 @@ const links = [
         // why: a browser does not say reliably which processor it runs on, so ARM Linux and every Mac choose in the list
         button.href = system === "linux" && /aarch64|arm/i.test(agent) ? "#linux" : button.dataset[system]!;
         button.textContent = button.dataset.label!.replace("{system}", row.querySelector("h3")!.textContent!);
+      }
+      const track = document.querySelector<HTMLElement>(".carousel ul");
+      const arrows = document.querySelectorAll<HTMLButtonElement>(".arrows button");
+      if (track) {
+        // why: aria-disabled keeps the keyboard focus on an arrow that reached its end, which disabled would drop
+        const ends = () => arrows.forEach((b) => b.setAttribute("aria-disabled", String(b.dataset.step === "-1" ? track.scrollLeft < 4 : track.scrollLeft + track.clientWidth > track.scrollWidth - 4)));
+        // why: without this script the arrows would do nothing, so the page only shows them here
+        document.querySelector<HTMLElement>(".arrows")!.hidden = false;
+        arrows.forEach((b) => b.addEventListener("click", () => track.scrollBy({ left: Number(b.dataset.step) * (track.querySelector("li")!.offsetWidth + 16) })));
+        track.addEventListener("scroll", ends, { passive: true });
+        addEventListener("resize", ends);
+        ends();
       }
       const menu = document.querySelector<HTMLDetailsElement>(".language")!;
       document.addEventListener("click", (event) => {

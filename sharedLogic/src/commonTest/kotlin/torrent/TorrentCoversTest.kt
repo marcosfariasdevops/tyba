@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.yield
 import okio.IOException
@@ -126,25 +127,26 @@ class TorrentCoversTest {
         assertNull(cover())
     }
 
-    @Test fun aSeekWhileItSettlesStartsTheWaitAgain() = test {
+    // why: on the test's own clock, or on a busy machine both waits were over at once and the picture was taken before the seek
+    @Test fun aSeekWhileItSettlesStartsTheWaitAgain() = runTest {
+        val graph = testGraph()
+        graph.get<AddedTorrents>().add(link)
         val engine = MutableStateFlow(far)
         var pictures = 0
-        runBlocking {
-            val keeping = launch(start = CoroutineStart.UNDISPATCHED) {
-                TorrentCovers(db, artwork, 200.milliseconds).keep(id, playing, engine) {
-                    pictures++
-                    frame
-                }
+        val keeping = launch(start = CoroutineStart.UNDISPATCHED) {
+            TorrentCovers(graph.db, graph.artwork, 200.milliseconds).keep(id, playing, engine) {
+                pictures++
+                frame
             }
-            delay(50)
-            engine.value = far.copy(buffering = true)
-            delay(400)
-            assertEquals(0, pictures)
-            engine.value = far
-            keeping.join()
         }
+        delay(50)
+        engine.value = far.copy(buffering = true)
+        delay(400)
+        assertEquals(0, pictures)
+        engine.value = far
+        keeping.join()
         assertEquals(1, pictures)
-        assertContentEquals(frame, cover())
+        assertContentEquals(frame, graph.cover())
     }
 
     @Test fun aPictureThatCannotBeTakenOrKeptEndsNothing() = test {

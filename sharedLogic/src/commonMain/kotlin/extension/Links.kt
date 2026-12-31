@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.UrlTarget
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.Pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefScope
@@ -33,3 +34,6 @@ public fun linkDomain(url: String): String? {
 /** Domains whose links open without asking; synced and backed up. */
 public val TrustedLinkDomains: Pref<Set<String>> =
     Pref("links.trustedDomains", PrefScope.SYNCED, emptySet(), { it.sorted().joinToString("\n") }) { v -> v.split('\n').filter { it.isNotBlank() }.toSet() }
+
+/** The domains of the links an extension serves: those of its manifest and those the user [granted] it. */
+internal fun Manifest.servedDomains(granted: List<String>): List<String> = (domains + granted).map { it.lowercase().removePrefix("www.") }

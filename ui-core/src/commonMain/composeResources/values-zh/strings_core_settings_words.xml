@@ -51,7 +51,7 @@
     <string name="settings_words_sync_data">设备与同步、同步内容、设置、历史记录、播放列表</string>
     <string name="settings_words_connection">设备与同步、同步、防火墙、端口、网络、一起观看</string>
     <string name="settings_words_backup">下载与数据、恢复、还原、导出、导入、副本、定时、自动</string>
-    <string name="settings_words_transfer">媒体库与动态、迁移、OPML、CSV、NewPipe、Google Takeout、FreeTube、Mihon、Tachiyomi</string>
+    <string name="settings_words_transfer">媒体库与动态、迁移、OPML、CSV、NewPipe、LibreTube、Google Takeout、FreeTube、AntennaPod、Mihon、Tachiyomi、Aniyomi、Kotatsu、MyAnimeList、MAL、AniList</string>
     <string name="settings_words_network">隐私与网络、互联网、连接、代理、DNS</string>
     <string name="settings_words_wireguard">隐私与网络、VPN、隧道、Proton、Mullvad、Windscribe、服务器</string>
     <string name="settings_words_app_lock">隐私与网络、PIN、密码、指纹、生物识别、安全</string>
@@ -78,5 +78,7 @@
     <string name="settings_words_refresh_battery">Doze、电池优化、省电模式、受限、延迟</string>
     <string name="settings_words_ai">AI、人工智能、LLM、Ollama、机器翻译</string>
     <string name="settings_words_health">健康 状态 慢 限速 请求 错误 拒绝</string>
+    <string name="settings_words_voice">听写, 口述, 语音转文字, 语音识别, 麦克风, 键盘, TinyASR</string>
     <string name="settings_words_first_steps_hints">提示、帮助、气泡</string>
+    <string name="settings_words_download_subtitles">下载、字幕、语言、离线</string>
 </resources>

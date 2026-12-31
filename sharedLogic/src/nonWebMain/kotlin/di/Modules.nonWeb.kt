@@ -2,8 +2,12 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.di
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.artwork.ArtworkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.artwork.RoomArtworkRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.AccountLists
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.BackupRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.ForeignImports
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.RoomBackupRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.RoomForeignImports
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.TrackerLists
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LocalBookRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.RoomLocalBookRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.bookmarks.BookmarkRepository
@@ -63,6 +67,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.Copies
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MediaLinkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.RoomMediaLinkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.networkModule
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerController
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerParts
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.PlaylistRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.RoomPlaylistRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.queue.QueueRepository
@@ -81,6 +87,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.SubscriptionRepo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.syncModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.telegramModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.titles.titlesModule
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tolink.RoomToLinkRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tolink.ToLinkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.torrentModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.trackersModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.RoomTrackingRepository
@@ -88,27 +96,42 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.AiAssistant
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.ChatTranslationEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.MetadataTranslator
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.SavedTranslations
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.StoredAiAssistant
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.StoredTranslationHistories
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.StoredTranslationProviders
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.StoredTranslationUsage
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.SubtitleTranslator
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslationEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslationHistories
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslationProviders
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslationSender
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.TranslationUsage
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.DeviceLanguages
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.DeviceModels
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.DeviceSpeed
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.DeviceTranslation
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.MeasuredDeviceSpeed
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.StoredDeviceLanguages
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.translation.device.StoredDeviceModels
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.upcoming.ReleaseDates
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.upcoming.RoomUpcomingRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.upcoming.UpcomingRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.SavedViewRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.StoredSavedViewRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.voice.StoredVoiceModels
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.voice.VoiceModels
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.voice.VoiceTyping
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.watchModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.ListedEntries
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.RoomWorkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.RoomWorkSourceRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkSourceRepository
+import okio.Path
 import org.koin.core.module.Module
+import org.koin.core.scope.Scope
+import org.koin.dsl.bind
 import org.koin.dsl.module
 
 /**
@@ -119,12 +142,22 @@ import org.koin.dsl.module
 // (`testGraph`) each build one that is never closed, so a shared module handed one test's repositories to the next
 public val repositoryModule: Module get() = module {
     single<TranslationEngine> { ChatTranslationEngine(get(MediaHttpClient), get(LocalTranslationClient), get()) }
-    single { TranslationSender(get(), get(), get(), get(Clock)) }
-    single<TranslationProviders> { StoredTranslationProviders(get(), get(), get(), get(), get(Clock)) }
+    // why: a platform whose module has no translator is one that cannot translate on the device
+    single { DeviceTranslation(inject(), getOrNull(), get(BackgroundScope)) }
+    single { StoredDeviceLanguages(inject(), getOrNull(), get(), get(), get(BackgroundScope), get(IoDispatcher)) } bind DeviceLanguages::class
+    single<DeviceSpeed> { MeasuredDeviceSpeed(get(), get(), get(BackgroundScope)) }
+    single { TranslationSender(get(), get(), get(), get(), get(Clock)) }
+    single<TranslationProviders> { StoredTranslationProviders(get(), get(), get(), get(), get<StoredDeviceLanguages>().standing(), get(Clock)) }
     single<TranslationHistories> { StoredTranslationHistories(get(), get()) }
     single<TranslationUsage> { StoredTranslationUsage(get(), get(), get(Clock)) }
     single<AiAssistant> { StoredAiAssistant(get(), get()) }
-    single { MetadataTranslator(get(), get(), get(), get(), get(), get(BackgroundScope), get(Clock)) }
+    single<DeviceModels> { StoredDeviceModels(get(MediaHttpClient), get(), modelsFolder("translation-models"), get(BackgroundScope), get(IoDispatcher)) }
+    single<VoiceModels> { StoredVoiceModels(get(MediaHttpClient), get(), modelsFolder("voice-models"), get(BackgroundScope), get(IoDispatcher)) }
+    // why: a platform whose module has no recognizer, recorder or microphone is one without voice typing
+    single { VoiceTyping(get(), getOrNull(), getOrNull(), getOrNull(), get(), get(), get(BackgroundScope), get(IoDispatcher)) }
+    single { SavedTranslations(get(), get(Clock)) }
+    single { SubtitleTranslator(get(), get(), get(), get(), get(), get(Clock)) }
+    single { MetadataTranslator(get(), get(), get(), get(), get(), get(), get(), get(), get(BackgroundScope), get(Clock)) }
     single<HistoryRepository> {
         RoomHistoryRepository(
             db = get(),
@@ -227,7 +260,10 @@ public val repositoryModule: Module get() = module {
     single { FirstFetches(get(BackgroundScope)) }
     single<SeriesRepository> { RoomSeriesRepository(get(), get(Clock), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get()) }
     single<MediaLinkRepository> { RoomMediaLinkRepository(get(), get(Clock), get(), get(), get(), get(), get(), get(), get(DefaultDispatcher)) }
-    single<BackupRepository> { RoomBackupRepository(get(), get(Clock), get(), get(), get(), get(), get(DefaultDispatcher), get(), get(), get()) }
+    single<ToLinkRepository> { RoomToLinkRepository(get(), get(Clock), get(), get(), get(), get(DefaultDispatcher)) }
+    single<BackupRepository> { RoomBackupRepository(get(), get(Clock), get(), get(), get(), get(), get(DefaultDispatcher), get(), get(), get(), get(), get(), get()) }
+    single<TrackerLists> { AccountLists(get(), get(), get(DefaultDispatcher)) }
+    single<ForeignImports> { RoomForeignImports(get(), get(Clock), get(), get(), get(), get(DefaultDispatcher)) }
     single { RefreshState() }
     single {
         Refresh(
@@ -320,3 +356,33 @@ public val sharedLogicModules: List<Module> get() = listOf(
     downloadModule,
     playerModule,
 )
+
+/** The folder [name] of models, beside the books. */
+// why: never inside the books' folder, which prune() cleans, and not in the cache, which the system may empty
+private fun Scope.modelsFolder(name: String): Path = get<Path>(BooksDir).let { books -> (books.parent ?: books) / name }
+
+/** The player controller over the platform's `PlayerEngine`, on [AppScope]. */
+// why: a getter, so each graph gets its own module: Koin keeps a single's instance in the module's definition, and the test graphs
+// (`testGraph`) each build one that is never closed, so a shared module handed one test's instances to the next
+public val playerModule: Module get() = module {
+    single {
+        PlayerParts(
+            prefs = get(),
+            device = get(),
+            history = get(),
+            streams = get(),
+            queue = get(),
+            series = get(),
+            sourceRelay = get(),
+            tunnelControl = get(),
+            watchTogether = get(),
+            contentGate = get<ContentGatekeeper>().contentGate(),
+            subtitles = get(),
+            http = get(MediaHttpClient),
+            ioDispatcher = get(IoDispatcher),
+            cacheDir = get(CacheDir),
+            clock = get(Clock),
+        )
+    }
+    single { PlayerController(get(), get(), get(AppScope)) }
+}

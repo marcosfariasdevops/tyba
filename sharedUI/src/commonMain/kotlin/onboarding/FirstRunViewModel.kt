@@ -19,7 +19,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /** The ways in of the step that brings things in, in the order it offers them. */
-internal enum class Shortcut { PAIR, RESTORE, MIHON, PODCASTS }
+internal enum class Shortcut { PAIR, RESTORE, MIHON, TRACKERS, APPS, PODCASTS }
 
 /** What that step shows: the words of each [done] shortcut, and the [message] of the last file that brought nothing. */
 internal data class Brought(val done: Map<Shortcut, String> = emptyMap(), val message: String? = null)

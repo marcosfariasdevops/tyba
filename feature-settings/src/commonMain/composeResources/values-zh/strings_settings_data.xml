@@ -8,9 +8,14 @@
     <string name="data_choose_folder">选择文件夹</string>
     <string name="data_turn_off">关闭</string>
     <string name="data_last_backup">上次备份：%1$s</string>
-    <string name="data_import_result">已添加 %1$d，已关注 %2$d，分组 %3$d，已跳过 %4$d</string>
     <string name="data_unknown_type">未知文件类型</string>
     <string name="data_exported">已导出</string>
+    <string name="data_export_all">全部订阅</string>
+    <plurals name="data_exported_channels">
+        <item quantity="one">已导出 %1$d 个频道</item>
+        <item quantity="other">已导出 %1$d 个频道</item>
+    </plurals>
+    <string name="data_exported_left_out">%1$d 个未导出：此文件仅支持 YouTube 频道</string>
     <string name="data_backed_up">备份已保存</string>
     <string name="data_restored">备份已恢复</string>
     <string name="data_folder_set">文件夹已保存</string>

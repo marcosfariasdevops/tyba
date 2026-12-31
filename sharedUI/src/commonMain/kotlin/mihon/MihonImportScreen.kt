@@ -30,7 +30,6 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -50,6 +49,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.CategoryTarget
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.ForeignApp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.MihonImportResult
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.MihonPreview
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.MihonRepo
@@ -64,6 +64,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.AdaptiveDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionHeader
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SwitchRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.VoiceTextField
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.mihon_and_more
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.mihon_categories
@@ -74,6 +75,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.mihon_fetch_failed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.mihon_follow
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.mihon_follow_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.mihon_import_action
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.mihon_kotatsu_note
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.mihon_match_domain
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.mihon_match_name
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.mihon_match_none
@@ -91,7 +93,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.mihon_repo_key_changed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.mihon_repo_not_tyba
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.mihon_repos
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.mihon_repos_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.mihon_result_open
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.mihon_result_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.mihon_result_wait
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.mihon_skip
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.mihon_sources
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.mihon_summary
@@ -115,7 +119,7 @@ import org.koin.compose.viewmodel.koinViewModel
 private const val NOT_IMPORTED_SHOWN = 50
 
 /**
- * docs/backup.md: what a Mihon backup becomes, before anything is written, a destination of its own over the dialog: a dialog on a wide window and a
+ * docs/backup.md: what a backup of Mihon, Aniyomi or Kotatsu becomes, before anything is written, a destination of its own over the dialog: a dialog on a wide window and a
  * sheet on a compact one, with Import in its top bar.
  * [onDone] gets the result and how many of the backup's repositories were added.
  */
@@ -138,11 +142,11 @@ internal fun MihonImportScreen(
         Column {
             Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.sm, vertical = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onDismiss, enabled = !state.importing) { Icon(Icons.Default.Close, stringResource(CoreRes.string.common_close)) }
-                Text(stringResource(Res.string.mihon_title), Modifier.weight(1f).padding(horizontal = Spacing.sm), style = MaterialTheme.typography.titleLarge)
+                Text(stringResource(Res.string.mihon_title, preview.app.label), Modifier.weight(1f).padding(horizontal = Spacing.sm), style = MaterialTheme.typography.titleLarge)
                 Button(
                     { viewModel.import(onDone) },
                     Modifier.testTag("mihon-import"),
-                    enabled = !state.importing && (loaded?.importable ?: 0) > 0,
+                    enabled = !state.importing && loaded != null && preview.works > 0,
                 ) {
                     Icon(Icons.Default.FileDownload, null)
                     Spacer(Modifier.width(Spacing.sm))
@@ -192,7 +196,7 @@ private fun MihonBody(
                     )
                 }
             } else if (preview.repos.isEmpty()) {
-                Text(stringResource(Res.string.mihon_no_repos), Modifier.padding(horizontal = Spacing.lg), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(if (preview.app == ForeignApp.KOTATSU) Res.string.mihon_kotatsu_note else Res.string.mihon_no_repos), Modifier.padding(horizontal = Spacing.lg), color = MaterialTheme.colorScheme.onSurfaceVariant)
             } else {
                 OutlinedCard(Modifier.fillMaxWidth().padding(horizontal = Spacing.lg)) {
                     Column(Modifier.padding(Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
@@ -242,7 +246,7 @@ private fun MihonBody(
                 Modifier.testTag("mihon-category-${c.order}").semantics(mergeDescendants = true) {},
                 supportingContent = { Text(pluralStringResource(Res.plurals.mihon_works, c.works, c.works)) },
                 trailingContent = {
-                    Menu("mihon-category-${c.order}-menu", targetLabel(target), enabled) { close ->
+                    Menu("mihon-category-${c.order}-menu", targetLabel(target, c.type), enabled) { close ->
                         DropdownMenuItem({ Text(stringResource(Res.string.mihon_new_tag)) }, {
                             close()
                             newTagFor = c.order
@@ -254,7 +258,7 @@ private fun MihonBody(
                             })
                         }
                         TrackStatus.entries.forEach { st ->
-                            DropdownMenuItem({ Text(trackStatusLabel(st, ContentType.COMIC)) }, {
+                            DropdownMenuItem({ Text(trackStatusLabel(st, c.type)) }, {
                                 close()
                                 draft.categories[c.order] = CategoryTarget.Status(st)
                             }, Modifier.testTag("mihon-category-${c.order}-status-${st.name}"))
@@ -343,9 +347,9 @@ private fun matchLabel(pick: SourcePick?): String = stringResource(
 )
 
 @Composable
-private fun targetLabel(target: CategoryTarget): String = when (target) {
+private fun targetLabel(target: CategoryTarget, type: ContentType?): String = when (target) {
     is CategoryTarget.Tag -> stringResource(Res.string.mihon_target_tag, target.name)
-    is CategoryTarget.Status -> trackStatusLabel(target.status, ContentType.COMIC)
+    is CategoryTarget.Status -> trackStatusLabel(target.status, type)
     CategoryTarget.Skip -> stringResource(Res.string.mihon_skip)
 }
 
@@ -366,7 +370,7 @@ private fun NewTagDialog(initial: String, onDismiss: () -> Unit, onConfirm: (Str
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(Res.string.mihon_new_tag_title)) },
-        text = { OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth().testTag("mihon-new-tag"), singleLine = true) },
+        text = { VoiceTextField(name, { name = it }, Modifier.fillMaxWidth(), fieldModifier = Modifier.testTag("mihon-new-tag"), singleLine = true) },
         confirmButton = {
             TextButton({
                 onDismiss()
@@ -379,12 +383,13 @@ private fun NewTagDialog(initial: String, onDismiss: () -> Unit, onConfirm: (Str
 
 /** The works the import left out, with why. */
 @Composable
-internal fun MihonNotImportedDialog(result: MihonImportResult, onDismiss: () -> Unit) {
+internal fun MihonNotImportedDialog(result: MihonImportResult, onDismiss: () -> Unit, onOpenToLink: (() -> Unit)? = null) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(Res.string.mihon_result_title)) },
         text = {
             LazyColumn(Modifier.testTag("mihon-result-list")) {
+                item("wait") { Text(stringResource(Res.string.mihon_result_wait), Modifier.padding(bottom = Spacing.sm)) }
                 items(result.notImported.size) { i ->
                     val n = result.notImported[i]
                     ListItem(
@@ -400,6 +405,13 @@ internal fun MihonNotImportedDialog(result: MihonImportResult, onDismiss: () -> 
                 }
             }
         },
-        confirmButton = { TextButton(onDismiss) { Text(stringResource(Res.string.mihon_close)) } },
+        confirmButton = {
+            if (onOpenToLink == null) {
+                TextButton(onDismiss) { Text(stringResource(Res.string.mihon_close)) }
+            } else {
+                TextButton(onOpenToLink, Modifier.testTag("mihon-open-to-link")) { Text(stringResource(Res.string.mihon_result_open)) }
+            }
+        },
+        dismissButton = onOpenToLink?.let { { TextButton(onDismiss) { Text(stringResource(Res.string.mihon_close)) } } },
     )
 }

@@ -8,7 +8,7 @@
     <string name="trackers_failed">Sign-in did not finish. Try again.</string>
     <string name="trackers_disconnect_title">Disconnect %1$s?</string>
     <string name="trackers_disconnect_body">Tyba stops sending changes. Your list on the site stays as it is.</string>
-    <string name="trackers_privacy">Tyba only sends: the status, score, progress and dates of the works you link. It reads nothing back but your user name.</string>
+    <string name="trackers_privacy">Tyba sends the status, score, progress and dates of the works you link. It reads your lists only when you import them.</string>
     <string name="trackers_needs_id">Needs your own Client ID, made once</string>
     <string name="trackers_id_hint">%1$s · Change or remove</string>
     <string name="trackers_key_connect">Connect %1$s</string>

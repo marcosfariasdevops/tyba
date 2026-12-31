@@ -1,7 +1,15 @@
 <resources>
-    <string name="mihon_result">%1$d obras importadas, %2$d já na biblioteca; %3$d não importadas</string>
+    <string name="mihon_result">%1$d obras importadas, %2$d já na biblioteca; %3$d a vincular</string>
     <plurals name="mihon_result_repos">
         <item quantity="one">%1$d repositório adicionado</item>
         <item quantity="other">%1$d repositórios adicionados</item>
     </plurals>
+    <plurals name="mihon_exported">
+        <item quantity="one">%1$d quadrinho exportado</item>
+        <item quantity="other">%1$d quadrinhos exportados</item>
+    </plurals>
+    <string name="mihon_exported_not">Não exportados: %1$d</string>
+    <string name="mihon_not_exported_title">Quadrinhos não exportados</string>
+    <string name="mihon_not_exported_no_source">Nenhuma fonte do Mihon é conhecida para esta extensão. Importar um backup do Mihon que a usa diz ao Tyba qual é</string>
+    <string name="mihon_not_exported_no_link">Não tem link</string>
 </resources>

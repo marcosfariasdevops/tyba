@@ -421,11 +421,12 @@ internal fun ShelfRow(feed: FeedState, type: ContentType?, env: ShelfEnv, fallba
     val shown = feed.items.withoutHiddenSourced()
     // why: the shelf's width follows what its cards are, so a video shelf of series gets cover widths; the section type stands in until items arrive
     val shape = majorityCardShape(shown.map { it.item.cardShape }) ?: type?.let { cardShape(it) } ?: fallbackShape
-    val tellSeries = shown.tellSeries()
+    val tellKinds = shown.tellKinds()
     val gap = shelfGap()
-    val cardW = shelfCardWidth(shape, density.columns, env.width - margin * 2, gap, !LocalShell.current.window.atLeastMedium, shelfGrowth())
-    val colW = cardW + gap
-    val layout = remember(cardW) { GridLayout(FeedDensity(columns = 1), colW, fixedColumns = 1) }
+    val compactWindow = !LocalShell.current.window.atLeastMedium
+    val cardW = shelfCardWidth(shape, density.columns, env.width - margin * 2, gap, compactWindow, shelfGrowth())
+    // why: at a video's width a cover would tower over the row, so among videos it has the width of a shelf of covers
+    val coverW = if (shape == CardShape.LANDSCAPE) minOf(cardW, shelfCardWidth(CardShape.PORTRAIT, null, env.width - margin * 2, gap, compactWindow, shelfGrowth())) else cardW
     val fontScale = LocalDensity.current.fontScale
     // why: the skeletons are gone once the items arrive, so the row must not stay as tall as they were
     val tallest = remember(cardW, fontScale, shape, shown.isEmpty()) { IntArray(1) }
@@ -434,10 +435,13 @@ internal fun ShelfRow(feed: FeedState, type: ContentType?, env: ShelfEnv, fallba
         LazyRow(Modifier.keepTallest(tallest), rowState, contentPadding = PaddingValues(horizontal = (margin - gap / 2).coerceAtLeast(0.dp))) {
             if (feed.items.isEmpty() && feed.loading) {
                 val skeletonShape = type?.let { cardShape(it) } ?: fallbackShape
-                items(SKELETON_CARDS) { SkeletonCard(Modifier.width(colW), shape = skeletonShape, cell = shelfCell(cardW, skeletonShape, gap)) }
+                items(SKELETON_CARDS) { SkeletonCard(Modifier.width(cardW + gap), shape = skeletonShape, cell = shelfCell(cardW, skeletonShape, gap)) }
             } else {
                 items(shown, key = { "${it.key}/${it.item.id}" }) { sourced ->
-                    Box(Modifier.width(colW)) { SourcedEntry(sourced, layout, env, showSource = false, cell = shelfCell(cardW, sourced.item.cardShape, gap), seriesBadge = tellSeries) }
+                    val own = sourced.item.cardShape
+                    val w = if (own == CardShape.LANDSCAPE) cardW else coverW
+                    val layout = remember(w, gap) { GridLayout(FeedDensity(columns = 1), w + gap, fixedColumns = 1) }
+                    Box(Modifier.width(w + gap)) { SourcedEntry(sourced, layout, env, showSource = false, cell = shelfCell(w, own, gap), kindBadge = tellKinds) }
                 }
             }
         }
@@ -448,7 +452,7 @@ internal fun ShelfRow(feed: FeedState, type: ContentType?, env: ShelfEnv, fallba
 private const val SKELETON_CARDS = 8
 
 /** The place of a [shape] card [width] wide in a shelf's row, half a [gap] on each side of it. */
-private fun shelfCell(width: Dp, shape: CardShape, gap: Dp) = JustifiedCell(width, width / shape.aspect, gap / 2, 0f, 1f)
+internal fun shelfCell(width: Dp, shape: CardShape, gap: Dp) = JustifiedCell(width, width / shape.aspect, gap / 2, 0f, 1f)
 
 /** A shelf in list form: the first [LIST_SHELF_ROWS] rows of the Browse list layout, loading rows while the feed is empty. */
 @Composable
@@ -465,11 +469,11 @@ private fun ListShelf(feed: FeedState, type: ContentType?, env: ShelfEnv, densit
             }
         } else {
             val shown = feed.items.withoutHiddenSourced()
-            val tellSeries = shown.tellSeries()
+            val tellKinds = shown.tellKinds()
             shown.take(LIST_SHELF_ROWS * layout.columns).chunked(layout.columns).forEach { chunk ->
                 Row(Modifier.fillMaxWidth()) {
                     chunk.forEach { sourced ->
-                        Box(Modifier.weight(1f)) { SourcedEntry(sourced, layout, env, showSource = false, seriesBadge = tellSeries) }
+                        Box(Modifier.weight(1f)) { SourcedEntry(sourced, layout, env, showSource = false, kindBadge = tellKinds) }
                     }
                     repeat(layout.columns - chunk.size) { Spacer(Modifier.weight(1f)) }
                 }

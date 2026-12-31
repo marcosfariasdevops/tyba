@@ -3,6 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.book
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.BooksDir
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.CACHE_KEEP_MILLIS
 import okio.Path
 import okio.Source
 
@@ -40,7 +41,10 @@ public interface LocalBookRepository {
     /** Deletes the copy of [hash]; the tracked row and the history stay. */
     public suspend fun removeCopy(hash: String)
 
-    /** Deletes the copies whose work left the library, the import leftovers older than a day and the reading copies of an earlier run; touches nothing else in [BooksDir]. */
+    /**
+     * Deletes the copies whose work left the library, the import leftovers older than a day and the reading copies of an earlier run, touching
+     * nothing else in [BooksDir]; and the cached books of sources not opened for [CACHE_KEEP_MILLIS].
+     */
     public suspend fun prune()
 
     /** The stored copy of the local book [hash], whatever its format; the path an EPUB copy would have when there is none. */

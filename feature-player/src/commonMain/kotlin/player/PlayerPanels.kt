@@ -100,6 +100,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.PlayerRes
+import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_ai_source
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_audio
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_audio_is_original
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_chapters
@@ -174,11 +175,18 @@ class TrackLists(
     val subtitle: String?,
     val audio: String?,
     val onSubtitle: (String?) -> Unit,
+    /** Uses the subtitles that AI makes, from the language the person named where the source does not say it. */
+    val onAiSubtitles: (from: String?) -> Unit,
     val onAudio: (AudioChoice) -> Unit,
     /** Opens the machine-translation languages; null when the source offers none. */
     val onTranslate: (() -> Unit)?,
     val onLanguages: () -> Unit,
-)
+) {
+    private val byAi = c.ai?.selected == true
+
+    /** Whether the subtitle [track] of what plays is in use, or none is for null. */
+    fun uses(track: Track?): Boolean = !byAi && subtitle == track?.id
+}
 
 /** The look and the timing of the subtitles, and what changes them. */
 class SubtitleStyle(
@@ -376,6 +384,9 @@ private fun TranslateButton(onTranslate: (() -> Unit)?) {
 @Composable
 private fun LanguagesButton(onLanguages: () -> Unit) = FilledTonalButton(onLanguages, colors = ButtonDefaults.filledTonalButtonColors(MaterialTheme.colorScheme.surfaceContainerHighest, MaterialTheme.colorScheme.onSurface)) { Text(stringResource(PlayerRes.string.player_tracks_edit)) }
 
+/** The room of a language's flag before its name. */
+internal val FlagWidth = 27.dp
+
 /** One track of a list: its language's name after the flag, and a [note] where the source says more. */
 private class TrackRow(val language: String?, val title: String, val note: String?, val selected: Boolean, val pick: () -> Unit)
 
@@ -391,12 +402,15 @@ private fun AudioList(lists: TrackLists) {
 
 @Composable
 private fun SubtitleList(lists: TrackLists) {
-    TrackGroup(null, listOf(TrackRow(null, stringResource(CoreRes.string.common_off), null, lists.subtitle == null) { lists.onSubtitle(null) }), off = true)
+    TrackGroup(null, listOf(TrackRow(null, stringResource(CoreRes.string.common_off), null, lists.uses(null)) { lists.onSubtitle(null) }), off = true)
+    val ai = lists.c.ai
+    if (ai?.providerId != null) AiSubtitleRow(ai, lists.onAiSubtitles)
     val named = lists.c.subtitles.map { it to trackName(it.language, it.label) }
     val (yours, others) = named.partition { lists.c.reads(it.first.language) }
     val split = yours.isNotEmpty() && others.isNotEmpty()
     SubtitleSection(PlayerRes.string.player_tracks_yours.takeIf { split }, yours, lists)
     SubtitleSection(PlayerRes.string.player_tracks_other.takeIf { split }, others, lists)
+    if (ai != null) TranslateWithRow(ai)
 }
 
 /** One side of the subtitles, by language: a language with one track is a row, one with several is a group of its own that opens and closes. */
@@ -404,6 +418,7 @@ private fun SubtitleList(lists: TrackLists) {
 private fun SubtitleSection(label: StringResource?, tracks: List<Pair<Track, String>>, lists: TrackLists) {
     if (tracks.isEmpty()) return
     if (label != null) GroupLabel(stringResource(label))
+    val source = if (lists.c.ai?.providerId != null) stringResource(PlayerRes.string.player_ai_source) else null
     // why: rows of one track each that follow one another share a segmented list, as Material draws an expandable item as its own
     val runs = mutableListOf<MutableList<List<Pair<Track, String>>>>()
     tracks.groupBy { it.second }.values.forEach { language ->
@@ -416,7 +431,7 @@ private fun SubtitleSection(label: StringResource?, tracks: List<Pair<Track, Str
                 TrackSegments(
                     run.map { (only) ->
                         val (track, name) = only
-                        TrackRow(track.language, name, track.label?.takeIf { it != name }, track.id == lists.subtitle) { lists.onSubtitle(track.id) }
+                        TrackRow(track.language, name, track.label?.takeIf { it != name } ?: source, lists.uses(track)) { lists.onSubtitle(track.id) }
                     },
                 )
             } else {
@@ -441,7 +456,7 @@ private fun SubtitleGroup(tracks: List<Track>, name: String, lists: TrackLists) 
             tracks.count { it.label == label } > 1 -> "$label ${i + 1}"
             else -> label
         }
-        TrackRow(null, title, null, track.id == lists.subtitle) { lists.onSubtitle(track.id) }
+        TrackRow(null, title, null, lists.uses(track)) { lists.onSubtitle(track.id) }
     }
     val count = pluralStringResource(PlayerRes.plurals.player_subtitle_count, tracks.size, tracks.size)
     val inUse = rows.firstOrNull { it.selected }?.takeIf { !expanded }
@@ -453,7 +468,7 @@ private fun SubtitleGroup(tracks: List<Track>, name: String, lists: TrackLists) 
             onClick = { expanded = !expanded },
             shapes = rowShapes(0, shown),
             modifier = Modifier.fillMaxWidth().semantics { stateDescription = state },
-            leadingContent = { Box(Modifier.width(27.dp), Alignment.Center) { LanguageFlag(language, height = 18.dp) } },
+            leadingContent = { Box(Modifier.width(FlagWidth), Alignment.Center) { LanguageFlag(language, height = 18.dp) } },
             trailingContent = { Icon(if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore, null) },
             supportingContent = { Text(note) },
             colors = rowColors(highlighted = inUse != null),
@@ -465,7 +480,7 @@ private fun SubtitleGroup(tracks: List<Track>, name: String, lists: TrackLists) 
         ) {
             Column(Modifier.selectableGroup(), Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
                 // why: an empty leading slot keeps a track's name under its language's
-                rows.forEachIndexed { i, row -> TrackItem(row, rowShapes(i + 1, rows.size + 1)) { Spacer(Modifier.width(27.dp)) } }
+                rows.forEachIndexed { i, row -> TrackItem(row, rowShapes(i + 1, rows.size + 1)) { Spacer(Modifier.width(FlagWidth)) } }
             }
         }
     }
@@ -497,7 +512,7 @@ private fun TrackSegments(rows: List<TrackRow>, off: Boolean = false) {
     Column(Modifier.selectableGroup(), Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
         rows.forEachIndexed { i, row ->
             TrackItem(row, rowShapes(i, rows.size)) {
-                Box(Modifier.width(27.dp), Alignment.Center) { if (off) Icon(Icons.Default.SubtitlesOff, null) else LanguageFlag(row.language, height = 18.dp) }
+                Box(Modifier.width(FlagWidth), Alignment.Center) { if (off) Icon(Icons.Default.SubtitlesOff, null) else LanguageFlag(row.language, height = 18.dp) }
             }
         }
     }
@@ -520,7 +535,7 @@ private fun TrackItem(row: TrackRow, shapes: ListItemShapes, leading: @Composabl
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun rowColors(highlighted: Boolean = false) = if (highlighted) {
+internal fun rowColors(highlighted: Boolean = false) = if (highlighted) {
     val on = MaterialTheme.colorScheme.onSecondaryContainer
     ListItemDefaults.segmentedColors(containerColor = MaterialTheme.colorScheme.secondaryContainer, contentColor = on, supportingContentColor = on, trailingContentColor = on)
 } else {
@@ -530,7 +545,7 @@ private fun rowColors(highlighted: Boolean = false) = if (highlighted) {
 // why: Material gives a list of one its small corners, as if it had neighbours
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun rowShapes(index: Int, count: Int) = if (count == 1) ListItemDefaults.shapes(shape = MaterialTheme.shapes.large) else ListItemDefaults.segmentedShapes(index, count)
+internal fun rowShapes(index: Int, count: Int) = if (count == 1) ListItemDefaults.shapes(shape = MaterialTheme.shapes.large) else ListItemDefaults.segmentedShapes(index, count)
 
 /** Material's segmented row leaves 4dp less after its icon than the plain one the switches use. */
 private val LEAD = Modifier.padding(end = 4.dp)

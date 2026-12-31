@@ -34,6 +34,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncReachablePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncService
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.syncShouldRun
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.titles.TitlesReload
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tolink.ToLinkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentPlayback
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerPush
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
@@ -93,6 +94,7 @@ public class AppStartup internal constructor(
     private val titles: TitlesReload,
     private val torrents: TorrentPlayback,
     private val extensionUsage: ExtensionUsageRepository,
+    private val toLink: ToLinkRepository,
 ) {
     private val started = AtomicBoolean(false)
     private val channel = Channel<StartupNotice>(Channel.UNLIMITED)
@@ -145,6 +147,7 @@ public class AppStartup internal constructor(
             feed.fetchMissingAvatarsLater()
             launch { playlists.runPlaylistSync() }
             launch { trackerPush.run() }
+            launch { toLink.run() }
             launch {
                 while (true) {
                     attempt { backup.autoBackupIfDue(backupFolder) }
@@ -223,6 +226,7 @@ public val startupModule: Module get() = module {
             titles = get(),
             torrents = get(),
             extensionUsage = get(),
+            toLink = get(),
         )
     }
 }

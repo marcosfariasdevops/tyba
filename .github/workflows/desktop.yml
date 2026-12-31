@@ -31,6 +31,7 @@ on:
     # the nightly run builds the rest (#1549). The AppImages take the Flatpak's launcher, icon, desktop file and metainfo, not its manifest
     paths:
       - 'desktopApp/build.gradle.kts'
+      - 'desktop-webview/build.gradle.kts'
       - 'desktopApp/proguard-rules.pro'
       - 'packaging/**'
       - 'build-logic/**'
@@ -46,6 +47,11 @@ on:
       - 'scripts/package/libmpv.sh'
       - 'scripts/package/metainfo.sh'
       - 'scripts/package/msi-smoke.sh'
+      - 'scripts/package/device-library.sh'
+      - 'scripts/package/SpeechSmoke.java'
+      - 'scripts/package/TranslationSmoke.java'
+      - 'sharedLogic/speech/**'
+      - 'sharedLogic/translation/**'
       - '.github/workflows/desktop.yml'
       - '!packaging/flatpak/*.yml'
       - '!build-logic/convention/src/test/**'
@@ -55,6 +61,7 @@ on:
     # why: the same list as pull_request
     paths:
       - 'desktopApp/build.gradle.kts'
+      - 'desktop-webview/build.gradle.kts'
       - 'desktopApp/proguard-rules.pro'
       - 'packaging/**'
       - 'build-logic/**'
@@ -70,6 +77,11 @@ on:
       - 'scripts/package/libmpv.sh'
       - 'scripts/package/metainfo.sh'
       - 'scripts/package/msi-smoke.sh'
+      - 'scripts/package/device-library.sh'
+      - 'scripts/package/SpeechSmoke.java'
+      - 'scripts/package/TranslationSmoke.java'
+      - 'sharedLogic/speech/**'
+      - 'sharedLogic/translation/**'
       - '.github/workflows/desktop.yml'
       - '!packaging/flatpak/*.yml'
       - '!build-logic/convention/src/test/**'
@@ -210,6 +222,13 @@ jobs:
             hdiutil attach -quiet -nobrowse -readonly -mountpoint "$RUNNER_TEMP/package" dist/*.dmg
             java scripts/package/WebViewSmoke.java "$RUNNER_TEMP/package/Tyba.app"
           fi
+      # why: ADR 0031 and ADR 0032, the app only says that translation or dictation is unavailable when the library is missing or does not load, so
+      # no other step would show it
+      - name: device-libraries-smoke
+        run: |
+          package=$RUNNER_TEMP/package
+          [ "$RUNNER_OS" = Linux ] && package=desktopApp/build/compose/binaries/main-release/app
+          for library in translation speech; do sh scripts/package/device-library.sh "$library" check "$package"; done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: desktop-${{ matrix.target }}

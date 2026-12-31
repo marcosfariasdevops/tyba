@@ -1,0 +1,14 @@
+<resources>
+    <string name="ai_device">此设备</string>
+    <string name="ai_device_failed">此设备无法翻译该文本</string>
+    <string name="ai_device_not_here">此设备没有该语言</string>
+    <string name="ai_device_download_title">下载 %1$s？</string>
+    <string name="ai_device_download_text">从%1$s翻译为%2$s需要下载一次。</string>
+    <string name="ai_device_download_more">每增加一种语言需要 %1$s。</string>
+    <string name="ai_device_download_metered">当前为按流量计费的网络。</string>
+    <string name="ai_device_which">这是什么语言？</string>
+    <string name="ai_device_which_text">来源没有说明，此设备也无法自行判断。</string>
+    <string name="ai_device_downloaded">已下载</string>
+    <string name="ai_device_to_download">需下载 %1$s</string>
+    <string name="ai_device_other">其他语言</string>
+</resources>

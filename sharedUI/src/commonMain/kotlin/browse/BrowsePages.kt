@@ -195,12 +195,12 @@ internal fun BrowseResultsScreen(session: BrowseViewModel, route: BrowseResultsR
                     val shown = list.withoutHiddenSourced()
                     FilteredResults(shown, listOf(route.source), env.names, session.resultsFilters, width) { results, mainWidth ->
                         val mainLayout = gridLayout(env.density, mainWidth)
-                        val tellSeries = results.rows.tellSeries()
+                        val tellKinds = results.rows.tellKinds()
                         MediaGrid(mainLayout, grid) {
                             if (results.narrowed) {
                                 item(key = "head", span = { GridItemSpan(maxLineSpan) }, contentType = "head") { LoadedCount(results, Modifier.padding(start = mainLayout.inset, top = Spacing.sm)) }
                             }
-                            sourcedItems(results.rows, mainLayout, env, showSource = false, seriesBadge = tellSeries)
+                            sourcedItems(results.rows, mainLayout, env, showSource = false, kindBadge = tellKinds)
                             if (results.narrowed) {
                                 if (more) narrowedTail(end, search::loadMore)
                             } else {

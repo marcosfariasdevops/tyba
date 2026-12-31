@@ -42,12 +42,12 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.ai_text_done
 import kotlinx.coroutines.flow.flowOf
 import org.jetbrains.compose.resources.stringResource
 
-/** What translates titles and descriptions (docs/library.md); null while AI is off or has no provider, and then nothing here does any work. */
+/** What translates titles, descriptions and comments (docs/library.md); null while AI is off or has no provider, and then nothing here does any work. */
 val LocalMetadataTranslator = staticCompositionLocalOf<MetadataTranslator?> { null }
 
-/** What the page of a work says of the titles in its list: all [original], or [asked] for by the person who translated the work's own. */
+/** What the page of a work says of the titles in its list: all [original], or [asked] for by the person who translated the work's own, [from] the language they named where the source does not. */
 @Immutable
-data class PageTitles(val original: Boolean = false, val asked: Boolean = false)
+data class PageTitles(val original: Boolean = false, val asked: Boolean = false, val from: String? = null)
 
 /** The [PageTitles] of the page that a list is on. */
 val LocalPageTitles = compositionLocalOf { PageTitles() }
@@ -56,7 +56,7 @@ val LocalPageTitles = compositionLocalOf { PageTitles() }
 @Immutable
 data class CardText(val title: String, val translated: Boolean = false)
 
-/** One title or description of a page as its menu needs it: how its translation stands, the [title] and [sourceName] its work goes by, and the [work] as history keeps it. */
+/** One title, description or comment of a page as its controls need it: how its translation stands, the [title] and [sourceName] its work goes by, and the [work] as history keeps it. */
 @Immutable
 class AiField(val key: FieldKey, val state: FieldTranslation, val title: String, val sourceName: String, val work: WorkInfo? = null) {
     val shown: String? get() = state.shown
@@ -67,18 +67,18 @@ internal fun titleKey(item: PlayItem): FieldKey = FieldKey(item.source, item.ite
 
 /** How the translation of [key] stands while [read] gives its text; null while there is none to make, or nothing to read. */
 @Composable
-private fun rememberTranslation(key: FieldKey?, text: Any?, asked: Boolean, read: suspend (MetadataTranslator) -> FieldText?): FieldTranslation? {
+private fun rememberTranslation(key: FieldKey?, text: Any?, asked: Boolean, from: String? = null, read: suspend (MetadataTranslator) -> FieldText?): FieldTranslation? {
     val translator = LocalMetadataTranslator.current
     if (translator == null || key == null) return null
     val state by remember(translator, key) { translator.state(key) }.collectAsStateWithLifecycle(remember(translator, key) { translator.stateNow(key) })
     val current by rememberUpdatedState(read)
-    LaunchedEffect(translator, key, text, asked) { translator.watch(key, asked) { current(translator) } }
+    LaunchedEffect(translator, key, text, asked, from) { translator.watch(key, asked, from) { current(translator) } }
     return state
 }
 
 /** The [text] of a page's field, whose language the page knows; null while nothing can be translated. */
 @Composable
-private fun rememberAiField(key: FieldKey?, text: FieldText?, sourceName: String): AiField? {
+fun rememberAiField(key: FieldKey?, text: FieldText?, sourceName: String): AiField? {
     val state = rememberTranslation(key.takeIf { text != null }, text, asked = false) { text }
     return if (key == null || text == null || state == null) null else AiField(key, state, text.title, sourceName, text.work)
 }
@@ -163,7 +163,7 @@ fun rememberPlayingNames(n: NowPlaying): PlayItem {
 @Composable
 private fun rememberShownTitle(key: FieldKey?, title: String, work: WorkInfo?, language: String? = null): String? {
     val page = LocalPageTitles.current
-    val state = rememberTranslation(key, title to language, page.asked) {
+    val state = rememberTranslation(key, title to language, page.asked, page.from) {
         if (key == null) null else it.cardText(key, title, work).let { text -> if (text.language == null) text.copy(language = language) else text }
     }
     // why: the state still holds the text before for a moment when a list gives an item another title

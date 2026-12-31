@@ -22,7 +22,6 @@ class MihonImportDraftTest {
         val d = draft()
         assertEquals(mapOf(1L to CategoryTarget.Tag("Reading"), 2L to CategoryTarget.Tag("Favourites"), 3L to CategoryTarget.Tag("Later")), d.categories.toMap())
         assertEquals(true, d.follow)
-        assertEquals(0, d.importable)
     }
 
     @Test fun aPickIsKeptWhenTheMatchesComeIn() {
@@ -46,14 +45,12 @@ class MihonImportDraftTest {
         assertEquals(null, d.picks[1001L])
     }
 
-    @Test fun worksOfSourcesWithoutAPickAreNotImported() {
+    @Test fun worksOfSourcesWithoutAPickAreNamed() {
         val d = draft()
         d.matched(mapOf(1001L to SourcePick("x", SourceMatch.NAME), 2002L to SourcePick("x", SourceMatch.NAME), 3003L to SourcePick("x", SourceMatch.NAME)), null)
-        assertEquals(3, d.importable)
         d.pick(3003, null)
         assertEquals(listOf("Gamma"), d.notImported.map { it.second })
         assertEquals("Gone Site", d.notImported.single().first.name)
-        assertEquals(2, d.importable)
     }
 
     @Test fun theMappingCarriesHostsPicksAndCategories() {

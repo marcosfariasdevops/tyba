@@ -100,6 +100,7 @@ import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -375,11 +376,14 @@ private fun QueueSheet(sheet: SheetState, n: NowPlaying, queue: PlayerQueue, fra
     }
     BoxWithConstraints(modifier) {
         val full = maxHeight * SHEET_FRACTION
-        val peek = if (maxHeight < SHORT) PEEK_SHORT else PEEK
+        // why: what plays next grows with the font, and so does the peek that shows it
+        val grown = LocalDensity.current.fontScale.coerceIn(1f, 1.5f)
+        val brief = maxHeight < SHORT
+        val peek = if (brief) PEEK_SHORT * grown else PEEK * grown
         BottomSheetScaffold(
             sheetContent = {
                 Column(Modifier.focusRequester(focus).focusTarget().height((full - SHEET_HANDLE).coerceAtLeast(0.dp)).testTag("audio-sheet")) {
-                    if (open) panel(Modifier.fillMaxSize()) else NextUp(n, queue, short = peek < PEEK) { scope.launch { sheet.expand() } }
+                    if (open) panel(Modifier.fillMaxSize()) else NextUp(n, queue, short = brief) { scope.launch { sheet.expand() } }
                 }
             },
             scaffoldState = rememberBottomSheetScaffoldState(sheet),
@@ -442,7 +446,8 @@ private fun NextUp(n: NowPlaying, queue: PlayerQueue, short: Boolean, onOpen: ()
                 next?.title ?: stringResource(CoreRes.string.queue_empty),
                 Modifier.padding(top = if (short) 0.dp else Spacing.sm),
                 style = if (next == null) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Medium),
-                maxLines = 1,
+                // why: the empty queue's line is a sentence, which a phone does not hold in one
+                maxLines = if (next == null && !short) 2 else 1,
                 overflow = TextOverflow.Ellipsis,
             )
         }

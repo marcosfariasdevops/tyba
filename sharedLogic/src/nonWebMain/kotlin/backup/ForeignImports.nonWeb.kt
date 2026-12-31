@@ -1,0 +1,269 @@
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.backup
+
+import androidx.room.immediateTransaction
+import androidx.room.useWriterConnection
+import io.gitlab.marcosfariasdev.tyba.extensionapi.UrlKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.SAVEPOINT_ROWS
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.BuiltinPlaylist
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ItemKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Playlist
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.newRowId
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.remotePlaylistId
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.LinkClaim
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceCalls
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.Progress
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlaylistEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toQueueEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.PlaylistRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.ImportResult
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.SubscriptionRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tolink.NewWaiting
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tolink.placeWorks
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tolink.waitingId
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
+
+/** [ForeignImports] over the tables, with the subscriptions and built-in playlists from their own repositories. Koin builds it in `repositoryModule`. */
+internal class RoomForeignImports(
+    private val db: TybaDatabase,
+    /** [Clock][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock]. */
+    private val clock: () -> Long,
+    sourceCalls: SourceCalls,
+    private val playlists: PlaylistRepository,
+    private val subscriptions: SubscriptionRepository,
+    /** [DefaultDispatcher][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DefaultDispatcher]. */
+    private val defaultDispatcher: CoroutineDispatcher,
+) : ForeignImports {
+    private val mapper = LinkMapper(db.extensions(), sourceCalls)
+
+    // why: user-triggered; a file is untrusted, so whatever reading it throws is a refusal the user is told
+    override suspend fun open(name: String, bytes: ByteArray): OpenedImport = runCatchingExceptions {
+        withContext(defaultDispatcher) {
+            if (isEncryptedBackup(bytes) || looksLikeTybaBackup(bytes)) return@withContext OpenedImport.OwnBackup
+            readWorksBackup(name, bytes)?.let { return@withContext OpenedImport.Mihon(MihonPreview(it)) }
+            readForeignFile(name, bytes)?.let { (app, library) -> OpenedImport.Ready(ForeignPreview(app, library, mapper.unservedHosts(library.links(ForeignKind.entries.toSet())))) } ?: OpenedImport.Unknown
+        }
+    }.getOrElse { e -> OpenedImport.Rejected(e.errorText()) }
+
+    override suspend fun apply(preview: ForeignPreview, kinds: Set<ForeignKind>): ForeignReport = withContext(defaultDispatcher) {
+        val library = preview.library
+        val picked = preview.counts.keys intersect kinds
+        val links = mapper.map(library.links(picked))
+        val skipped = (picked - WORK_KINDS).flatMapTo(mutableListOf<SkippedImport>()) { kind ->
+            library.entries(kind).filter { links.claim(it.link, it.targets) == null }.map { SkippedImport(kind, it.title, it.link.url, links.reason(it.link)) }
+        }
+        val caller = currentCoroutineContext()
+        val merge = ForeignMerge(db, links, clock())
+        if (ForeignKind.PLAYLISTS in picked) playlists.ensureBuiltins()
+        // why: one transaction, so a cancelled or failed import leaves no half of a playlist or a history behind
+        if (picked.any { it != ForeignKind.SUBSCRIPTIONS }) {
+            db.useWriterConnection { tx ->
+                tx.immediateTransaction {
+                    if (ForeignKind.PLAYLISTS in picked) {
+                        skipped += merge.playlists(library.playlists, preview.app.label)
+                        merge.bookmarks(library.bookmarks)
+                    }
+                    if (ForeignKind.QUEUE in picked) merge.queue(library.queue)
+                    for (kind in picked intersect WORK_KINDS) merge.works(kind, library.works(kind), preview.app.label)
+                    merge.history(library, watches = ForeignKind.HISTORY in picked, progress = ForeignKind.PROGRESS in picked)
+                    // why: Room would commit what a cancelled caller no longer waits for
+                    caller.ensureActive()
+                }
+            }
+        }
+        // why: after it, since the follows start a refresh of the feed
+        val followed = if (ForeignKind.SUBSCRIPTIONS in picked) subscribe(library, links, merge) else null
+        val left = skipped.groupingBy { it.kind }.eachCount()
+        ForeignReport(
+            counts = picked.associateWith { kind -> (merge.counts[kind] ?: KindCount()).copy(skipped = left[kind] ?: 0) },
+            playlists = merge.playlistsTouched,
+            groups = followed?.groups ?: 0,
+            skipped = skipped,
+            unreadable = preview.unreadable,
+        )
+    }
+
+    private suspend fun subscribe(library: ForeignLibrary, links: MappedLinks, merge: ForeignMerge): ImportResult {
+        fun claimOf(link: ForeignLink) = links.claim(link, ForeignKind.SUBSCRIPTIONS.targets)
+        val subs = library.subscriptions.mapNotNull { c ->
+            claimOf(c.link)?.let { claim ->
+                val id = claim.target.id
+                val kind = if (claim.target.kind == UrlKind.SERIES) SubscriptionKind.SERIES else SubscriptionKind.CHANNEL
+                Subscription(claim.source, id, c.name.ifBlank { id }, url = c.page, avatar = c.avatar, kind = kind)
+            }
+        }
+        val groups = library.groups.map { g -> g.name to g.members.mapNotNull { m -> claimOf(m)?.let { SubKey(it.source, it.target.id) } } }
+        return subscriptions.importAll(subs, groups).also { merge.counts[ForeignKind.SUBSCRIPTIONS] = KindCount(it.added, subs.size - it.added) }
+    }
+}
+
+/** The writes of one import, inside the caller's transaction, and their [counts]. */
+private class ForeignMerge(private val db: TybaDatabase, private val links: MappedLinks, private val now: Long) {
+    val counts: MutableMap<ForeignKind, KindCount> = mutableMapOf()
+    var playlistsTouched: Int = 0
+        private set
+
+    private fun itemOf(item: ForeignItem): PlayItem? = links.claim(item.link, setOf(UrlKind.ITEM))?.let { claim ->
+        PlayItem(
+            claim.source, claim.target.id, item.type, item.title.ifBlank { item.link.url }, item.link.url,
+            creatorId = item.creator?.let { creatorOf(it, claim) }, creatorName = item.creator?.name, thumbnail = item.thumbnail, durationSeconds = item.durationSeconds,
+        )
+    }
+
+    // why: a channel of another source than the item's could not be opened from it
+    private fun creatorOf(channel: ForeignChannel, item: LinkClaim): String? = links.claim(channel.link, setOf(UrlKind.CREATOR))?.takeIf { it.source == item.source }?.target?.id
+
+    /** Adds to each list the items it lacks, at its end; a list the app does not have is made, unless nothing of it could be placed. Returns what stayed out. */
+    suspend fun playlists(lists: List<ForeignPlaylist>, unnamed: String): List<SkippedImport> {
+        val own = db.playlists().list()
+        val builtins = own.filter { it.builtin != null }.associate { it.builtin to it.id }
+        // why: a synced playlist is read-only and a smart one fills from its rules; of two with one name the older gets the items
+        val named = own.filter { it.builtin == null && !it.synced && !it.smart }.asReversed().associateTo(mutableMapOf()) { listKey(it.name) to it.id }
+        val kept = mutableListOf<SkippedImport>()
+        var imported = 0
+        var merged = 0
+        lists.forEachIndexed { i, list ->
+            val placed = list.items.mapNotNull { listed -> itemOf(listed.item)?.let { it to listed.addedAtMillis } }
+            if (placed.isEmpty()) return@forEachIndexed
+            val opposite = list.builtin?.opposite?.let { builtins[it] }?.let { among(it, placed.map { (item, _) -> item }) }.orEmpty()
+            val (blocked, wanted) = placed.partition { (item, _) -> item.key in opposite }
+            blocked.mapTo(kept) { (item, _) -> SkippedImport(ForeignKind.PLAYLISTS, item.title, item.url, SkipReason.KEPT_HERE) }
+            if (wanted.isEmpty()) return@forEachIndexed
+            val name = list.name.trim().ifEmpty { unnamed }
+            // why: one millisecond apart, so the lists stay in the order of the file
+            val id = list.builtin?.let { builtins[it] } ?: named.getOrPut(listKey(name)) { db.playlists().insert(Playlist(name = name, createdAtMillis = now + i)) }
+            val here = among(id, wanted.map { (item, _) -> item })
+            val fresh = wanted.filter { (item, _) -> item.key !in here }.distinctBy { (item, _) -> item.key }
+            val start = (db.playlists().maxPosition(id) ?: -1) + 1
+            fresh.mapIndexed { at, (item, addedAt) -> item.toPlaylistEntry(id, start + at, addedAt ?: now) }.chunked(SAVEPOINT_ROWS).forEach { db.playlists().insertEntries(it) }
+            imported += fresh.size
+            merged += wanted.size - fresh.size
+            if (fresh.isNotEmpty()) playlistsTouched++
+        }
+        counts[ForeignKind.PLAYLISTS] = KindCount(imported, merged)
+        return kept
+    }
+
+    /** Saves each playlist the user does not have as one that follows its source; the next round of [PlaylistRepository.runPlaylistSync] loads its items. */
+    suspend fun bookmarks(bookmarks: List<ForeignBookmark>) {
+        val placed = bookmarks.mapNotNull { b -> links.claim(b.link, BOOKMARK_TARGETS)?.let { b.name to it } }
+        var imported = 0
+        for ((name, claim) in placed) {
+            val id = claim.target.id
+            if (db.playlists().byRemote(claim.source, id) != null) continue
+            db.playlists().insert(Playlist(id = remotePlaylistId(claim.source, id), name = name, createdAtMillis = now, remoteSource = claim.source, remoteId = id))
+            imported++
+        }
+        playlistsTouched += imported
+        val items = counts[ForeignKind.PLAYLISTS] ?: KindCount()
+        counts[ForeignKind.PLAYLISTS] = KindCount(items.imported + imported, items.merged + placed.size - imported)
+    }
+
+    /** Puts the [items] the queue lacks at its end; what plays now stays. */
+    suspend fun queue(items: List<ForeignItem>) {
+        val placed = items.mapNotNull { itemOf(it) }
+        val here = db.queue().keys().toSet()
+        val fresh = placed.filter { it.key !in here }.distinctBy { it.key }
+        val start = (db.queue().maxPosition() ?: -1) + 1
+        fresh.forEachIndexed { i, item -> db.queue().insert(item.toQueueEntry(start + i).copy(id = newRowId())) }
+        counts[ForeignKind.QUEUE] = KindCount(fresh.size, placed.size - fresh.size)
+    }
+
+    /** Fills in the saved works that have an id of one of [works], and puts the others on the list of works without a source. */
+    suspend fun works(kind: ForeignKind, works: List<ForeignWork>, app: String) {
+        val added = placeWorks(db, works.map { w -> NewWaiting(waitingId(app, kind.name, w.ref), app, w.work.type, w.work.ids, w.link) { w.work } }, now).added
+        counts[kind] = KindCount(merged = works.size - added, toLink = added)
+    }
+
+    private suspend fun among(playlistId: Long, items: List<PlayItem>): Set<ItemKey> = items.groupBy({ it.source }, { it.itemId }).flatMap { (source, ids) ->
+        ids.distinct().chunked(SAVEPOINT_ROWS).flatMap { db.playlists().among(playlistId, source, it) }
+    }.toSet()
+
+    /** Joins the [watches] and the [progress] of [library] into the history, one row an item, as [withProgress] and [withWatch] say. */
+    suspend fun history(library: ForeignLibrary, watches: Boolean, progress: Boolean) {
+        val places = if (progress) library.progress.mapNotNull { p -> itemOf(p.item)?.let { it to p } } else emptyList()
+        val opened = if (watches) library.history.mapNotNull { w -> itemOf(w.item)?.let { it to w.atMillis } } else emptyList()
+        val keys = places.map { (item, _) -> item.key } + opened.map { (item, _) -> item.key }
+        val before = keys.groupBy({ it.source }, { it.itemId }).flatMap { (source, ids) ->
+            ids.distinct().chunked(SAVEPOINT_ROWS).flatMap { db.history().among(source, it) }
+        }.associateBy { ItemKey(it.source, it.itemId) }
+        val rows = LinkedHashMap(before)
+        val lastOpened = library.history.associate { it.item.link.identity to it.atMillis }
+        // why: the places first, since a place counts by its time against the row that was here, which a watch would move
+        for ((item, p) in places) rows[item.key] = withProgress(rows[item.key], item, p, p.atMillis ?: lastOpened[p.item.link.identity], now)
+        for ((item, at) in opened) if (at != null) rows[item.key] = withWatch(rows[item.key], item, at)
+        // why: without a time there is only the order of the file, so what is new here takes it and what was here keeps its time
+        opened.filter { (item, at) -> at == null && item.key !in before }.distinctBy { (item, _) -> item.key }
+            .forEachIndexed { i, (item, _) -> rows[item.key] = (rows[item.key] ?: item.openedAt(now)).copy(lastWatchedAtMillis = now - i) }
+        // why: a place with neither a time nor an order says nothing about when, so it must not come before what does, here or in the file
+        val placed = opened.mapTo(HashSet()) { (item, _) -> item.key }
+        val undated = places.filter { (item, p) -> p.atMillis == null && lastOpened[p.item.link.identity] == null && item.key !in before && item.key !in placed }.map { (item, _) -> item.key }.distinct()
+        if (undated.isNotEmpty()) {
+            val oldest = minOf(db.history().oldest() ?: now, (rows - undated.toSet()).values.minOfOrNull { it.lastWatchedAtMillis } ?: now)
+            undated.forEachIndexed { i, key -> rows[key] = rows.getValue(key).copy(lastWatchedAtMillis = (oldest - 1 - i).coerceAtLeast(0)) }
+        }
+        rows.filter { (key, row) -> row != before[key] }.values.chunked(SAVEPOINT_ROWS).forEach { db.history().insertAll(it) }
+        if (progress) counts[ForeignKind.PROGRESS] = tally(places.map { (item, _) -> item.key }) { before[it]?.hasPlace == true }
+        if (watches) counts[ForeignKind.HISTORY] = tally(opened.map { (item, _) -> item.key }) { it in before }
+    }
+
+    private fun tally(keys: List<ItemKey>, here: (ItemKey) -> Boolean): KindCount = keys.distinct().count { !here(it) }.let { KindCount(it, keys.size - it) }
+}
+
+private val PlayItem.key: ItemKey get() = ItemKey(source, itemId)
+
+private fun listKey(name: String): String = name.trim().lowercase()
+
+private val BuiltinPlaylist.opposite: BuiltinPlaylist?
+    get() = when (this) {
+        BuiltinPlaylist.LIKED -> BuiltinPlaylist.DISLIKED
+        BuiltinPlaylist.DISLIKED -> BuiltinPlaylist.LIKED
+        BuiltinPlaylist.WATCH_LATER -> null
+    }
+
+/** Whether the row says more than that the item was opened. */
+private val HistoryEntry.hasPlace: Boolean get() = finished || positionMillis > 0 || partId != null
+
+// why: no device, so an import does not read as what this one played last (docs/sync.md)
+private fun PlayItem.openedAt(atMillis: Long): HistoryEntry = HistoryEntry(
+    source, itemId, type, title, url, creatorId, creatorName, thumbnail,
+    durationMillis = durationSeconds?.let { it * 1000 }, lastWatchedAtMillis = atMillis,
+)
+
+/**
+ * [local], the row of [item] here if any, with the place [place] has for it: a place from a later time than the row's wins, and one from an
+ * earlier or unknown time ([atMillis] null) only fills a row that has none. A place at the start says nothing, so it never replaces one. An
+ * item watched in parts keeps its row.
+ */
+internal fun withProgress(local: HistoryEntry?, item: PlayItem, place: ForeignProgress, atMillis: Long?, now: Long): HistoryEntry {
+    val row = local ?: item.openedAt(atMillis ?: now)
+    val later = atMillis != null && atMillis > row.lastWatchedAtMillis
+    val duration = place.durationMillis ?: row.durationMillis
+    val finished = place.finished ?: Progress.reached(row.type, place.positionMillis, duration)
+    if (row.partId != null || (row.hasPlace && (!later || (place.positionMillis <= 0 && !finished)))) return row
+    return row.copy(
+        positionMillis = place.positionMillis,
+        durationMillis = duration,
+        finished = finished,
+        lastWatchedAtMillis = maxOf(row.lastWatchedAtMillis, atMillis ?: row.lastWatchedAtMillis),
+        deviceId = row.deviceId.takeUnless { later },
+        deviceName = row.deviceName.takeUnless { later },
+    )
+}
+
+/** [local], the row of [item] here if any, last opened at [atMillis] when that is later; the place in it stays. */
+internal fun withWatch(local: HistoryEntry?, item: PlayItem, atMillis: Long): HistoryEntry = when {
+    local == null -> item.openedAt(atMillis)
+    atMillis > local.lastWatchedAtMillis -> local.copy(lastWatchedAtMillis = atMillis, deviceId = null, deviceName = null)
+    else -> local
+}

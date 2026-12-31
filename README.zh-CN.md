@@ -104,7 +104,7 @@ F-Droid 客户端也可以从 Tyba 自己的软件源安装并更新它：添加
 | | 智能播放列表 | 按频道、类型、标题和时长从动态中收集匹配条目；播放列表文件夹可当作标签 |
 | | 媒体链接 | 把任意来源的频道和系列合并到同一页，例如创作者的多个频道，或系列及其漫画改编；重复内容只算看过一次 |
 | | 追踪列表 | 进行中、计划中、已完成等状态，含评分与进度；登录后推送到 AniList 和 MyAnimeList |
-| | 导入与备份 | 导入 OPML、YouTube Takeout、FreeTube、NewPipe 和 Mihon；按部分备份，可选加密，可选自动备份 |
+| | 导入与备份 | 导入 OPML、YouTube Takeout、FreeTube、NewPipe、LibreTube、AntennaPod、Mihon、Aniyomi 和 Kotatsu，以及来自 MyAnimeList 文件、AniList 账号或 MyAnimeList 账号的动画和漫画列表；将订阅导出为 OPML、YouTube CSV 或 NewPipe JSON，将漫画导出到 Mihon，将动画和漫画列表导出为 MyAnimeList XML；按部分备份，可选加密，可选自动备份 |
 | 播放器 | 跳过片段 | SponsorBlock 和 AniSkip，以及来自扩展的片段 |
 | | 标题与评分 | DeArrow 标题与缩略图、Return YouTube Dislike 计数 |
 | | 控制 | 章节、进度条画面预览、0.25× 到 3× 变速、A–B 循环、最高 200% 音量增强、触控手势、键盘快捷键 |
@@ -141,7 +141,7 @@ F-Droid 客户端也可以从 Tyba 自己的软件源安装并更新它：添加
 
 ## 从源码构建
 
-需要 JDK 25 和 Android SDK（在 `local.properties` 中设置 `sdk.dir`）。
+需要 JDK 25、Android SDK（在 `local.properties` 中设置 `sdk.dir`；构建 APK 还需要其中的 NDK）和 [Rust](https://rustup.rs)。
 
 ```sh
 ./gradlew :desktopApp:run             # 桌面应用
@@ -153,7 +153,7 @@ TYBA_APPIMAGE_DEPS=1 sh scripts/package/appimage.sh tyba.AppImage   # 在 Ubuntu
 
 构建 Flatpak 需要 `org.flatpak.Builder`；它会从 Flathub 安装 `org.gnome.Platform//51` 运行时和 `org.gnome.Sdk//51`。Windows MSI 和 macOS DMG 需在各自系统上构建；MSI 所需的 WiX 工具集由 Gradle 自动下载。
 
-`./gradlew :harness:installDist` 会构建 `tyba-harness`，用于录制和回放扩展的 HTTP 流量，并为存储库的 `index.json` 签名。
+`./gradlew :harness:installDist` 会构建 `tyba-harness`，用于录制和回放扩展的 HTTP 流量和 WebView 页面，并为存储库的 `index.json` 签名。
 
 <a id="documentation"></a>
 

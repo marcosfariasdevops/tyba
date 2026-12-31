@@ -37,7 +37,7 @@ internal val collectionFacets = FacetCapabilities(exclude = true)
 internal class WorkFacets(private val facts: CollectionFacts) {
     private val known = HashMap<SubKey, Map<FacetKind, Set<FacetValue>>>()
 
-    fun of(work: TrackedWork): Map<FacetKind, Set<FacetValue>> = known.getOrPut(SubKey(work.source, work.seriesId)) { facets(work.family, work.source, work.status, work.tagList) + facts.facetsOf(work) }
+    fun of(work: TrackedWork): Map<FacetKind, Set<FacetValue>> = known.getOrPut(SubKey(work.source, work.seriesId)) { facets(work.families, work.source, work.status, work.tagList) + facts.facetsOf(work) }
 }
 
 /** The works that fit every part of [by], in the order of [sort]; [facets] are theirs by the facts of [by]. */
@@ -65,12 +65,15 @@ internal fun List<ContinueItem>.continuing(by: CollectionFilter, works: List<Tra
         val work = c.work
         if (work != null) return@filter (work.source to work.seriesId) in here
         val family = c.last.type.feedKind()
-        takesItems && (by.list.family == null || by.list.family == family) && by.facets.matches(facets(family, c.last.source, TrackStatus.CURRENT, emptyList()))
+        takesItems && (by.list.family == null || by.list.family == family) && by.facets.matches(facets(setOf(family), c.last.source, TrackStatus.CURRENT, emptyList()))
     }
 }
 
-private fun facets(family: FeedKind, source: String, status: TrackStatus, tags: List<String>): Map<FacetKind, Set<FacetValue>> = mapOf(
-    FacetKind.MEDIA to setOf(familyFacet(family)),
+// why: a film was among the videos before it had a family, and a saved view or a list by rules may still ask for them
+private val TrackedWork.families: Set<FeedKind> get() = if (family == FeedKind.FILMS) setOf(FeedKind.FILMS, FeedKind.VIDEOS) else setOf(family)
+
+private fun facets(families: Set<FeedKind>, source: String, status: TrackStatus, tags: List<String>): Map<FacetKind, Set<FacetValue>> = mapOf(
+    FacetKind.MEDIA to families.mapTo(HashSet(), ::familyFacet),
     FacetKind.SOURCE to setOf(FacetValue(FacetKind.SOURCE, source)),
     FacetKind.STATUS to setOf(statusFacet(status)),
     FacetKind.WORK_TAG to tags.mapTo(HashSet()) { FacetValue(FacetKind.WORK_TAG, it) },
