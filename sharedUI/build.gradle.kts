@@ -108,9 +108,6 @@ configurations.matching { it.name.startsWith("jvmTest") }.configureEach { exclud
 tasks.named<Test>("jvmTest") {
     filter.excludeTestsMatching("*.screenshots.*")
     filter.excludeTestsMatching("*.captures.*")
-    // why: #2511, what the tests leave outside the heap grows with each class, up to 6 GB for all 459 in one JVM, and the runner of 16 GB went down
-    // under it. A new JVM every 120 classes stays under 3 GB and costs about two minutes
-    setForkEvery(120)
     // why: in the light gate the tests run in halves, on a runner each (#2249). UI_TEST_SHARD says which half this run keeps; a class goes
     // by the hash of its file's name up to the first '$', so it is in exactly one half, with its nested classes, and a new test needs no
     // list. Here and not in an init script: a reused configuration cache entry could not load an init script's filter (#2331)
@@ -125,9 +122,13 @@ tasks.named<Test>("jvmTest") {
     }
 }
 
-// why: one JVM runs all of this module's UI tests, and Gradle's default heap of 512 MB ran out at about 1800 of them: the worker then hung
+// why: Gradle's default heap of 512 MB ran out at about 1800 of this module's UI tests in one JVM: the worker then hung
 // on an OutOfMemoryError until the job's timeout, with no test named
 tasks.withType<Test>().configureEach { maxHeapSize = "1g" }
+
+// why: #2511, what the screen tests leave outside the heap grows with each class, up to 6 GB on the desktop and over 4.5 GB on Android in one
+// JVM, and the runner of 16 GB went down under it. A new JVM every 120 classes stays under 3 GB and costs two to three minutes
+tasks.withType<Test>().matching { it.name == "jvmTest" || it.name == "testAndroidHostTest" }.configureEach { setForkEvery(120) }
 
 // why: a golden waits on the real clock until its screen stops changing (ScreenshotTest.settle), so 300 of them in one JVM took 6 to 10 min
 // (#1505). Each part takes the tests whose names start with its prefixes and Rest takes every other one, so a new test always runs.
