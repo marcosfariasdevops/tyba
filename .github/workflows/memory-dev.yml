@@ -1,0 +1,55 @@
+name: memory-dev
+
+# Temporary, for #1933: the memory the desktop screen tests take, here and on dev. Never merged.
+on:
+  push:
+    branches: [ci/1933-memory-dev]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: memory-dev
+  cancel-in-progress: true
+
+jobs:
+  memory:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: arenas, arenas: "2", fork: "0"}
+          - {name: forks, arenas: "", fork: "120"}
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/gradle
+        with:
+          fallback-job: tests
+      - name: libs
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends libgl1 libegl1 libx11-6 libxext6 libxrender1 libxtst6 libxi6 > /dev/null
+      - name: memory
+        env:
+          ARENAS: ${{ matrix.arenas }}
+          FORK: ${{ matrix.fork }}
+        run: |
+          [ -z "$ARENAS" ] || export MALLOC_ARENA_MAX="$ARENAS"
+          sed -i "s/maxHeapSize = \"1g\" }/maxHeapSize = \"1g\"; setForkEvery(${FORK}L) }/" sharedUI/build.gradle.kts
+          grep -n 'maxHeapSize = "1g"' sharedUI/build.gradle.kts
+          (
+            n=0
+            while sleep 20; do
+              echo "MEM $(date +%T) free=$(awk '/MemAvailable/{print int($2/1024)}' /proc/meminfo)M $(ps -eo rss,args --sort=-rss | awk '/[j]ava/{k="other"; if($0~/GradleWorkerMain/)k="test"; if($0~/GradleDaemon/)k="gradle"; if($0~/KotlinCompileDaemon/)k="kotlin"; printf "%s=%dM ", k, $1/1024}')"
+              n=$((n+1))
+              p=$(pgrep -f GradleWorkerMain | head -1)
+              if [ -n "$p" ] && [ $((n % 6)) = 0 ]; then
+                jcmd "$p" GC.heap_info 2>/dev/null | grep -m2 'used\|heap' | sed 's/^/HEAP /'
+                jcmd "$p" GC.class_histogram -all 2>/dev/null | grep 'skia\|skiko\|ComposeScene\|RoomDatabase\|TybaDatabase_Impl\|DirectByteBuffer ' | head -8 | sed 's/^/HIST /'
+                echo "THREADS $(ls /proc/$p/task | wc -l)"
+              fi
+            done
+          ) &
+          ./gradlew --console=plain :sharedUI:jvmTest --rerun 2>&1 | grep 'FAILED\|BUILD\|^e: \|tests completed\|jvmTest' || true
