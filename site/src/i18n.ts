@@ -66,7 +66,7 @@ export const texts: Record<Lang, Texts> = {
     },
     kinds: "Watch, listen and read",
     tiles: {
-      video: ["Videos", "Channels and series with seasons. Subtitles, and sponsor segments skipped.", "12 min left"],
+      video: ["Videos", "Channels and series with seasons. It shows subtitles and skips sponsor segments.", "12 min left"],
       podcast: ["Podcasts", "Paste a feed address. Playback keeps going in the background.", "41 min left"],
       book: ["Books", "EPUB files, page by page or scrolling, with seven themes.", "27% read"],
       comic: ["Comics", "One page, two-page spreads, or webtoon scroll.", "Page 7 of 24"],
@@ -79,7 +79,7 @@ export const texts: Record<Lang, Texts> = {
       next: "Next",
       cards: [
         ["translate", "On-device translation", "Titles, descriptions and subtitles. The text stays on the device."],
-        ["together", "Watch together", "Same network or VPN. Each person plays the file on their own device."],
+        ["together", "Watch together", "Same network or VPN. Everyone opens it on their own device."],
         ["sources", "One work, several sources", "The same series from two sources shows as one work."],
         ["calendar", "Release calendar", "Past and expected releases of what you follow, by day."],
         ["torrents", "Torrents", "Starts playing while the file is still downloading. Not on iPhone or iPad."],
@@ -89,7 +89,7 @@ export const texts: Record<Lang, Texts> = {
     },
     library: {
       title: "Keeps the place you stopped",
-      text: "Continue opens the same page, episode or minute. Works sit in In progress, Planned and Completed, or in lists you make with rules. With AI on, you can describe a list instead.",
+      text: "Continue opens the same page, episode or minute. Works go in lists such as In progress, Planned and Completed, or in lists you make with rules. With AI on, you can describe a list instead.",
       facts: [
         ["A series and its comic", "Link a series to its comic, or put one creator's channels on a single page."],
         ["AniList and MyAnimeList", "Sign in and Tyba sends your progress there too."],
@@ -154,7 +154,7 @@ export const texts: Record<Lang, Texts> = {
     },
     kinds: "Assistir, ouvir e ler",
     tiles: {
-      video: ["Vídeos", "Canais e séries com temporadas. Legendas, e patrocínio pulado.", "Faltam 12 min"],
+      video: ["Vídeos", "Canais e séries com temporadas. Tem legendas e pula os trechos patrocinados.", "Faltam 12 min"],
       podcast: ["Podcasts", "Cole o endereço do feed. Continua tocando em segundo plano.", "Faltam 41 min"],
       book: ["Livros", "Arquivos EPUB, página a página ou com rolagem, em sete temas.", "27% lido"],
       comic: ["Quadrinhos", "Uma página, página dupla ou rolagem de webtoon.", "Página 7 de 24"],
@@ -167,7 +167,7 @@ export const texts: Record<Lang, Texts> = {
       next: "Próximo",
       cards: [
         ["translate", "Tradução no aparelho", "Títulos, descrições e legendas. O texto fica no aparelho."],
-        ["together", "Assistir junto", "Na mesma rede ou VPN. Cada um toca o arquivo no próprio aparelho."],
+        ["together", "Assistir junto", "Na mesma rede ou VPN. Cada um abre no próprio aparelho."],
         ["sources", "Uma obra, várias fontes", "A mesma série em duas fontes aparece como uma obra só."],
         ["calendar", "Calendário de lançamentos", "O que já saiu e o que deve sair do que você segue, por dia."],
         ["torrents", "Torrents", "Começa a tocar enquanto o arquivo ainda baixa. Não tem no iPhone nem no iPad."],
@@ -177,7 +177,7 @@ export const texts: Record<Lang, Texts> = {
     },
     library: {
       title: "Guarda o ponto em que você parou",
-      text: "Continuar abre a mesma página, o mesmo episódio ou o mesmo minuto. As obras ficam em Em andamento, Planejado e Concluído, ou em listas que você monta com regras. Com a IA ligada, dá para descrever a lista.",
+      text: "Continuar abre a mesma página, o mesmo episódio ou o mesmo minuto. As obras ficam em listas como Em andamento, Planejado e Concluído, ou nas que você monta com regras. Com a IA ligada, dá para descrever a lista.",
       facts: [
         ["A série e o quadrinho", "Ligue uma série ao quadrinho dela, ou junte os canais de um criador numa página."],
         ["AniList e MyAnimeList", "Entre na conta e o Tyba manda o progresso para lá também."],
@@ -255,7 +255,7 @@ export const texts: Record<Lang, Texts> = {
       next: "下一个",
       cards: [
         ["translate", "在设备上翻译", "翻译标题、简介和字幕。文字留在设备上。"],
-        ["together", "一起观看", "同一网络或 VPN。每个人在自己的设备上播放文件。"],
+        ["together", "一起观看", "同一网络或 VPN。每个人在自己的设备上打开。"],
         ["sources", "一部作品，多个来源", "同一部剧集来自两个来源时，合成一部作品。"],
         ["calendar", "发布日历", "你关注的内容，按天列出已发布和预计发布的。"],
         ["torrents", "种子", "文件还在下载时就能开始播放。iPhone 和 iPad 上没有。"],
