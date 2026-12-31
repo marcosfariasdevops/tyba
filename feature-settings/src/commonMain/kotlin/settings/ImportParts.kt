@@ -57,10 +57,9 @@ internal fun Tiles(content: @Composable ColumnScope.() -> Unit) = Column(
 // why: SettingsGroup's tiles have the colour of a page, which a dialog's own surface hides
 @Composable
 internal fun Tile(title: String, modifier: Modifier = Modifier, below: String? = null, leading: (@Composable () -> Unit)? = null, trailing: (@Composable () -> Unit)? = null) = ListItem(
-    { Text(title) },
     Modifier.clip(MaterialTheme.shapes.extraSmall).then(modifier),
     supportingContent = below?.let { { Text(it) } },
     leadingContent = leading,
     trailingContent = trailing,
     colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerHighest),
-)
+) { Text(title) }
