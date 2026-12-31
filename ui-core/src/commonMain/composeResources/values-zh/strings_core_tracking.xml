@@ -8,6 +8,10 @@
     <string name="tracking_scale_comic">漫画</string>
     <string name="tracking_scale_book">图书</string>
     <string name="tracking_scale_hint">评分的显示和输入方式，按媒体类型分别设置</string>
+    <string name="tracking_export_anime">导出 MyAnimeList 动画列表</string>
+    <string name="tracking_export_anime_hint">已保存且关联到 MyAnimeList 的视频的 XML 文件，AniList 和 Kitsu 也可导入。导入会更改列表中已有的条目</string>
+    <string name="tracking_export_manga">导出 MyAnimeList 漫画列表</string>
+    <string name="tracking_export_manga_hint">已保存且关联到 MyAnimeList 的漫画的 XML 文件，AniList 和 Kitsu 也可导入。导入会更改列表中已有的条目</string>
     <string name="library_all_works">全部作品</string>
     <string name="tracking_current">进行中</string>
 </resources>

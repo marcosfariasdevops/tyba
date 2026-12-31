@@ -33,7 +33,7 @@ How Tyba works today, one doc per area. What it is for: [PRD](PRD.md). Why it is
 - [Translation on the device](translation.md): the translation library, its interface and how it is built
 - [Speech recognition on the device](speech-recognition.md): the speech recognition library and its interface
 - [Device sync](sync.md): peer-to-peer sync between a user's own devices
-- [Backup and restore](backup.md): the backup format, restore and the Mihon import
+- [Backup and restore](backup.md): the backup format, restore and the imports of other apps' files
 - [Network and cache](network.md): proxy, DNS-over-HTTPS, the WireGuard tunnel and the cache
 
 ## Home page

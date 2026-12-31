@@ -34,6 +34,9 @@ public data class LastOpened(@Embedded val entry: HistoryEntry, val openedAtMill
 /** What history holds of one entry of a work, for counting. */
 public data class HistoryMark(val source: String, val itemId: String, @ColumnInfo("episode") val entry: EntryRef, val title: String, val finished: Boolean)
 
+/** A comic chapter that was read or begun; [page] is the one last seen, 0-based. */
+public data class ReadChapter(val source: String, val itemId: String, @ColumnInfo("episode") val entry: EntryRef, val title: String, val url: String, @ColumnInfo("positionMillis") val page: Long, val finished: Boolean)
+
 /** An age rating that history holds for an entry of a saved work. */
 public data class WorkRating(val source: String, val seriesId: String, val contentRating: ContentRating?)
 
@@ -164,6 +167,14 @@ public interface HistoryDao {
     )
     public suspend fun marksOfWork(homeSource: String, homeSeriesId: String): List<HistoryMark>
 
+    /** The finished entries of every source of the work that the series is a source of. */
+    @Query("SELECT h.source, h.itemId, h.episode, h.title, h.finished FROM $WORK_SERIES w CROSS JOIN history h ON h.source = w.source AND h.finished = 1 AND json_extract(h.episode, '$.seriesId') = w.seriesId")
+    public suspend fun finishedOfAnySource(source: String, seriesId: String): List<HistoryMark>
+
+    /** The chapters read or begun of every comic. */
+    @Query("SELECT source, itemId, episode, title, url, positionMillis, finished FROM history WHERE type = 'COMIC' AND episode IS NOT NULL AND (finished = 1 OR positionMillis > 0)")
+    public suspend fun readChapters(): List<ReadChapter>
+
     /** The finished entries of every source of a work, as [marksOfWork] gives them. */
     @Query(
         "SELECT h.source, h.itemId, h.episode, h.title, h.finished FROM history h CROSS JOIN work_sources w ON w.source = h.source AND w.seriesId = json_extract(h.episode, '$.seriesId') " +
@@ -188,6 +199,10 @@ public interface HistoryDao {
 
     @Query("SELECT DISTINCT source FROM history")
     public suspend fun sources(): List<String>
+
+    /** The time of the row opened longest ago; null when there is none. */
+    @Query("SELECT MIN(lastWatchedAtMillis) FROM history")
+    public suspend fun oldest(): Long?
 
     @Query("DELETE FROM history WHERE source = :source AND lastWatchedAtMillis < :before")
     public suspend fun deleteOlderThan(source: String, before: Long): Int

@@ -1,28 +1,14 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.backup
 
-import androidx.sqlite.driver.bundled.BundledSQLiteDriver
-import androidx.sqlite.driver.bundled.SQLITE_OPEN_READONLY
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.YOUTUBE_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.key
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.files.systemFileSystem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.normalizeFeedUrl
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.youtubeVideoId
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.ImportResult
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.intOrNull
-import kotlinx.serialization.json.jsonArray
-import kotlinx.serialization.json.jsonObject
-import okio.FileSystem
-import okio.IOException
-import okio.Path.Companion.toPath
-import okio.buffer
-import okio.openZip
-import okio.use
 import kotlin.coroutines.cancellation.CancellationException
-import kotlin.random.Random
 
 internal const val BOM: String = "\uFEFF"
 
@@ -32,14 +18,44 @@ public data class ParsedImport(
     val skipped: Int = 0,
 )
 
-private val json = Json { ignoreUnknownKeys = true }
+// why: a year; more would overflow as milliseconds
+private const val MAX_ITEM_SECONDS = 366L * 24 * 3600
 private val channelUrl = Regex("/channel/([A-Za-z0-9_-]+)")
 
-private fun yt(id: String, name: String?, avatar: String? = null) = Subscription(YOUTUBE_SOURCE, id, name?.ifBlank { null } ?: id, "https://www.youtube.com/channel/$id", avatar)
+/** The id in the address of a YouTube channel; null for any other address, a handle included. */
+internal fun youtubeChannelId(url: String): String? = channelUrl.find(url)?.groupValues?.get(1)
 
-private fun JsonObject.str(key: String): String? = (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.content
+/** The YouTube channel [id] as an app lists it. */
+internal fun youtubeChannel(id: String, name: String?, avatar: String? = null): ForeignChannel = ForeignChannel(channelLink(SubKey(YOUTUBE_SOURCE, id), "https://www.youtube.com/channel/$id"), name?.ifBlank { null } ?: id, avatar)
 
-private fun csvRows(text: String): List<List<String>> {
+/** The channel of an item, by its [url] and [name] there; null when the file gives neither. A channel with only a name stays a name. */
+internal fun itemCreator(url: String?, name: String?): ForeignChannel? {
+    val id = url?.let(::youtubeChannelId)
+    return when {
+        id != null -> youtubeChannel(id, name)
+        name.isNullOrBlank() -> null
+        else -> ForeignChannel(ForeignLink(url.orEmpty()), name)
+    }
+}
+
+/** The address a YouTube video has in every format, whatever form [url] has; null when it is no address of one. */
+internal fun youtubeWatchUrl(url: String): String? = youtubeVideoId(url)?.let { "https://www.youtube.com/watch?v=$it" }
+
+/** [url], a value of an untrusted file, when it is an address a source could have. */
+internal fun webAddress(url: String?): String? = url?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
+
+/** [url] without the login it may carry (`https://name:password@host`), for a file that leaves the app. */
+internal fun withoutUserInfo(url: String): String {
+    val start = url.indexOf("://").takeIf { it >= 0 }?.plus("://".length) ?: return url
+    val end = url.indexOfAny(charArrayOf('/', '?', '#'), start).takeIf { it >= 0 } ?: url.length
+    return url.substring(0, start) + url.substring(start, end).substringAfterLast('@') + url.substring(end)
+}
+
+/** A length in [seconds] from an untrusted file; null for one that is not known (0 or -1) or no length at all. */
+internal fun importedSeconds(seconds: Long): Long? = seconds.takeIf { it in 1..MAX_ITEM_SECONDS }
+
+/** The rows of a CSV [text], a line without anything in it included. */
+internal fun csvRows(text: String): List<List<String>> {
     val rows = mutableListOf<List<String>>()
     var row = emptyList<String>()
     val cell = StringBuilder()
@@ -78,136 +94,36 @@ private fun csvRows(text: String): List<List<String>> {
     return rows
 }
 
-public fun parseTakeout(csv: String): ParsedImport {
-    val rows = csvRows(csv.removePrefix(BOM)).filter { r -> r.any { it.isNotBlank() } }.drop(1)
-    val subs = rows.mapNotNull { r -> r.getOrNull(0)?.trim()?.takeIf { it.isNotEmpty() }?.let { yt(it, r.getOrNull(2)?.trim()) } }
-    return ParsedImport(subs, skipped = rows.size - subs.size)
-}
+public fun parseTakeout(csv: String): ParsedImport = takeoutSubscriptions(csvRows(csv.removePrefix(BOM)))
 
-public fun parseFreeTube(text: String): ParsedImport {
-    val lines = text.removePrefix(BOM).lineSequence().filter { it.isNotBlank() }.mapNotNull {
-        runCatching { json.parseToJsonElement(it).jsonObject }.getOrNull()
-    }.toList()
-    require(lines.isNotEmpty()) { "not a FreeTube export" }
-    val subs = LinkedHashMap<String, Subscription>()
-    val groups = mutableListOf<Pair<String, List<SubKey>>>()
-    var skipped = 0
-    for (p in lines) {
-        val old = p.str("channelId")
-        if (old != null) {
-            subs.getOrPut(old) { yt(old, p.str("channelName"), p.str("channelThumbnail")) }
-            continue
-        }
-        val keys = mutableListOf<SubKey>()
-        for (s in (p["subscriptions"] as? JsonArray).orEmpty()) {
-            val o = s as? JsonObject
-            val id = o?.str("id")
-            if (id == null) {
-                skipped++
-                continue
-            }
-            subs.getOrPut(id) { yt(id, o.str("name"), o.str("thumbnail")) }
-            keys.add(SubKey(YOUTUBE_SOURCE, id))
-        }
-        if (p.str("_id") != "allChannels") p.str("name")?.let { groups.add(it to keys) }
+/** The feeds and folders of an OPML file as subscriptions and groups; a feed whose address is no http(s) URL is skipped. */
+internal fun parseOpmlImport(xml: String): ParsedImport {
+    val opml = parseOpml(xml)
+    val urls = opml.feeds.map { it.xmlUrl }.toSet().mapNotNull { u -> runCatching { normalizeFeedUrl(u) }.getOrNull()?.let { u to it } }.toMap()
+    val valid = opml.feeds.filter { it.xmlUrl in urls }
+    val subs = valid.map { f ->
+        val k = opmlKeyOf(urls.getValue(f.xmlUrl))
+        Subscription(k.source, k.creatorId, name = f.title, url = f.htmlUrl)
     }
-    return ParsedImport(subs.values.toList(), groups, skipped)
+    val groups = opml.folders.map { (name, xs) -> name to xs.mapNotNull { urls[it] }.map(::opmlKeyOf) }
+    return ParsedImport(subs, groups, skipped = opml.feeds.size - valid.size)
 }
 
-public fun parseNewPipeJson(json: String): ParsedImport {
-    val arr = runCatching { Json.parseToJsonElement(json).jsonObject.getValue("subscriptions").jsonArray }
-        .getOrElse { throw IllegalArgumentException("not a NewPipe export", it) }
-    var skipped = 0
-    val subs = arr.mapNotNull { e ->
-        val o = e as? JsonObject
-        val id = if ((o?.get("service_id") as? JsonPrimitive)?.intOrNull == 0) o.str("url")?.let { channelUrl.find(it)?.groupValues?.get(1) } else null
-        if (id == null) skipped++
-        id?.let { yt(it, o?.str("name")) }
-    }
-    return ParsedImport(subs, skipped = skipped)
+/** The subscriptions and groups whose source the file names itself; a channel that an extension would have to tell counts as skipped. */
+internal fun ForeignLibrary.toParsed(): ParsedImport {
+    val known = subscriptions.mapNotNull { c -> c.link.claim?.let { Subscription(it.source, it.target.id, c.name, c.page, c.avatar) } }
+    val lists = groups.map { g -> g.name to g.members.mapNotNull { m -> m.claim?.let { SubKey(it.source, it.target.id) } } }
+    return ParsedImport(known, lists, unreadable + subscriptions.size - known.size)
 }
 
-private const val NEWPIPE_DB_MAX_BYTES = 256L * 1024 * 1024
+/** These subscriptions and groups for the import pipeline; their sources are known, so no extension is asked. */
+internal fun ParsedImport.toForeign(): ForeignLibrary = ForeignLibrary(
+    subscriptions = subs.map { ForeignChannel(channelLink(it.key, it.url), it.name, it.avatar, page = it.url) },
+    groups = groups.map { (name, keys) -> ForeignGroup(name, keys.map { channelLink(it) }) },
+    unreadable = skipped,
+)
 
-public fun parseNewPipeZip(bytes: ByteArray): ParsedImport = parseNewPipeZip(bytes, NEWPIPE_DB_MAX_BYTES)
-
-// why: a zip is untrusted input; a truncated archive or a file that is not a NewPipe database must read as a refused import, not as an I/O or SQLite crash
-internal fun parseNewPipeZip(bytes: ByteArray, maxDbBytes: Long): ParsedImport = try {
-    readNewPipeZip(bytes, maxDbBytes)
-} catch (e: IOException) {
-    throw IllegalArgumentException("not a NewPipe export", e)
-} catch (e: androidx.sqlite.SQLiteException) {
-    throw IllegalArgumentException("not a NewPipe export", e)
-}
-
-private fun readNewPipeZip(bytes: ByteArray, maxDbBytes: Long): ParsedImport {
-    val fs = systemFileSystem()
-    val stem = FileSystem.SYSTEM_TEMPORARY_DIRECTORY / "newpipe-${Random.nextLong().toULong()}"
-    val zipFile = "$stem.zip".toPath()
-    val file = "$stem.db".toPath()
-    try {
-        fs.write(zipFile) { write(bytes) }
-        fs.openZip(zipFile).use { zip ->
-            val entry = "/newpipe.db".toPath()
-            if (zip.metadataOrNull(entry)?.isRegularFile != true) throw IllegalArgumentException("newpipe.db not found in zip")
-            // why: a zip is untrusted input; one entry could expand to fill the disk
-            zip.source(entry).buffer().use { input ->
-                fs.sink(file).buffer().use { out ->
-                    val buf = ByteArray(64 * 1024)
-                    var total = 0L
-                    while (true) {
-                        val n = input.read(buf)
-                        if (n < 0) break
-                        total += n
-                        if (total > maxDbBytes) throw BackupRejected("newpipe.db is larger than 256 MB")
-                        out.write(buf, 0, n)
-                    }
-                }
-            }
-        }
-        val uidToKey = HashMap<Long, SubKey>()
-        val subs = mutableListOf<Subscription>()
-        var skipped = 0
-        val groupRows = mutableListOf<Pair<Long, String>>()
-        val members = mutableListOf<Pair<Long, Long>>()
-        val c = BundledSQLiteDriver().open(file.toString(), SQLITE_OPEN_READONLY)
-        try {
-            c.prepare("SELECT uid, service_id, url, name, avatar_url FROM subscriptions").use { st ->
-                while (st.step()) {
-                    val id = if (st.getLong(1) == 0L && !st.isNull(2)) channelUrl.find(st.getText(2))?.groupValues?.get(1) else null
-                    if (id == null) {
-                        skipped++
-                        continue
-                    }
-                    uidToKey[st.getLong(0)] = SubKey(YOUTUBE_SOURCE, id)
-                    subs.add(yt(id, if (st.isNull(3)) null else st.getText(3), if (st.isNull(4)) null else st.getText(4)))
-                }
-            }
-            var groupTables = 0
-            c.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('feed_group', 'feed_group_subscription_join')").use { st ->
-                while (st.step()) groupTables++
-            }
-            // why: older NewPipe exports have no groups
-            if (groupTables == 2) {
-                c.prepare("SELECT uid, name FROM feed_group ORDER BY sort_order").use { st ->
-                    while (st.step()) groupRows.add(st.getLong(0) to st.getText(1))
-                }
-                c.prepare("SELECT group_id, subscription_id FROM feed_group_subscription_join").use { st ->
-                    while (st.step()) members.add(st.getLong(0) to st.getLong(1))
-                }
-            }
-        } finally {
-            c.close()
-        }
-        val groups = groupRows.map { (gid, name) -> name to members.filter { it.first == gid }.mapNotNull { uidToKey[it.second] } }
-        return ParsedImport(subs, groups, skipped)
-    } finally {
-        runCatching { fs.delete(zipFile, mustExist = false) }
-        runCatching { fs.delete(file, mustExist = false) }
-    }
-}
-
-/** Whether [name] is a Mihon backup (.tachibk or .proto.gz). [BackupRepository.openFile] sends such a file to [BackupRepository.previewMihon] and its mapping step. */
+/** Whether [name] is a Mihon or Aniyomi backup (.tachibk or .proto.gz). [BackupRepository.openFile] sends such a file to [BackupRepository.previewMihon] and its mapping step. */
 public fun isMihonBackup(name: String): Boolean = name.lowercase().let { it.endsWith(".tachibk") || it.endsWith(".proto.gz") }
 
 /** What a file the user picked turned out to be, from [BackupRepository.openFile]; the UI shows each one and decides nothing. */
@@ -215,7 +131,7 @@ public sealed interface ImportOutcome {
     /** Subscriptions were imported (OPML, Takeout, NewPipe, FreeTube). */
     public data class Imported(val result: ImportResult) : ImportOutcome
 
-    /** A Mihon backup, read and waiting for its mapping step (docs/backup.md). */
+    /** A backup of Mihon, Aniyomi or Kotatsu, read and waiting for its mapping step (docs/backup.md). */
     public data class Mihon(val preview: MihonPreview) : ImportOutcome
 
     /** A Tyba backup, read and checked, waiting for the user's picks. */

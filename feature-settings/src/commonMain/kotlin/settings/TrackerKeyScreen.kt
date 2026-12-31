@@ -31,6 +31,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -89,10 +90,15 @@ import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.ParametersDefinition
 import org.koin.core.parameter.parametersOf
+import kotlin.random.Random
 
 /** Settings › Trackers › the person's own Client ID of [service], with how to make one beside it (ADR 0005). */
 @Composable
-fun TrackerKeyScreen(service: TrackerService, onBack: () -> Unit) = TrackerKeyScreen(service, onBack, koinViewModel(parameters = keyParameters(service)))
+fun TrackerKeyScreen(service: TrackerService, onBack: () -> Unit) {
+    // why: Koin keeps a ViewModel under its key until the owner is cleared, and the introduction opens the page of each service under one owner
+    val session = rememberSaveable { Random.nextLong() }
+    TrackerKeyScreen(service, onBack, koinViewModel(key = "tracker-key-$session", parameters = keyParameters(service)))
+}
 
 /** The service the [TrackerKeyViewModel] is made for, as the Koin parameter of its module. */
 private fun keyParameters(service: TrackerService): ParametersDefinition = { parametersOf(service) }

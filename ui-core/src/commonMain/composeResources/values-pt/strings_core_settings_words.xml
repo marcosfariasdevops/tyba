@@ -51,7 +51,7 @@
     <string name="settings_words_sync_data">Dispositivos e sincronização, sincronizar, o que sincroniza, configurações, histórico, playlists</string>
     <string name="settings_words_connection">Dispositivos e sincronização, sincronizar, firewall, porta, rede, assistir juntos</string>
     <string name="settings_words_backup">Downloads e dados, restaurar, exportar, importar, cópia de segurança, agendar, automático</string>
-    <string name="settings_words_transfer">Biblioteca e feed, migrar, mover, OPML, CSV, NewPipe, Google Takeout, FreeTube, Mihon, Tachiyomi</string>
+    <string name="settings_words_transfer">Biblioteca e feed, migrar, mover, OPML, CSV, NewPipe, LibreTube, Google Takeout, FreeTube, AntennaPod, Mihon, Tachiyomi, Aniyomi, Kotatsu, MyAnimeList, MAL, AniList</string>
     <string name="settings_words_network">Privacidade e rede, internet, conexão, proxy, DNS</string>
     <string name="settings_words_wireguard">Privacidade e rede, VPN, túnel, Proton, Mullvad, Windscribe, servidor</string>
     <string name="settings_words_app_lock">Privacidade e rede, PIN, senha, impressão digital, biometria, segurança, bloqueio</string>

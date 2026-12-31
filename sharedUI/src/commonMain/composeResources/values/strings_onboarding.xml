@@ -37,6 +37,10 @@
     <string name="onboarding_bring_restore_hint">Choose the file and what to bring from it</string>
     <string name="onboarding_bring_mihon">Import from Mihon</string>
     <string name="onboarding_bring_mihon_hint">Works, categories and progress</string>
+    <string name="onboarding_bring_trackers">Import from a tracking service</string>
+    <string name="onboarding_bring_trackers_hint">Your AniList or MyAnimeList lists</string>
+    <string name="onboarding_bring_apps">Import from another app</string>
+    <string name="onboarding_bring_apps_hint">Files of NewPipe, LibreTube, FreeTube, YouTube Takeout, AntennaPod or Kotatsu</string>
     <string name="onboarding_bring_podcasts">Import podcasts</string>
     <string name="onboarding_bring_podcasts_hint">An OPML file from another app</string>
     <string name="onboarding_bring_note">Each option opens its own screen and comes back here.</string>

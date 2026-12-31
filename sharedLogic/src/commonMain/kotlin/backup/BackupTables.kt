@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.backup
 
 import androidx.room.useReaderConnection
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.SAVEPOINT_ROWS
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.BookHighlight
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ExternalId
@@ -399,6 +400,12 @@ internal object BackupTables {
             "pendingProgress", BackupSection.TITLES, "pending_progress", BPending.serializer(), MergeRule.UNION,
             page = { first, last -> db.pendingProgress().page(first, last) }, toWire = { it.toWire() }, toEntity = { w, _ -> w.toEntity() },
             key = { Triple(it.source, it.seriesId, it.chapterUrl) }, time = null, deleteAll = { db.pendingProgress().deleteAll() }, write = { db.pendingProgress().insertIgnore(it) },
+        ),
+        rowTable(
+            "pendingWorks", BackupSection.TITLES, "pending_works", BPendingWork.serializer(), MergeRule.NEWER,
+            page = { first, last -> db.pendingWorks().page(first, last) }, toWire = { it.toWire() }, toEntity = { w, _ -> w.toEntity() },
+            key = { it.id }, time = { it.updatedAtMillis }, deleteAll = { db.pendingWorks().deleteAll() }, write = { db.pendingWorks().upsertAll(it) },
+            among = { rows -> rows.map { it.id }.chunked(SAVEPOINT_ROWS).flatMap { db.pendingWorks().among(it) } }, replaceEmptiesAbsent = true,
         ),
         rowTable(
             "trackerRecords", BackupSection.TITLES, "tracker_records", BTrackerRecord.serializer(), MergeRule.NEWER,

@@ -26,6 +26,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.MediaLink
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.MediaLinkMember
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PartProgress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PendingProgress
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PendingWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PlacedEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Playlist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PlaylistEntry
@@ -225,6 +226,28 @@ public class WrongBackupPassword(cause: Throwable? = null) : BackupRejected("Wro
     val page: Int = 0,
     val addedAtMillis: Long,
     val section: Int? = null,
+)
+
+@Serializable internal data class BPendingWork(
+    val id: String,
+    val app: String,
+    val type: ContentType,
+    val title: String,
+    val link: String? = null,
+    val poster: String? = null,
+    val externalIds: String = "",
+    val status: String,
+    val score: Int? = null,
+    val progress: Int = 0,
+    val total: Int? = null,
+    val repeats: Int = 0,
+    val startedOn: String? = null,
+    val finishedOn: String? = null,
+    val notes: String = "",
+    val tags: String = "",
+    val refused: String = "",
+    val addedAtMillis: Long,
+    val updatedAtMillis: Long,
 )
 
 @Serializable internal data class BTrackerRecord(
@@ -529,6 +552,13 @@ internal fun BBookmark.toEntity() = Bookmark(
 
 internal fun PendingProgress.toWire() = BPending(source, seriesId, chapterUrl, number, title, finished, page, addedAtMillis, section)
 internal fun BPending.toEntity() = PendingProgress(source, seriesId, chapterUrl, number, title, finished, page, addedAtMillis, section)
+
+internal fun PendingWork.toWire() = BPendingWork(
+    id, app, type, title, link, poster, externalIds, status.name, score, progress, total, repeats, startedOn, finishedOn, notes, tags, refused, addedAtMillis, updatedAtMillis,
+)
+internal fun BPendingWork.toEntity() = PendingWork(
+    id, app, type, title, link, poster, externalIds, Converters().toTrackStatus(status), score, progress, total, repeats, startedOn, finishedOn, notes, tags, refused, addedAtMillis, updatedAtMillis,
+)
 internal fun TrackerRecord.toWire() = BTrackerRecord(source, seriesId, service, remoteId, libraryId, title, url, status, score, chaptersRead, totalChapters, startedOn, finishedOn, updatedAtMillis)
 internal fun BTrackerRecord.toEntity() = TrackerRecord(source, seriesId, service, remoteId, libraryId, title, url, status, score, chaptersRead, totalChapters, startedOn, finishedOn, updatedAtMillis)
 

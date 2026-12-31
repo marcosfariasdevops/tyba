@@ -1,0 +1,10 @@
+CREATE TABLE Feeds(id INTEGER PRIMARY KEY, title TEXT, custom_title TEXT, file_url TEXT, download_url TEXT, link TEXT, description TEXT, image_url TEXT, state INTEGER);
+CREATE TABLE FeedItems(id INTEGER PRIMARY KEY, title TEXT, pubDate INTEGER, read INTEGER, link TEXT, payment_link TEXT, media INTEGER, feed INTEGER, item_identifier TEXT, image_url TEXT);
+CREATE TABLE FeedMedia(id INTEGER PRIMARY KEY, duration INTEGER, file_url TEXT, download_url TEXT, position INTEGER, mime_type TEXT, playback_completion_date INTEGER, feeditem INTEGER, played_duration INTEGER, last_played_time INTEGER);
+CREATE TABLE Queue(id INTEGER PRIMARY KEY, feeditem INTEGER, feed INTEGER);
+CREATE TABLE Favorites(id INTEGER PRIMARY KEY, feeditem INTEGER, feed INTEGER);
+INSERT INTO Feeds VALUES (1, 'Night ferry', NULL, NULL, 'https://feeds.example.com/night-ferry.xml', 'https://feeds.example.com/night-ferry', NULL, NULL, 0);
+INSERT INTO FeedItems VALUES (1, 'The first crossing', 1600000000000, 1, 'https://feeds.example.com/night-ferry/1', NULL, 1, 1, 'crossing-1', NULL);
+INSERT INTO FeedMedia VALUES (1, 3600000, NULL, 'https://feeds.example.com/night-ferry/1.mp3', 0, 'audio/mpeg', 1700000000000, 1, 3600000, 1700000000000);
+INSERT INTO Favorites VALUES (1, 1, 1);
+PRAGMA user_version = 3120000;

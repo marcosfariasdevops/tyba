@@ -26,6 +26,8 @@ import androidx.lifecycle.viewModelScope
 import androidx.window.core.layout.WindowSizeClass
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.artwork.ArtworkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.BackupRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.ForeignImports
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.TrackerLists
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LocalBookRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.bookmarks.BookmarkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.BrowseRepository
@@ -73,6 +75,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.SubscriptionRepo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.JsseSyncSockets
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncSockets
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.Telegram
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tolink.ToLinkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.AddedTorrents
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.FakeTorrentEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentCovers
@@ -236,6 +239,7 @@ internal fun testSettingsViewModel(graph: TestGraph, levels: Levels = VideoDim()
     channels = graph.channels,
     gatekeeper = graph.gatekeeper,
     backup = graph.backup,
+    foreignImports = graph.get(),
     groups = graph.groups,
     subscriptions = graph.subscriptions,
     extensions = graph.extensions,
@@ -347,6 +351,8 @@ internal fun testAppModule(graph: TestGraph, player: PlayerUi, defaultDispatcher
     single<ChannelRepository> { graph.channels }
     single<SubscriptionRepository> { graph.subscriptions }
     single<BackupRepository> { graph.backup }
+    single<ForeignImports> { graph.get() }
+    single<TrackerLists> { graph.get() }
     single { graph.gatekeeper }
     single<BuiltInSourceRegistry> { graph.get() }
     single { graph.tunnelControl }
@@ -369,6 +375,7 @@ internal fun testAppModule(graph: TestGraph, player: PlayerUi, defaultDispatcher
     single<SeriesRepository> { graph.seriesRepository }
     single<PlaylistRepository> { graph.playlistRepository }
     single<TrackingRepository> { graph.tracking }
+    single<ToLinkRepository> { graph.get() }
     single<ArtworkRepository> { graph.artwork }
     single<UpcomingRepository> { graph.get() }
     single<LocalBookRepository> { graph.localBooks }

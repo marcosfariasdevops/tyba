@@ -272,9 +272,21 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.data_category_off_hint
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.data_clear_categories
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.data_clear_categories_hint
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.data_export
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.data_export_comics
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.data_export_comics_hint
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.data_export_csv
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.data_export_csv_hint
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.data_export_group
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.data_export_group_hint
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.data_export_hint
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.data_export_newpipe
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.data_export_newpipe_hint
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.data_import
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.data_import_app
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.data_import_app_hint
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.data_import_hint
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.data_import_tracker
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.data_import_tracker_hint
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.data_restore
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.data_restore_hint
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.datasaver_audio
@@ -613,11 +625,18 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.torrents_wifi_hint
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.trackers_anilist
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.trackers_anilist_hint
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.trackers_anilist_id
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.trackers_anilist_import
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.trackers_import_hint
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.trackers_mal
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.trackers_mal_hint
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.trackers_mal_id
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.trackers_mal_import
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.tracking_auto
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.tracking_auto_hint
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.tracking_export_anime
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.tracking_export_anime_hint
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.tracking_export_manga
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.tracking_export_manga_hint
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.tracking_scale_book
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.tracking_scale_comic
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.tracking_scale_hint
@@ -718,6 +737,12 @@ class Setting private constructor(
             TrackerService.MAL -> trackersMalId
         }
 
+        /** The row that imports the lists of [service], shown while someone is signed in to it. */
+        fun trackerImport(service: TrackerService): Setting = when (service) {
+            TrackerService.ANILIST -> trackersAnilistImport
+            TrackerService.MAL -> trackersMalImport
+        }
+
         /** The entry for [section]'s own header, when the catalogue has one. */
         fun header(section: SettingsSection): Setting? = registry.firstOrNull { it.section == section && it.title == section.title }
 
@@ -751,6 +776,8 @@ class Setting private constructor(
         val trackingScaleMusic = add(SettingsSection.TRACKING, CoreRes.string.tracking_scale_music, pref = scoreScalePref(ContentType.MUSIC))
         val trackingScaleComic = add(SettingsSection.TRACKING, CoreRes.string.tracking_scale_comic, pref = scoreScalePref(ContentType.COMIC))
         val trackingScaleBook = add(SettingsSection.TRACKING, CoreRes.string.tracking_scale_book, pref = scoreScalePref(ContentType.BOOK))
+        val trackingExportAnime = add(SettingsSection.TRACKING, CoreRes.string.tracking_export_anime, CoreRes.string.tracking_export_anime_hint)
+        val trackingExportManga = add(SettingsSection.TRACKING, CoreRes.string.tracking_export_manga, CoreRes.string.tracking_export_manga_hint)
         val gesturesEnabled = add(SettingsSection.GESTURES, CoreRes.string.gestures_enabled, CoreRes.string.gestures_enabled_hint, pref = GesturesPref)
         val gesturesSwipeUp = add(SettingsSection.GESTURES, CoreRes.string.gestures_swipe_up, pref = gesturePref(Gesture.SWIPE_UP_FULLSCREEN))
         val gesturesSwipeDown = add(SettingsSection.GESTURES, CoreRes.string.gestures_swipe_down, pref = gesturePref(Gesture.SWIPE_DOWN_EXIT_FULLSCREEN))
@@ -845,18 +872,26 @@ class Setting private constructor(
         val voiceTyping = add(SettingsSection.AI, CoreRes.string.voice_typing, CoreRes.string.voice_typing_hint, pref = VoiceTypingPref, words = CoreRes.string.settings_words_voice)
         val trackersAnilist = add(SettingsSection.TRACKERS, CoreRes.string.trackers_anilist, CoreRes.string.trackers_anilist_hint, scope = trackerAccountPref(TrackerService.ANILIST).scope)
         val trackersAnilistId = add(SettingsSection.TRACKERS, CoreRes.string.trackers_anilist_id, under = trackersAnilist, scope = trackerClientIdPref(TrackerService.ANILIST).scope)
+        val trackersAnilistImport = add(SettingsSection.TRACKERS, CoreRes.string.trackers_anilist_import, CoreRes.string.trackers_import_hint, under = trackersAnilist)
         val trackersMal = add(SettingsSection.TRACKERS, CoreRes.string.trackers_mal, CoreRes.string.trackers_mal_hint, scope = trackerAccountPref(TrackerService.MAL).scope, words = CoreRes.string.settings_words_mal)
         val trackersMalId = add(SettingsSection.TRACKERS, CoreRes.string.trackers_mal_id, under = trackersMal, scope = trackerClientIdPref(TrackerService.MAL).scope)
+        val trackersMalImport = add(SettingsSection.TRACKERS, CoreRes.string.trackers_mal_import, CoreRes.string.trackers_import_hint, under = trackersMal)
         val telegram = add(SettingsSection.TELEGRAM, CoreRes.string.telegram_channels, CoreRes.string.telegram_channels_hint, scope = TelegramSessionPref.scope)
 
         val failedTitle = add(SettingsSection.SUBSCRIPTIONS, CoreRes.string.failed_title)
         val dataAddFeed = add(SettingsSection.SUBSCRIPTIONS, CoreRes.string.data_add_feed, CoreRes.string.data_add_feed_hint)
         val dataImport = add(SettingsSection.TRANSFER, CoreRes.string.data_import, CoreRes.string.data_import_hint)
+        val dataExportGroup = add(SettingsSection.TRANSFER, CoreRes.string.data_export_group, CoreRes.string.data_export_group_hint)
         val dataExport = add(SettingsSection.TRANSFER, CoreRes.string.data_export, CoreRes.string.data_export_hint)
+        val dataExportCsv = add(SettingsSection.TRANSFER, CoreRes.string.data_export_csv, CoreRes.string.data_export_csv_hint)
+        val dataExportNewPipe = add(SettingsSection.TRANSFER, CoreRes.string.data_export_newpipe, CoreRes.string.data_export_newpipe_hint)
+        val dataExportComics = add(SettingsSection.TRANSFER, CoreRes.string.data_export_comics, CoreRes.string.data_export_comics_hint)
         val dataCategoryMode = add(SettingsSection.SUBSCRIPTIONS, CoreRes.string.data_category_mode, searchOnly = CoreRes.string.data_category_off_hint, scope = AutoCategoryPref.scope)
         val dataClearCategories = add(SettingsSection.SUBSCRIPTIONS, CoreRes.string.data_clear_categories, CoreRes.string.data_clear_categories_hint)
         val dataBackup = add(SettingsSection.BACKUP, CoreRes.string.data_backup, CoreRes.string.data_backup_hint)
         val dataRestore = add(SettingsSection.BACKUP, CoreRes.string.data_restore, CoreRes.string.data_restore_hint)
+        val dataImportApp = add(SettingsSection.BACKUP, CoreRes.string.data_import_app, CoreRes.string.data_import_app_hint)
+        val dataImportTracker = add(SettingsSection.BACKUP, CoreRes.string.data_import_tracker, CoreRes.string.data_import_tracker_hint)
         val dataAuto = add(SettingsSection.BACKUP, CoreRes.string.data_auto, searchOnly = CoreRes.string.data_auto_hint, scope = AutoBackupFolderPref.scope)
         val dataAutoInterval = add(SettingsSection.BACKUP, CoreRes.string.data_auto_interval, pref = AutoBackupIntervalPref, under = dataAuto)
         val dataAutoKeep = add(SettingsSection.BACKUP, CoreRes.string.data_auto_keep, pref = AutoBackupKeepPref, under = dataAuto)

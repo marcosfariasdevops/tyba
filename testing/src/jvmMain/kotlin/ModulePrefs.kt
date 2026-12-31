@@ -11,6 +11,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.AutoBackupKeepPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.AutoBackupLastPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.AutoBackupSectionsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.BackupSection
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.MihonSourceLink
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.backupSectionOf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.BrowseLocalShelvesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.BrowseShelfLabelsPref
@@ -276,6 +277,7 @@ private val samples: Map<String, Any> by lazy {
         AutoBackupLastPref.key to "123",
         AutoBackupKeepPref.key to 5,
         AutoBackupSectionsPref.key to setOf(BackupSection.TITLES),
+        "import.mihonSources" to listOf(MihonSourceLink(1, "Harbor", SAMPLE_ID, 2, "https://a.example")),
         VolumeBlockPref.key to 25,
         extensionSettingPref(SAMPLE_ID, "region").key to "BR",
         webViewCookiesPref(SAMPLE_ID).key to listOf(WebViewCookie("sid", "v", "example.com")),

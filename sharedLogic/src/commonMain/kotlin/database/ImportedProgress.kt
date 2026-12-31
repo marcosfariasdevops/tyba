@@ -7,7 +7,7 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 
-/** A read mark or page from an imported backup (docs/backup.md), waiting for the work's chapter list to name its item. [chapterUrl] is [chapterPath] of the chapter's link; [number] null when unknown; [page] 0-based, 0 when none; [section] the season or volume of a mark that a source taken out of a work left (ADR 0030), null when unknown. */
+/** A read mark or page from an imported backup (docs/backup.md), waiting for the work's chapter list to name its item. [chapterUrl] is [chapterPath] of the chapter's link; [number] null when unknown; [page] 0-based, 0 when none, and for a video the position in milliseconds; [section] the season or volume of a mark that a source taken out of a work left (ADR 0030), null when unknown. */
 @Entity(tableName = "pending_progress", primaryKeys = ["source", "seriesId", "chapterUrl"])
 public data class PendingProgress(
     val source: String,
@@ -55,6 +55,10 @@ public interface PendingProgressDao {
     /** The rows of every source of the home's work. */
     @Query("SELECT p.* FROM work_sources w JOIN pending_progress p ON p.source = w.source AND p.seriesId = w.seriesId WHERE w.homeSource = :homeSource AND w.homeSeriesId = :homeSeriesId")
     public suspend fun ofWork(homeSource: String, homeSeriesId: String): List<PendingProgress>
+
+    /** The rows of every source of the work that the series is a source of. */
+    @Query("SELECT p.* FROM $WORK_SERIES w JOIN pending_progress p ON p.source = w.source AND p.seriesId = w.seriesId")
+    public suspend fun ofAnySource(source: String, seriesId: String): List<PendingProgress>
 
     @Query("SELECT EXISTS(SELECT 1 FROM pending_progress WHERE source = :source AND seriesId = :seriesId)")
     public suspend fun hasAny(source: String, seriesId: String): Boolean

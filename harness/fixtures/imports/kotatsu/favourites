@@ -1,0 +1,24 @@
+[
+  {
+    "manga_id": 1,
+    "category_id": 1,
+    "sort_key": 0,
+    "pinned": false,
+    "created_at": 1600000000000,
+    "manga": {
+      "id": 1,
+      "title": "Tidewater",
+      "alt_title": null,
+      "url": "/title/tidewater",
+      "public_url": "https://comics.example.org/title/tidewater",
+      "rating": -1.0,
+      "nsfw": false,
+      "cover_url": null,
+      "large_cover_url": null,
+      "state": "ONGOING",
+      "author": null,
+      "source": "COMICSITE",
+      "tags": []
+    }
+  }
+]

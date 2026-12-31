@@ -13,12 +13,15 @@ import { player } from "./screens/player.mjs";
 import { sources } from "./screens/sources.mjs";
 import { placeEntries } from "./screens/place-entries.mjs";
 import { suggestions } from "./screens/suggestions.mjs";
+import { toLink } from "./screens/to-link.mjs";
 import { upcoming } from "./screens/upcoming.mjs";
 import { status } from "./screens/status.mjs";
 import { lists } from "./screens/lists.mjs";
 import { libraryLayout } from "./screens/library-layout.mjs";
 import { missingPicks } from "./screens/missing-picks.mjs";
 import { extensionUses } from "./screens/extension-uses.mjs";
+import { importApps } from "./screens/import-apps.mjs";
+import { importTrackers } from "./screens/import-trackers.mjs";
 import { aiSettings } from "./screens/ai-settings.mjs";
 import { aiHistory } from "./screens/ai-history.mjs";
 import { aiContent } from "./screens/ai-content.mjs";
@@ -43,11 +46,14 @@ export const pages = [
   ["One work, several sources", sources],
   ["Placing an entry by hand", placeEntries],
   ["Same-work suggestions", suggestions],
+  ["To link", toLink],
   ["Status", status],
   ["Lists", lists],
   ["Library layout", libraryLayout],
   ["Missing picks of a saved view", missingPicks],
   ["What an extension uses", extensionUses],
+  ["Importing from another app", importApps],
+  ["Importing from a tracking service", importTrackers],
   ["AI settings", aiSettings],
   ["AI translation history", aiHistory],
   ["AI translation in content", aiContent],

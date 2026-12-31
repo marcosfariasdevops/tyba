@@ -60,6 +60,8 @@ internal val conditionalSettings = setOf(
     Setting.netTunnelSource, Setting.netTunnelProvider, Setting.netTunnelCountry, Setting.netTunnelCity, Setting.netTunnelFreePlan, Setting.netTunnelServers,
     // the service has a Client ID
     Setting.trackersAnilistId, Setting.trackersMalId,
+    // someone is signed in to the service
+    Setting.trackersAnilistImport, Setting.trackersMalImport,
     // AI is on, and some of them once it has a provider
     Setting.aiWhat, Setting.aiLanguages, Setting.aiProvider, Setting.aiHistory, Setting.aiUsage, Setting.aiPrivacy,
     // on the AI page's own pages
@@ -92,7 +94,7 @@ class SettingsInventoryTest : UiTest() {
         SettingsSection.FEED to listOf("feed_start", "feed_recent_window", "feed_hide_finished", "feed_also_new"),
         SettingsSection.LIBRARY to listOf("library_start", "series_season_per_group"),
         SettingsSection.SUBSCRIPTIONS to listOf("failed_title", "data_add_feed", "data_category_mode", "data_clear_categories"),
-        SettingsSection.TRACKING to listOf("tracking_auto", "tracking_scale_video", "tracking_scale_podcast", "tracking_scale_music", "tracking_scale_comic", "tracking_scale_book"),
+        SettingsSection.TRACKING to listOf("tracking_auto", "tracking_scale_video", "tracking_scale_podcast", "tracking_scale_music", "tracking_scale_comic", "tracking_scale_book", "tracking_export_anime", "tracking_export_manga"),
         SettingsSection.HISTORY to listOf("playback_pause_history", "history_keep", "history_per_source", "history_source_record", "history_source_keep", "history_source_clear"),
         SettingsSection.RATING to listOf("rating_max", "sfw_mode", "sfw_style"),
         SettingsSection.READING to listOf("lang_reading"),
@@ -108,7 +110,7 @@ class SettingsInventoryTest : UiTest() {
         SettingsSection.REPOS to listOf("ext_repos_title"),
         SettingsSection.AVAILABLE to listOf("ext_add_title", "ext_available_title"),
         SettingsSection.MANUAL_INSTALL to listOf("ext_manual_title"),
-        SettingsSection.TRACKERS to listOf("trackers_anilist", "trackers_anilist_id", "trackers_mal", "trackers_mal_id"),
+        SettingsSection.TRACKERS to listOf("trackers_anilist", "trackers_anilist_id", "trackers_anilist_import", "trackers_mal", "trackers_mal_id", "trackers_mal_import"),
         SettingsSection.TELEGRAM to listOf("telegram_channels"),
         SettingsSection.SPONSORBLOCK to listOf("sponsorblock_enable"),
         SettingsSection.DEARROW to listOf("dearrow_enable", "dearrow_titles", "dearrow_thumbnails", "dearrow_random_frame", "dearrow_thumbnail_server"),
@@ -127,8 +129,8 @@ class SettingsInventoryTest : UiTest() {
         SettingsSection.PAIRED_DEVICES to listOf("devices_section_paired"),
         SettingsSection.SYNC_DATA to listOf("devices_section_data", "sync_type_settings", "sync_type_subscriptions", "sync_type_playlists", "sync_type_history", "sync_type_queue", "sync_type_extensions", "sync_type_feed", "sync_type_handoff"),
         SettingsSection.CONNECTION to listOf("firewall_title"),
-        SettingsSection.BACKUP to listOf("data_backup", "data_restore", "data_auto", "data_auto_interval", "data_auto_keep", "data_auto_sections"),
-        SettingsSection.TRANSFER to listOf("data_import", "data_export"),
+        SettingsSection.BACKUP to listOf("data_backup", "data_restore", "data_import_app", "data_import_tracker", "data_auto", "data_auto_interval", "data_auto_keep", "data_auto_sections"),
+        SettingsSection.TRANSFER to listOf("data_import", "data_export_group", "data_export", "data_export_csv", "data_export_newpipe", "data_export_comics"),
         SettingsSection.NETWORK to listOf("net_proxy", "net_doh", "net_doh_filter", "net_doh_url"),
         SettingsSection.WIREGUARD to listOf("net_tunnel", "net_tunnel_source", "net_tunnel_provider", "net_tunnel_add_mullvad", "net_tunnel_add_windscribe", "net_tunnel_country", "net_tunnel_city", "net_tunnel_free_plan", "net_tunnel_servers", "net_tunnel_import", "net_tunnel_rotate_video", "net_tunnel_rotate_every", "net_tunnel_rotate_start"),
         SettingsSection.APP_LOCK to listOf("lock_switch", "lock_timeout", "lock_change", "lock_now", "secrets_title"),

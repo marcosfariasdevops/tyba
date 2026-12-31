@@ -38,6 +38,7 @@ import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.room.Room
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import androidx.sqlite.execSQL
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
 import io.gitlab.marcosfariasdev.tyba.desktop.TestApp
@@ -59,6 +60,7 @@ import io.gitlab.marcosfariasdev.tyba.desktop.shots.type
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.MemoryBackupFolder
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.sampleMihonBackup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadStatus
@@ -69,6 +71,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ChatConnector
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.DesktopUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayerUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.FilePick
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.LocalFilePick
 import io.gitlab.marcosfariasdev.tyba.testing.AppFixture
 import io.gitlab.marcosfariasdev.tyba.testing.FakeDownloadHost
 import io.gitlab.marcosfariasdev.tyba.testing.OfflineOfficialRepo
@@ -93,10 +97,13 @@ import kotlinx.coroutines.test.TestCoroutineScheduler
 import kotlinx.coroutines.test.setMain
 import okio.Path.Companion.toOkioPath
 import java.awt.image.BufferedImage
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.lang.management.ManagementFactory
 import java.util.Locale
 import java.util.Properties
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 import javax.imageio.ImageIO
 import javax.swing.SwingUtilities
 import kotlin.coroutines.CoroutineContext
@@ -273,7 +280,7 @@ class Journey {
                         override val lifecycle: Lifecycle get() = reg
                     }
                     val start = System.nanoTime()
-                    setContent { CompositionLocalProvider(LocalDensity provides Density(size.density), LocalLifecycleOwner provides owner) { TestApp(fixture.graph, ui, desktop = if (size.desktop) DesktopUi() else null, newUser = official != null, extensions = official ?: fixture.graph.extensions) } }
+                    setContent { CompositionLocalProvider(LocalDensity provides Density(size.density), LocalLifecycleOwner provides owner, LocalFilePick provides journeyPick) { TestApp(fixture.graph, ui, desktop = if (size.desktop) DesktopUi() else null, newUser = official != null, extensions = official ?: fixture.graph.extensions) } }
                     waitForIdle()
                     startup = (System.nanoTime() - start) / NANOS_PER_MICRO
                     log("      startup: first composition ${startup / MICROS_PER_MILLI} ms")
@@ -327,6 +334,50 @@ class Journey {
             }
         }
         failure?.let { throw it }
+    }
+
+    // why: the system's file picker is out of reach offscreen, so the journey names the file that the next import gets (pick <file>)
+    private var picked: Pair<String, ByteArray>? = null
+
+    private val journeyPick: FilePick = { onPicked ->
+        {
+            val (name, bytes) = checkNotNull(picked) { "an import asked for a file and no pick came before it" }
+            onPicked(name) { bytes }
+        }
+    }
+
+    /**
+     * The file [name] of harness/fixtures/imports, kept there as text: a folder is the zip of its files, an .sql file the SQLite database it
+     * makes, and mihon.tachibk the backup that the tests of the Mihon import read.
+     */
+    private fun importFixture(name: String): Pair<String, ByteArray> {
+        val fixture = File(fixtures, "imports/$name")
+        return when {
+            name == "mihon.tachibk" -> name to sampleMihonBackup()
+
+            fixture.isDirectory -> {
+                val zip = ByteArrayOutputStream()
+                ZipOutputStream(zip).use { out ->
+                    fixture.listFiles().orEmpty().sorted().forEach {
+                        out.putNextEntry(ZipEntry(it.name))
+                        out.write(it.readBytes())
+                    }
+                }
+                "$name.zip" to zip.toByteArray()
+            }
+
+            fixture.extension == "sql" -> {
+                val db = File(out, ".import.db").apply { delete() }
+                BundledSQLiteDriver().open(db.path).use { c -> fixture.readText().split(";\n").filter { it.isNotBlank() }.forEach { c.execSQL(it) } }
+                val bytes = db.readBytes()
+                db.delete()
+                "${fixture.nameWithoutExtension}.db" to bytes
+            }
+
+            fixture.isFile -> name to fixture.readBytes()
+
+            else -> error("no fixture $fixture")
+        }
     }
 
     private fun ComposeUiTest.capture(name: String) {
@@ -429,6 +480,8 @@ class Journey {
                 onAllNodes(hasSetTextAction()).onLast().performTextClearance()
                 settle()
             }
+
+            "pick" -> picked = importFixture(need())
 
             "type" -> type(need())
 

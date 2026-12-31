@@ -156,9 +156,10 @@ internal fun AddSourceDialog(work: SoughtWork, search: SearchSession, installed:
     }
 }
 
+/** The field that searches the sources for a work, as Material's search bar. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun SourceSearchField(query: String, onQuery: (String) -> Unit, onSearch: () -> Unit, modifier: Modifier, color: Color) {
+internal fun SourceSearchField(query: String, onQuery: (String) -> Unit, onSearch: () -> Unit, modifier: Modifier, color: Color) {
     val focus = LocalFocusManager.current
     val text = rememberQueryState({ query }, onQuery)
     val voice = rememberSpokenField(text)
