@@ -86,9 +86,10 @@ private suspend fun ReceiveChannel<FloatArray>.next(): FloatArray? {
 
 private fun List<FloatArray>.flatten(): FloatArray {
     val all = FloatArray(sumOf { it.size })
-    fold(0) { at, piece ->
+    var at = 0
+    for (piece in this) {
         piece.copyInto(all, at)
-        at + piece.size
+        at += piece.size
     }
     return all
 }

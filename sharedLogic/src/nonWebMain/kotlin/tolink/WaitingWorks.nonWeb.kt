@@ -117,7 +117,7 @@ internal suspend fun addWaiting(db: TybaDatabase, works: List<NewWaiting>, now: 
 
     fun keep(row: PendingWork) {
         byId[row.id] = row
-        row.keys().forEach { byRef.getOrPut(it) { row.id } }
+        row.keys().forEach { val _ = byRef.getOrPut(it) { row.id } }
     }
     db.pendingWorks().listAll().forEach(::keep)
     val here = byId.toMap()

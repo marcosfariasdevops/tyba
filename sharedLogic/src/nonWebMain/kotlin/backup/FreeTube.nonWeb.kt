@@ -89,7 +89,7 @@ private fun subscriptionsOf(records: List<JsonObject>): ParsedImport {
     val groups = mutableListOf<Pair<String, List<SubKey>>>()
     var skipped = 0
     fun follow(id: String, name: String?, avatar: String?) {
-        subs.getOrPut(id) { Subscription(YOUTUBE_SOURCE, id, name?.ifBlank { null } ?: id, "https://www.youtube.com/channel/$id", avatar) }
+        val _ = subs.getOrPut(id) { Subscription(YOUTUBE_SOURCE, id, name?.ifBlank { null } ?: id, "https://www.youtube.com/channel/$id", avatar) }
     }
     for (p in records) {
         val old = p.text("channelId")

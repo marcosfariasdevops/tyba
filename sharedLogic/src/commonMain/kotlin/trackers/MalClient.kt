@@ -136,7 +136,7 @@ internal class MalClient(
             val part = page["data"] as? JsonArray ?: JsonArray(emptyList())
             rows += part.size
             // why: a list that changes between two pages can give a title again
-            for (row in part) row.jsonObject.let { found.getOrPut(it.getValue("node").jsonObject.getValue("id").jsonPrimitive.content) { listed(it.getValue("node").jsonObject, it["list_status"] as? JsonObject, comic) } }
+            for (row in part) row.jsonObject.let { val _ = found.getOrPut(it.getValue("node").jsonObject.getValue("id").jsonPrimitive.content) { listed(it.getValue("node").jsonObject, it["list_status"] as? JsonObject, comic) } }
             onRead(found.size)
             if (part.isEmpty() || (page["paging"] as? JsonObject).text("next") == null) return found.values.toList()
         }

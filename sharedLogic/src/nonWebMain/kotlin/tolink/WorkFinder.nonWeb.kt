@@ -108,16 +108,15 @@ internal class WorkFinder(private val db: TybaDatabase, private val sourceCalls:
                     // why: a site that is down fails for every work, so the rest of a long list is not tried now
                     if (failures == MAX_FAILURES) break
                     // why: caught for each work and not logged, since a list can have hundreds that a source throws on
-                    runCatchingContained { runtime.find(source, work) }.fold(
-                        onSuccess = { find ->
+                    runCatchingContained { runtime.find(source, work) }
+                        .onSuccess { find ->
                             failures = 0
                             db.pendingFinds().insertAll(listOf(find))
-                        },
-                        onFailure = { e ->
+                        }
+                        .onFailure { e ->
                             if (e.isFatal()) throw e
                             failures++
-                        },
-                    )
+                        }
                     round.answered(work, source)
                 }
             }

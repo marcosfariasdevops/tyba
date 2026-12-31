@@ -103,7 +103,7 @@ internal class AniListClient(private val http: HttpClient, private val endpoint:
             val before = found.size
             // why: an entry can be on lists of the user's own too, and one hidden from the lists of its status is only there
             for (list in part?.get("lists") as? JsonArray ?: JsonArray(emptyList())) {
-                for (e in list.jsonObject["entries"] as? JsonArray ?: JsonArray(emptyList())) e.jsonObject.let { found.getOrPut(it.getValue("mediaId").jsonPrimitive.content) { listed(it, comic) } }
+                for (e in list.jsonObject["entries"] as? JsonArray ?: JsonArray(emptyList())) e.jsonObject.let { val _ = found.getOrPut(it.getValue("mediaId").jsonPrimitive.content) { listed(it, comic) } }
             }
             onRead(found.size)
             val more = (part?.get("hasNextChunk") as? JsonPrimitive)?.booleanOrNull == true

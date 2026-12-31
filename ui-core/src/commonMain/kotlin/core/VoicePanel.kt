@@ -40,7 +40,6 @@ import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TooltipAnchorPosition
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -126,7 +125,7 @@ fun VoiceButton(field: SpokenField, modifier: Modifier = Modifier, onPress: () -
 @Composable
 private fun StopButton(enabled: Boolean, onStop: () -> Unit, modifier: Modifier) {
     val label = stringResource(CoreRes.string.voice_stop)
-    Tip(label, TooltipAnchorPosition.Below) { FilledIconButton(onStop, IconButtonDefaults.shapes(), modifier.testTag("voice-stop"), enabled) { Icon(Icons.Default.Stop, label) } }
+    Tip(label, TipSide.Below) { FilledIconButton(onStop, IconButtonDefaults.shapes(), modifier.testTag("voice-stop"), enabled) { Icon(Icons.Default.Stop, label) } }
 }
 
 /** What voice typing says of the search bar of the page, over the page; [modifier] places it. */

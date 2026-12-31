@@ -101,7 +101,9 @@ internal class ImportFile(
             }
         } finally {
             // why: SQLite leaves the last two beside a database in WAL mode that it opened read-only
-            for (end in listOf("", "-wal", "-shm")) runCatching { systemFileSystem().delete("$file$end".toPath(), mustExist = false) }
+            for (end in listOf("", "-wal", "-shm")) {
+                val _ = runCatching { systemFileSystem().delete("$file$end".toPath(), mustExist = false) }
+            }
         }
     }
 
@@ -132,7 +134,7 @@ internal class ImportFile(
     }
 
     override fun close() {
-        archive?.let { file -> runCatching { systemFileSystem().delete(file, mustExist = false) } }
+        archive?.let { file -> val _ = runCatching { systemFileSystem().delete(file, mustExist = false) } }
         archive = null
     }
 }
