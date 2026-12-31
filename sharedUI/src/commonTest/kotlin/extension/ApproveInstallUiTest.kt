@@ -35,6 +35,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_manual_paste
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_manual_review
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_manual_warning
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_no_addresses
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_none_available
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_none_offered
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_update
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.signManifestBundle
@@ -115,7 +117,9 @@ class ApproveInstallUiTest : UiTest() {
         onNodeWithTag("ext-approve").assertDoesNotExist()
     }
 
-    private fun ComposeUiTest.paste(manifest: String) {
+    private fun ComposeUiTest.paste(manifest: String, offers: StringResource = Res.string.ext_none_offered) {
+        // why: the offers above the button load on their own, and what they show moves it away from a press under way
+        waitUntil(timeoutMillis = EXTENSIONS_WAIT) { onAllNodesWithText(s(offers)).fetchSemanticsNodes().isNotEmpty() }
         press(s(Res.string.ext_manual_paste))
         val field = hasSetTextAction() and hasText("manifest.json")
         // why: the dialog is a window of its own, whose content can come after the press is done
@@ -181,7 +185,7 @@ class ApproveInstallUiTest : UiTest() {
 
     // why: no repo vouches for the code, so what was approved for the version before is shown again
     @Test fun aManualUpdateShowsAllItAsksForAgain() = settings(SettingsSection.MANUAL_INSTALL, installed = manifest("1.0.0", hidden = true), from = LOCAL_REPO, width = textDialogWidth) { graph ->
-        paste(manifest("1.1.0", hidden = true))
+        paste(manifest("1.1.0", hidden = true), offers = Res.string.ext_none_available)
         asks(s(Res.string.ext_approve_update, "Harbor Comics 1.1.0"), s(Res.string.ext_manual_warning), s(Res.string.ext_approve_reach), "harbor.example", s(Res.string.ext_approve_browser))
         approve(graph, "1.1.0")
     }
