@@ -1,3 +1,0 @@
-# why: where the rest of the build's output is, which git and Gradle's inputs leave out
-[build]
-target-dir = "../../build/translation/cargo"

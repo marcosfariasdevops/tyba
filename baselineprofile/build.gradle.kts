@@ -10,7 +10,7 @@ android {
         minSdk = libs.versions.android.minSdk.get().toInt()
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
-    targetProjectPath = ":androidApp"
+    targetProjectPath = ":app:androidApp"
     // why: generation is a manual step on a Gradle managed device (needs KVM), so no connected device is assumed
     testOptions.managedDevices.localDevices {
         create("pixel6Api34") {

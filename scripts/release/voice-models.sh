@@ -3,7 +3,7 @@
 #   GH_TOKEN=<token> GH_REPO=<owner>/<repo> sh scripts/release/voice-models.sh
 set -eu
 . "$(dirname "$0")/publish-models.sh"
-read_manifest sharedLogic/src/commonMain/kotlin/voice/VoiceModelManifest.kt
+read_manifest core/sharedLogic/src/commonMain/kotlin/voice/VoiceModelManifest.kt
 
 # why: never the author's GitHub repository, which has other bytes under some of the same names
 source=https://huggingface.co/TelegramMessenger/TinyASR

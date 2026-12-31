@@ -12,8 +12,8 @@ You need JDK 25 (`jdk` in `gradle/libs.versions.toml`) and the Android SDK (`loc
 
 ```sh
 sh scripts/dev/setup.sh                       # once: the git hooks and tyba-gradle
-./gradlew :desktopApp:run                     # run the desktop app
-./gradlew :androidApp:assembleDebug           # build the Android app
+./gradlew :app:desktopApp:run                     # run the desktop app
+./gradlew :app:androidApp:assembleDebug           # build the Android app
 sh scripts/check/fast.sh --fix                # format and regenerate before committing
 ```
 

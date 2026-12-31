@@ -37,9 +37,9 @@ plugins {
 // why: one root report (build/reports/kover/report.xml) is the report coverageRatchet reads; androidApp is not measured, so its
 // unit tests (Robolectric included) add no coverage and the Android app stays outside the ratchet (docs/testing.md).
 // Each of these modules applies tyba.kover; :architecture has no main code to measure
-val measured = listOf(":extension-api", ":sharedLogic", ":testing", ":sharedUI", ":desktopApp", ":harness")
-// why: ui-core, feature-reader, feature-player, feature-subscriptions and feature-settings keep the sharedui package names, so their classes count under the sharedUI floor; the report measures them without giving them a floor yet. desktop-webview keeps the desktop package name and counts under the desktopApp floor
-val reported = listOf(":extension-api", ":sharedLogic", ":testing", ":ui-core", ":feature-reader", ":feature-player", ":feature-subscriptions", ":feature-settings", ":sharedUI", ":desktop-webview", ":desktopApp", ":harness")
+val measured = listOf(":extension-api", ":core:sharedLogic", ":testing", ":app:sharedUI", ":app:desktopApp", ":harness")
+// why: ui-core and the feature modules keep the sharedui package names, so their classes count under the sharedUI floor; the report measures them without giving them a floor yet. desktop-webview keeps the desktop package name and counts under the desktopApp floor
+val reported = listOf(":extension-api", ":core:sharedLogic", ":testing", ":app:ui-core", ":app:feature:reader", ":app:feature:player", ":app:feature:subscriptions", ":app:feature:settings", ":app:sharedUI", ":app:desktop-webview", ":app:desktopApp", ":harness")
 dependencies { reported.forEach { kover(project(it)) } }
 
 kover {
@@ -47,14 +47,14 @@ kover {
         filters {
             excludes {
                 // why: generated code (Compose resources, Room's DAO, migration and database implementations) has no test to write (ADR 0015)
-                packages("io.gitlab.marcosfariasdev.tyba.sharedui.resources", "io.gitlab.marcosfariasdev.tyba.uicore.resources", "io.gitlab.marcosfariasdev.tyba.featurereader.resources", "io.gitlab.marcosfariasdev.tyba.featureplayer.resources", "io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources", "io.gitlab.marcosfariasdev.tyba.featuresettings.resources", "tyba.desktopapp.generated.resources")
+                packages("io.gitlab.marcosfariasdev.tyba.sharedui.resources", "io.gitlab.marcosfariasdev.tyba.uicore.resources", "io.gitlab.marcosfariasdev.tyba.featurereader.resources", "io.gitlab.marcosfariasdev.tyba.featureplayer.resources", "io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources", "io.gitlab.marcosfariasdev.tyba.featuresettings.resources", "tyba.app.desktopapp.generated.resources")
                 classes("*_Impl", "*_Impl$*", "*DatabaseConstructor", "*DatabaseConstructor$*")
             }
         }
     }
 }
 
-tasks.named<CoverageRatchet>("coverageRatchet") { modules.set(measured.map { it.removePrefix(":") }) }
+tasks.named<CoverageRatchet>("coverageRatchet") { modules.set(measured.map { it.substringAfterLast(":") }) }
 
 // why: gradle/gradle-daemon-jvm.properties picks the JVM the daemon starts on; it is written by this task, so the version comes from the
 // same catalog entry as the toolchain

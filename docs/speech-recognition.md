@@ -4,7 +4,7 @@ How Tyba writes down what a person says without sending the sound anywhere. [Voi
 
 ## The interface
 
-`SpeechRecognizer` (`sharedLogic/src/commonMain/kotlin/voice/SpeechRecognizer.kt`) is all the app sees. Each platform module binds it.
+`SpeechRecognizer` (`core/sharedLogic/src/commonMain/kotlin/voice/SpeechRecognizer.kt`) is all the app sees. Each platform module binds it.
 
 - `available` is false where the library is missing or does not load. `load` then fails too, and nothing else of the app changes.
 - `load(directory, group)` reads `<group>.tzf` and `silero_vad.onnx`, unpacked, and gives a `SpeechModel`. A group is a model's languages, such as `en-es-it-pt`. The adapter checks that the files are there.
@@ -17,13 +17,13 @@ How Tyba writes down what a person says without sending the sound anywhere. [Voi
 
 ## The library
 
-`TinyAsrAdapter` is the only code that knows TinyASR. It speaks to `sharedLogic/speech`, a small Rust library around it.
+`TinyAsrAdapter` is the only code that knows TinyASR. It speaks to `core/sharedLogic/speech`, a small Rust library around it.
 
 ```mermaid
 flowchart LR
     A["TinyAsrAdapter"] --> J["JniTinyAsr<br/>Android and desktop"]
     A --> S["LinkedTinyAsr.swift<br/>iOS"]
-    J --> R["sharedLogic/speech"]
+    J --> R["core/sharedLogic/speech"]
     S --> R
     R --> T["TinyASR at the pinned commit"]
 ```
@@ -34,6 +34,6 @@ flowchart LR
 
 ## Building it
 
-`scripts/package/device-library.sh speech` builds it, as [for translation](translation.md#building-it), with `:androidApp:speechLibrary`, `:desktopApp:speechLibrary` and, for iOS, `sharedLogic/device-libraries`, which joins the two into one library, in one Xcode build phase ([why](adr/0032-on-device-speech-library.md#decision)). `.github/workflows/device-libraries.yml` writes down an English recording with it on each platform.
+`scripts/package/device-library.sh speech` builds it, as [for translation](translation.md#building-it), with `:app:androidApp:speechLibrary`, `:app:desktopApp:speechLibrary` and, for iOS, `core/sharedLogic/device-libraries`, which joins the two into one library, in one Xcode build phase ([why](adr/0032-on-device-speech-library.md#decision)). `.github/workflows/device-libraries.yml` writes down an English recording with it on each platform.
 
 To move to another commit, change it in the script and in `docs/licenses/tinyasr.txt`.

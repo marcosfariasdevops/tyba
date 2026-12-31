@@ -54,10 +54,10 @@ mkdir "$tmp/cache"
 task a '\:convention\:compileKotlin' 2026-01-01
 task b '\:convention\:compileKotlin' 2026-01-02
 task c '\:convention\:detektMain' 2026-01-01
-task d '\:sharedUI\:compileKotlinJvm' 2026-01-02
+task d '\:app\:sharedUI\:compileKotlinJvm' 2026-01-02
 sh scripts/ci/build-cache.sh start
 sleep 0.05
-task e '\:sharedUI\:compileKotlinJvm' 2026-01-03
+task e '\:app\:sharedUI\:compileKotlinJvm' 2026-01-03
 sh scripts/ci/build-cache.sh trim > /dev/null
 expect "the newest outputs of build-logic stay" bce
 

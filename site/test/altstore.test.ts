@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { addSourceLinks, altStoreSource } from "../src/altstore.ts";
 
-const read = (path: string) => readFileSync(new URL(`../../iosApp/${path}`, import.meta.url), "utf8");
+const read = (path: string) => readFileSync(new URL(`../../app/iosApp/${path}`, import.meta.url), "utf8");
 const infoPlist = read("Tyba/Info.plist");
 const project = read("Tyba.xcodeproj/project.pbxproj");
 

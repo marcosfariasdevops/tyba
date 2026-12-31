@@ -1,6 +1,6 @@
 #!/bin/sh
 # Proves on a booted simulator that the installed debug app's traffic goes through a WireGuard tunnel (docs/network.md, iosApp's
-# TunnelProof.kt). The WireGuard server is iosApp/tunnel/peer on this machine: inside its tunnel a name that no other resolver knows leads to
+# TunnelProof.kt). The WireGuard server is app/iosApp/tunnel/peer on this machine: inside its tunnel a name that no other resolver knows leads to
 # media-server.py. The app connects, reads a file, plays an HLS playlist and downloads a DASH manifest by that name, opens the tunnel's sockets
 # again and starts it anew. Then this script stops the WireGuard server, and no request may leave, also not to <direct name>, which this machine resolves to 127.0.0.1
 # (ios.yml adds it to /etc/hosts). It has to look public, since iOS connects to localhost past any proxy. DNS queries are not watched.
@@ -23,7 +23,7 @@ work=$(mktemp -d)
 data=$(xcrun simctl get_app_container "$udid" "$bundle" data)
 config=$data/tmp/proof.conf
 # why: a built program, since stopping `go run` leaves the one it started running
-(cd "$(dirname "$0")/../../iosApp/tunnel" && GOTOOLCHAIN=auto go build -o "$work/peer" ./peer)
+(cd "$(dirname "$0")/../../app/iosApp/tunnel" && GOTOOLCHAIN=auto go build -o "$work/peer" ./peer)
 serve_media "$udid" "$port" "$work/video" "$work/audio" "$served" "DNS:localhost,DNS:$name,DNS:$direct"
 "$work/peer" "$port" "$config" > "$peered" 2>&1 &
 peer=$!

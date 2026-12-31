@@ -1,8 +1,8 @@
 #!/bin/sh
 # Builds a library that works on the device alone, for one target, from source: a project at its pinned commit behind the app's own calls.
-#   translation   TinyTranslate, behind sharedLogic/translation (docs/translation.md)
-#   speech        TinyASR, behind sharedLogic/speech (docs/speech-recognition.md)
-#   device        both in one, for iOS (sharedLogic/device-libraries)
+#   translation   TinyTranslate, behind core/sharedLogic/translation (docs/translation.md)
+#   speech        TinyASR, behind core/sharedLogic/speech (docs/speech-recognition.md)
+#   device        both in one, for iOS (core/sharedLogic/device-libraries)
 # Gradle runs it for the desktop package and the APK, and an Xcode build phase for the iOS app. Needs git, cargo (https://rustup.rs, which also
 # installs the compiler version and the targets the crate names) and, for Android, the NDK in ANDROID_NDK_HOME or in the SDK's ndk folder.
 # Usage: sh scripts/package/device-library.sh <library> desktop <out dir>    libtyba<library>.so, .dylib or tyba<library>.dll of this machine
@@ -37,8 +37,8 @@ esac
 min_sdk=29
 
 root=$(cd "$(dirname "$0")/../.." && pwd)
-crate=$root/sharedLogic/$library
-[ "$library" != device ] || crate=$root/sharedLogic/device-libraries
+crate=$root/core/sharedLogic/$library
+[ "$library" != device ] || crate=$root/core/sharedLogic/device-libraries
 name=tyba$library
 work=$root/build/$library
 upstream=$work/${project:-}
@@ -115,7 +115,7 @@ case $kind in
     desktop)
         case $(uname -s) in
             Darwin)
-                # why: the oldest macOS the package runs on (desktopApp/build.gradle.kts)
+                # why: the oldest macOS the package runs on (app/desktopApp/build.gradle.kts)
                 export MACOSX_DEPLOYMENT_TARGET=11.0
                 file=lib$name.dylib
                 ;;
@@ -157,12 +157,12 @@ ABIS
         # why: libdovi in libmpv's build brings a Rust standard library of its own, and both export the same symbols. As one object that shows only
         # the app's calls, ours meets nobody else's
         set --
-        for call in $(sed -n 's/.*[ *]\(tyba_[a-z_]*\)(.*/\1/p' "$root"/sharedLogic/*/include/tyba*.h); do set -- "$@" "-Wl,-u,_$call" "-Wl,-exported_symbol,_$call"; done
+        for call in $(sed -n 's/.*[ *]\(tyba_[a-z_]*\)(.*/\1/p' "$root"/core/sharedLogic/*/include/tyba*.h); do set -- "$@" "-Wl,-u,_$call" "-Wl,-exported_symbol,_$call"; done
         xcrun --sdk "$kind" clang -target "$clang" -r -nostdlib "$@" -o "$work/$kind/$name.o" "$work/$kind/whole.a"
         rm -f "$out/lib$name.a"
         xcrun libtool -static -o "$out/lib$name.a" "$work/$kind/$name.o"
         mkdir -p "$out/include"
-        cp "$root"/sharedLogic/*/include/tyba*.h "$out/include/"
+        cp "$root"/core/sharedLogic/*/include/tyba*.h "$out/include/"
         ;;
     models)
         fresh=$(mktemp -d "$work/fetch.XXXXXX")

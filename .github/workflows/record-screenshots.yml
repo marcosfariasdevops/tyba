@@ -43,14 +43,14 @@ jobs:
           fi
       - name: record
         # why: one part's failed scene must not keep the other parts from recording
-        run: ./gradlew :sharedUI:recordScreenshots --continue
+        run: ./gradlew :app:sharedUI:recordScreenshots --continue
       - name: goldens
         # why: a failed scene keeps its old PNG, and the others are worth more than a second full run
         if: success() || failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: screen-goldens
-          path: sharedUI/src/jvmTest/screenshots/golden
+          path: app/sharedUI/src/jvmTest/screenshots/golden
           if-no-files-found: error
           retention-days: 7
 
@@ -66,7 +66,7 @@ jobs:
     permissions:
       contents: write
     env:
-      GOLDEN: sharedUI/src/jvmTest/screenshots/golden
+      GOLDEN: app/sharedUI/src/jvmTest/screenshots/golden
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

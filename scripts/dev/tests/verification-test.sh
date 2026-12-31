@@ -17,9 +17,9 @@ change() {
 passes() { sh "$check" dev > /dev/null 2>&1; }
 
 new_repo
-mkdir -p gradle sharedLogic
+mkdir -p gradle core/sharedLogic
 printf '[versions]\nkotlin = "1"\n' > gradle/libs.versions.toml
-echo 'plugins { }' > sharedLogic/build.gradle.kts
+echo 'plugins { }' > core/sharedLogic/build.gradle.kts
 echo '<verification-metadata/>' > gradle/verification-metadata.xml
 git add -A && git commit -q -m "chore: build" && git push -q origin dev
 
@@ -30,17 +30,17 @@ echo '<verification-metadata> </verification-metadata>' > gradle/verification-me
 git commit -qam "build: regenerate"
 expect "a catalog change with the metadata passes" passes
 
-change sharedLogic/build.gradle.kts '    implementation(libs.okio)' "build: add okio"
+change core/sharedLogic/build.gradle.kts '    implementation(libs.okio)' "build: add okio"
 expect "a new dependency line fails" ! passes
-change sharedLogic/build.gradle.kts '    implementation("com.example:lib:1.0")' "build: add lib"
+change core/sharedLogic/build.gradle.kts '    implementation("com.example:lib:1.0")' "build: add lib"
 expect "a coordinate string fails" ! passes
-change sharedLogic/build.gradle.kts '    alias(libs.plugins.ksp)' "build: add ksp"
+change core/sharedLogic/build.gradle.kts '    alias(libs.plugins.ksp)' "build: add ksp"
 expect "a plugin alias fails" ! passes
-change sharedLogic/build.gradle.kts '// why: implementation(libs.okio) is not needed' "docs: comment"
+change core/sharedLogic/build.gradle.kts '// why: implementation(libs.okio) is not needed' "docs: comment"
 expect "a comment passes" passes
-change sharedLogic/build.gradle.kts 'tasks.register("x")' "build: a task"
+change core/sharedLogic/build.gradle.kts 'tasks.register("x")' "build: a task"
 expect "a line with no dependency passes" passes
-change sharedLogic/build.gradle.kts 'val version = 1' "build: x
+change core/sharedLogic/build.gradle.kts 'val version = 1' "build: x
 
 Verification-Metadata: unchanged"
 expect "the trailer passes a flagged line" passes

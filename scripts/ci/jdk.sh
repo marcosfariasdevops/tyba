@@ -1,5 +1,5 @@
 #!/bin/sh
-# why: jlink and ProGuard read the Temurin jmods of jdkBuild in desktopApp/build.gradle.kts, and jlink refuses jmods of another build,
+# why: jlink and ProGuard read the Temurin jmods of jdkBuild in app/desktopApp/build.gradle.kts, and jlink refuses jmods of another build,
 # so every Gradle job runs that exact JDK. actions/setup-java's Temurin versions cannot name a respin such as 25.0.5.1+2, so this fetches
 # Temurin's archive for setup-java's jdkfile mode, checked against the sha256 Temurin publishes beside it, as the Jmods task does.
 # Usage: sh scripts/ci/jdk.sh <file>   (writes the JDK archive for the runner's RUNNER_OS and RUNNER_ARCH there, Linux x64 when unset,
@@ -7,8 +7,11 @@
 set -eu
 out=$1
 cd "$(dirname "$0")/../.."
-build=$(sed -n 's/^val jdkBuild = "\(.*\)"$/\1/p' desktopApp/build.gradle.kts)
-[ -n "$build" ] || { echo "no jdkBuild in desktopApp/build.gradle.kts" >&2; exit 1; }
+# why: the benchmark runs this script on commits from before the module moved into app/ (#2396)
+file=app/desktopApp/build.gradle.kts
+[ -f $file ] || file=desktopApp/build.gradle.kts
+build=$(sed -n 's/^val jdkBuild = "\(.*\)"$/\1/p' $file)
+[ -n "$build" ] || { echo "no jdkBuild in $file" >&2; exit 1; }
 major=${build%%.*}
 case ${RUNNER_OS:-Linux} in Windows) os=windows ext=zip ;; macOS) os=mac ext=tar.gz ;; *) os=linux ext=tar.gz ;; esac
 case ${RUNNER_ARCH:-X64} in ARM64) arch=aarch64 ;; *) arch=x64 ;; esac

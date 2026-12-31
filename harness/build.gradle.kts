@@ -6,9 +6,9 @@ plugins {
 }
 
 dependencies {
-    implementation(projects.sharedLogic)
+    implementation(projects.core.sharedLogic)
     // why: record loads the pages of an extension with webview in the system's web engine, as the app does (#2402)
-    implementation(projects.desktopWebview)
+    implementation(projects.app.desktopWebview)
     implementation(libs.bouncycastle)
     implementation(libs.ktor.client.core)
     runtimeOnly(libs.slf4j.nop)

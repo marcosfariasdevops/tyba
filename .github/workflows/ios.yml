@@ -1,6 +1,6 @@
 name: ios
 
-# Builds the iOS app: the Kotlin framework of :iosApp, which only links on macOS, the Swift app around it for the simulator and for a device,
+# Builds the iOS app: the Kotlin framework of :app:iosApp, which only links on macOS, the Swift app around it for the simulator and for a device,
 # and a start on a simulator with a screenshot. The .ipa is not signed, so it installs only through a tool that signs it with the user's own
 # certificate and profile; the simulator's app is signed ad hoc, which takes no certificate. release.yml starts it on the tag with upload, which
 # builds the .ipa alone and attaches it to the tag's GitHub release. Its tests job runs the common tests on a simulator. A pull request into dev that changes iOS code or what this workflow runs starts it,
@@ -13,15 +13,15 @@ on:
   pull_request:
     branches: [dev]
     paths:
-      - 'iosApp/**'
-      - '*/src/iosMain/**'
-      - '*/src/iosTest/**'
-      - '*/src/skiaMain/**'
+      - 'app/iosApp/**'
+      - '**/src/iosMain/**'
+      - '**/src/iosTest/**'
+      - '**/src/skiaMain/**'
       - 'scripts/ios/**'
       - 'scripts/package/device-library.sh'
-      - 'sharedLogic/device-libraries/**'
-      - 'sharedLogic/speech/**'
-      - 'sharedLogic/translation/**'
+      - 'core/sharedLogic/device-libraries/**'
+      - 'core/sharedLogic/speech/**'
+      - 'core/sharedLogic/translation/**'
       - '.github/workflows/ios.yml'
       - '!**/AGENTS.md'
   # why: from the default branch's copy of this file, dev (nightly.yml), and after its jobs
@@ -149,17 +149,17 @@ jobs:
       - name: compile
         env:
           TARGET: ${{ matrix.target }}
-        run: ./gradlew --console=plain -Pios ":iosApp:compileKotlin$TARGET"
+        run: ./gradlew --console=plain -Pios ":app:iosApp:compileKotlin$TARGET"
       # why: a step of its own, so an undefined symbol or a heap that ran out reads apart from Xcode's output
       - name: link
         env:
           TARGET: ${{ matrix.target }}
           CONFIGURATION: ${{ matrix.configuration }}
-        run: ./gradlew --console=plain -Pios ":iosApp:link${CONFIGURATION}Framework$TARGET"
+        run: ./gradlew --console=plain -Pios ":app:iosApp:link${CONFIGURATION}Framework$TARGET"
       # why: the image has no Go on its path, and the project's tunnel phase needs it (scripts/ios/tunnel.sh)
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version-file: iosApp/tunnel/go.mod
+          go-version-file: app/iosApp/tunnel/go.mod
           cache: false
       # why: -target needs no scheme, and the project's build phase finds the framework linked above up to date
       - name: xcodebuild
@@ -173,7 +173,7 @@ jobs:
           if [ "$SDK" = iphonesimulator ]; then
             signing=(CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- CODE_SIGN_ENTITLEMENTS=Tyba/Simulator.entitlements)
           fi
-          xcodebuild build -project iosApp/Tyba.xcodeproj -target Tyba -configuration "$CONFIGURATION" -sdk "$SDK" \
+          xcodebuild build -project app/iosApp/Tyba.xcodeproj -target Tyba -configuration "$CONFIGURATION" -sdk "$SDK" \
             MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION="$VERSION" \
             SYMROOT="$RUNNER_TEMP/xcode" OBJROOT="$RUNNER_TEMP/xcode/obj" "${signing[@]}"
           mkdir -p dist
@@ -305,16 +305,16 @@ jobs:
         run: echo 'org.gradle.jvmargs=-Xmx5g -XX:+UseG1GC -XX:+UseCompactObjectHeaders' >> "${GRADLE_USER_HOME:-$HOME/.gradle}/gradle.properties"
       # why: a step of its own, so a link that fails reads apart from a test that does
       - name: link
-        run: ./gradlew --console=plain -Pios :extension-api:linkDebugTestIosSimulatorArm64 :sharedLogic:linkDebugTestIosSimulatorArm64
+        run: ./gradlew --console=plain -Pios :extension-api:linkDebugTestIosSimulatorArm64 :core:sharedLogic:linkDebugTestIosSimulatorArm64
       - name: tests
-        run: ./gradlew --console=plain --continue -Pios :extension-api:iosSimulatorArm64Test :sharedLogic:iosSimulatorArm64Test
+        run: ./gradlew --console=plain --continue -Pios :extension-api:iosSimulatorArm64Test :core:sharedLogic:iosSimulatorArm64Test
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ failure() }}
         with:
           name: ios-tests
           path: |
-            */build/reports/tests
-            */build/test-results
+            **/build/reports/tests
+            **/build/test-results
           if-no-files-found: ignore
           retention-days: 7
 

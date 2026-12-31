@@ -7,8 +7,8 @@ Dictation into text fields on the device sends no sound to anyone and needs no k
 
 ## Decision
 - The app sees an interface of its own (`SpeechRecognizer`); one adapter knows the library ([ADR 0027](0027-outside-tools-behind-adapters.md)).
-- It is built as the translation library is ([ADR 0031](0031-on-device-translation-library.md)): a small crate of ours, `sharedLogic/speech`, for JNI and for Swift, over source fetched by its commit hash. One script, one Gradle task type and one workflow build both.
-- The iOS app links both crates as one library, `sharedLogic/device-libraries`. Apart, each brings a Rust standard library, and Apple's linker refuses the second: it takes three routines that unwind the stack, and C++ and Objective-C have two.
+- It is built as the translation library is ([ADR 0031](0031-on-device-translation-library.md)): a small crate of ours, `core/sharedLogic/speech`, for JNI and for Swift, over source fetched by its commit hash. One script, one Gradle task type and one workflow build both.
+- The iOS app links both crates as one library, `core/sharedLogic/device-libraries`. Apart, each brings a Rust standard library, and Apple's linker refuses the second: it takes three routines that unwind the stack, and C++ and Objective-C have two.
 - The pinned commit comes after the change of its licence from GPL-3.0 to Apache-2.0.
 - The person's language is given to it, never detected.
 

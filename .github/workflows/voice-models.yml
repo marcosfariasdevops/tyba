@@ -6,7 +6,7 @@ on:
   push:
     branches: [dev]
     paths:
-      - sharedLogic/src/commonMain/kotlin/voice/VoiceModelManifest.kt
+      - core/sharedLogic/src/commonMain/kotlin/voice/VoiceModelManifest.kt
       - scripts/release/voice-models.sh
       - scripts/release/publish-models.sh
       - .github/workflows/voice-models.yml

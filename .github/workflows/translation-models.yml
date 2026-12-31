@@ -6,7 +6,7 @@ on:
   push:
     branches: [dev]
     paths:
-      - sharedLogic/src/commonMain/kotlin/translation/device/ModelManifest.kt
+      - core/sharedLogic/src/commonMain/kotlin/translation/device/ModelManifest.kt
       - scripts/release/translation-models.sh
       - scripts/release/publish-models.sh
       - .github/workflows/translation-models.yml

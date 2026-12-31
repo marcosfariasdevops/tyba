@@ -4,3 +4,5 @@
 # The Gradle task :extension-api:compileTestKotlinIosArm64, whose module name ends in "api".
 269b80fda5dd99e532184471448cee8d12aea3fe:scripts/ci/affected.sh:generic-api-key:118
 269b80fda5dd99e532184471448cee8d12aea3fe:scripts/ci/affected-test.sh:generic-api-key:188
+15469da15d57c523a6dc78a1a105966ff94eb989:scripts/ci/affected.sh:generic-api-key:139
+15469da15d57c523a6dc78a1a105966ff94eb989:scripts/ci/affected-test.sh:generic-api-key:196

@@ -6,7 +6,7 @@ plugins {
 kotlin {
     sourceSets {
         commonMain.dependencies {
-            api(projects.sharedLogic)
+            api(projects.core.sharedLogic)
             api(libs.kotlin.test)
             api(libs.coroutines.test)
             implementation(libs.ktor.client.mock)

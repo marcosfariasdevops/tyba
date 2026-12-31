@@ -26,13 +26,14 @@ fi
 misses=$(mktemp)
 trap 'rm -f "$misses"' EXIT
 
-generated=' androidApp/src/release/generated '
+generated=' app/androidApp/src/release/generated '
 vendored=$(sed -n 's|^    "\([^"]*\)": {$|.agents/skills/\1/|p' skills-lock.json)
 tops=$(git ls-files | sed -n 's|^\([^/]*\)/.*|\1|p' | sort -u | tr '\n' ' ')
+cores=$(git ls-files core | sed -n 's|^\(core/[^/]*\)/.*|\1|p' | sort -u | tr '\n' ' ')
 
 # why: .agent-delegate/ holds records of past delegated runs (tyba-flow); a path a handoff named can be gone after a later merge
 git ls-files '*.md' | grep -v -e '^CHANGELOG\.md$' -e '/composeResources/' -e '^\.agent-delegate/' | grep -vF -e "${vendored:-//none//}" | while IFS= read -r file; do
-    awk -v tops=" $tops" -v generated="$generated" '
+    awk -v tops=" $tops" -v cores=" $cores" -v generated="$generated" '
         /^[ \t]*(```|~~~)/ { fenced = !fenced; next }
         fenced { next }
         {
@@ -54,6 +55,9 @@ git ls-files '*.md' | grep -v -e '^CHANGELOG\.md$' -e '/composeResources/' -e '^
                 if (("/" span "/") ~ /\/build\//) continue
                 first = span; sub(/\/.*$/, "", first)
                 if (index(tops, " " first " ") == 0) continue
+                # why: the docs also write `core/Theme.kt` for a file of a module'"'"'s own `core` package
+                split(span, part, "/")
+                if (first == "core" && index(cores, " core/" part[2] " ") == 0) continue
                 skip = 0
                 n = split(generated, g, " ")
                 for (i = 1; i <= n; i++) if (index(span, g[i]) == 1) skip = 1

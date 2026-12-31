@@ -4,7 +4,7 @@ How Tyba translates without sending the text anywhere: the interface the rest of
 
 ## The interface
 
-`DeviceTranslator` (`sharedLogic/src/commonMain/kotlin/translation/device/DeviceTranslator.kt`) is all the app sees. Each platform module binds it.
+`DeviceTranslator` (`core/sharedLogic/src/commonMain/kotlin/translation/device/DeviceTranslator.kt`) is all the app sees. Each platform module binds it.
 
 - `available` is false where the library is missing or does not load. `load` then fails too, and nothing else of the app changes.
 - `load(directory, languages)` reads the model files of one direction and gives a `TranslationModel`, which holds about 65 MB until `close`. Languages are tags: the first part names the files, and a region or script of the target picks its variant (`pt-PT`, `zh-Hant`).
@@ -16,17 +16,17 @@ A direction needs five files in the directory, unpacked: `core.ttpack`, `<source
 
 Its search keeps the four best candidates of each word, the slower and better of the two settings that were measured ([#2343](https://github.com/marcosfariasdevops/tyba/issues/2343)).
 
-Its one caller is `DeviceTranslation` (`sharedLogic/src/commonMain/kotlin/translation/device/DeviceTranslation.kt`), which keeps the last direction loaded for 30 seconds. What the person sees of it is in [library.md](library.md#this-device).
+Its one caller is `DeviceTranslation` (`core/sharedLogic/src/commonMain/kotlin/translation/device/DeviceTranslation.kt`), which keeps the last direction loaded for 30 seconds. What the person sees of it is in [library.md](library.md#this-device).
 
 ## The library
 
-`TinyTranslateAdapter` is the only code that knows TinyTranslate. It speaks to `sharedLogic/translation`, a small Rust library around it.
+`TinyTranslateAdapter` is the only code that knows TinyTranslate. It speaks to `core/sharedLogic/translation`, a small Rust library around it.
 
 ```mermaid
 flowchart LR
     A["TinyTranslateAdapter"] --> J["JniTinyTranslate<br/>Android and desktop"]
     A --> S["LinkedTinyTranslate.swift<br/>iOS"]
-    J --> R["sharedLogic/translation"]
+    J --> R["core/sharedLogic/translation"]
     S --> R
     R --> T["TinyTranslate at the pinned commit"]
 ```
@@ -37,13 +37,13 @@ flowchart LR
 
 ## Building it
 
-`scripts/package/device-library.sh translation` fetches TinyTranslate at the commit it names and builds the library for one target; the same script builds the one of [speech recognition](speech-recognition.md). It needs `git` and [Rust](https://rustup.rs), which installs the compiler version of `sharedLogic/translation/rust-toolchain.toml` by itself, and for Android the NDK.
+`scripts/package/device-library.sh translation` fetches TinyTranslate at the commit it names and builds the library for one target; the same script builds the one of [speech recognition](speech-recognition.md). It needs `git` and [Rust](https://rustup.rs), which installs the compiler version of `core/sharedLogic/translation/rust-toolchain.toml` by itself, and for Android the NDK.
 
 | Platform | Who runs it | Where the library goes |
 |---|---|---|
-| Android | `:androidApp:translationLibrary`, when an APK is built | `lib/<abi>` of the APK, for the four ABIs |
-| Linux, Windows, macOS | `:desktopApp:translationLibrary`, when a package is built or `:desktopApp:run` starts | the app resources, for the machine that builds |
-| iOS | a build phase of `iosApp/Tyba.xcodeproj` | linked into the app, in one library with [speech recognition](speech-recognition.md#building-it) |
+| Android | `:app:androidApp:translationLibrary`, when an APK is built | `lib/<abi>` of the APK, for the four ABIs |
+| Linux, Windows, macOS | `:app:desktopApp:translationLibrary`, when a package is built or `:app:desktopApp:run` starts | the app resources, for the machine that builds |
+| iOS | a build phase of `app/iosApp/Tyba.xcodeproj` | linked into the app, in one library with [speech recognition](speech-recognition.md#building-it) |
 
 - Compiling and testing the app need neither Rust nor the NDK. The hot run and the tests have no library, so there `available` is false.
 - `.github/workflows/device-libraries.yml` builds both libraries for every platform when one changes, and translates a sentence with real model files on each one: on the five desktop runners, on an Android emulator and on an iOS simulator. The emulator loads the libraries of `x86_64` and `x86`; for the two ARM ABIs only the crate's own tests run there. The same workflow runs `JniTinyTranslateTest`, which the gate skips.

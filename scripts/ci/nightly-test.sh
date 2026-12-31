@@ -24,24 +24,24 @@ expect() {
 }
 
 # 629680ae changes only sharedLogic's tests; fea53d28 changes only docs/build-performance.md
-expect "" 629680ae true sharedLogic
-expect 629680ae 629680ae false sharedLogic
-expect 629680ae^ 629680ae true sharedLogic
-expect fea53d28^ fea53d28 false sharedLogic
-expect fea53d28^ fea53d28 false androidApp desktopApp
+expect "" 629680ae true core:sharedLogic
+expect 629680ae 629680ae false core:sharedLogic
+expect 629680ae^ 629680ae true core:sharedLogic
+expect fea53d28^ fea53d28 false core:sharedLogic
+expect fea53d28^ fea53d28 false app:androidApp app:desktopApp
 # why: androidApp depends on sharedLogic, so a sharedLogic change runs the release builds too
-expect 629680ae^ 629680ae true androidApp desktopApp
-expect 0000000000000000000000000000000000000000 629680ae true sharedLogic
-NIGHTLY_FORCE=1 expect 629680ae 629680ae true sharedLogic
+expect 629680ae^ 629680ae true app:androidApp app:desktopApp
+expect 0000000000000000000000000000000000000000 629680ae true core:sharedLogic
+NIGHTLY_FORCE=1 expect 629680ae 629680ae true core:sharedLogic
 
 # 539abeaf changes only packaging/flatpak/tyba.sh.
-NIGHTLY_TEST_JOB=flatpak-arm64 expect 539abeaf^ 539abeaf true desktopApp
-NIGHTLY_TEST_JOB=flatpak-arm64 expect fea53d28^ fea53d28 false desktopApp
-NIGHTLY_TEST_JOB=flatpak-arm64 expect 629680ae^ 629680ae false desktopApp
-NIGHTLY_TEST_JOB=flatpak-arm64 expect bcc41e29^ bcc41e29 true desktopApp
-NIGHTLY_TEST_JOB=flatpak-arm64 expect "" 539abeaf true desktopApp
-NIGHTLY_TEST_JOB=flatpak-arm64 NIGHTLY_FORCE=1 expect 539abeaf 539abeaf true desktopApp
-expect 539abeaf^ 539abeaf false desktopApp
+NIGHTLY_TEST_JOB=flatpak-arm64 expect 539abeaf^ 539abeaf true app:desktopApp
+NIGHTLY_TEST_JOB=flatpak-arm64 expect fea53d28^ fea53d28 false app:desktopApp
+NIGHTLY_TEST_JOB=flatpak-arm64 expect 629680ae^ 629680ae false app:desktopApp
+NIGHTLY_TEST_JOB=flatpak-arm64 expect bcc41e29^ bcc41e29 true app:desktopApp
+NIGHTLY_TEST_JOB=flatpak-arm64 expect "" 539abeaf true app:desktopApp
+NIGHTLY_TEST_JOB=flatpak-arm64 NIGHTLY_FORCE=1 expect 539abeaf 539abeaf true app:desktopApp
+expect 539abeaf^ 539abeaf false app:desktopApp
 
 # The iOS workflow follows the ios= line of affected.sh, not check=, whose tasks never name iosApp (#1690)
 NIGHTLY_TEST_JOB=ios expect 629680ae^ 629680ae true
@@ -61,9 +61,9 @@ NIGHTLY_TEST_JOB=ios expect fea53d28 "$(changing config/detekt/detekt.yml)" fals
 NIGHTLY_TEST_JOB=ios expect fea53d28 "$(changing scripts/ios/proof.sh)" true
 NIGHTLY_TEST_JOB=ios expect fea53d28 "$(changing .github/workflows/ios.yml)" true
 NIGHTLY_TEST_JOB=ios expect fea53d28 "$(changing scripts/package/device-library.sh)" true
-for module in desktopApp desktop-webview; do
-    NIGHTLY_TEST_JOB=flatpak-arm64 expect fea53d28 "$(changing "$module/src/test/kotlin/OneTest.kt")" false desktopApp
-    NIGHTLY_TEST_JOB=flatpak-arm64 expect fea53d28 "$(changing "$module/src/main/kotlin/One.kt")" true desktopApp
+for module in app/desktopApp app/desktop-webview; do
+    NIGHTLY_TEST_JOB=flatpak-arm64 expect fea53d28 "$(changing "$module/src/test/kotlin/OneTest.kt")" false app:desktopApp
+    NIGHTLY_TEST_JOB=flatpak-arm64 expect fea53d28 "$(changing "$module/src/main/kotlin/One.kt")" true app:desktopApp
 done
 
 # Capture what the nightly passes to Gradle without running the mutation tests.
@@ -79,11 +79,11 @@ calls="$NIGHTLY_STATE/pit-arguments"
 GIT_DIR=$(git rev-parse --absolute-git-dir) NIGHTLY_FORCE=1 PIT_GROUPS='player trackers' \
     PIT_INVOCATIONS="$calls" sh "$fixture/scripts/ci/nightly.sh" pitest
 pkg=io.gitlab.marcosfariasdev.tyba.sharedlogic
-want=":sharedLogic:pitest
+want=":core:sharedLogic:pitest
 -Ppitest.packages=player.*
 -Ppitest.targetTests=$pkg.player.*,$pkg.watch.WatchPlaybackTest
 -Ppitest.threshold=65
-:sharedLogic:pitest
+:core:sharedLogic:pitest
 -Ppitest.packages=trackers.*
 -Ppitest.targetTests=$pkg.trackers.*
 -Ppitest.threshold=59"

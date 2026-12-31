@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="desktopApp/src/main/resources/tyba.svg" alt="tyba" width="96" height="96" />
+  <img src="app/desktopApp/src/main/resources/tyba.svg" alt="tyba" width="96" height="96" />
   <h1>tyba</h1>
   <p>
     集视频、直播、播客、漫画、图书与有声书于一体的开源应用。<br />
@@ -144,11 +144,11 @@ F-Droid 客户端也可以从 Tyba 自己的软件源安装并更新它：添加
 需要 JDK 25、Android SDK（在 `local.properties` 中设置 `sdk.dir`；构建 APK 还需要其中的 NDK）和 [Rust](https://rustup.rs)。
 
 ```sh
-./gradlew :desktopApp:run             # 桌面应用
-./gradlew :androidApp:assembleDebug   # APK 位于 androidApp/build/outputs/apk/debug
+./gradlew :app:desktopApp:run             # 桌面应用
+./gradlew :app:androidApp:assembleDebug   # APK 位于 app/androidApp/build/outputs/apk/debug
 sh scripts/package/flatpak.sh         # 构建、安装并运行 Flatpak（--bundle 输出 build/tyba.flatpak）
 TYBA_APPIMAGE_DEPS=1 sh scripts/package/appimage.sh tyba.AppImage   # 在 Ubuntu 24.04 上：AppImage
-./gradlew :desktopApp:packageReleaseDistributionForCurrentOS   # 在 Windows 或 macOS 上：生成该系统的 MSI 或 DMG
+./gradlew :app:desktopApp:packageReleaseDistributionForCurrentOS   # 在 Windows 或 macOS 上：生成该系统的 MSI 或 DMG
 ```
 
 构建 Flatpak 需要 `org.flatpak.Builder`；它会从 Flathub 安装 `org.gnome.Platform//51` 运行时和 `org.gnome.Sdk//51`。Windows MSI 和 macOS DMG 需在各自系统上构建；MSI 所需的 WiX 工具集由 Gradle 自动下载。

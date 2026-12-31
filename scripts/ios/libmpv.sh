@@ -1,6 +1,6 @@
 #!/bin/sh
 # Fetches the libmpv the iOS app links (docs/player.md): the static libraries of MPVKit 1.1.1 in their LGPL build (mpv 0.42.0, FFmpeg n9.1)
-# for one Apple SDK. The first build phase of iosApp/Tyba.xcodeproj runs it. Every archive is pinned by its sha256, as MPVKit's Package.swift
+# for one Apple SDK. The first build phase of app/iosApp/Tyba.xcodeproj runs it. Every archive is pinned by its sha256, as MPVKit's Package.swift
 # names it. That FFmpeg was built without the filters behind Skip silence and Normalize volume, so libTybaFilters.a is made here from FFmpeg's own
 # sources.
 # Downloads are unpacked and compiled, never run. Does nothing when <out dir> already holds this version. Needs Xcode, curl, unzip and shasum or
@@ -36,7 +36,7 @@ while read -r sha256 path; do
     case $name in MoltenVK) file=libMoltenVK.a ;; *) file=$name.framework/$name ;; esac
     fetch "$sha256" "https://github.com/mpvkit/$path" "$archive"
     unzip -p "$archive" "$name.xcframework/$slice/$file" > "$out/lib$name.a"
-    # why: iosApp/Tyba/Remux.c calls three of these and the filters below need two, and FFmpeg's headers name each other by such a folder
+    # why: app/iosApp/Tyba/Remux.c calls three of these and the filters below need two, and FFmpeg's headers name each other by such a folder
     case $name in
         Libavcodec | Libavfilter | Libavformat | Libavutil)
             unzip -qoj "$archive" "$name.xcframework/$slice/$name.framework/Headers/*.h" -d "$out/include/$(echo "$name" | tr L l)"
@@ -75,7 +75,7 @@ LIBS
 : > "$archive"
 
 # The commit of FFmpeg's tag n9.1. silenceremove and dynaudnorm are compiled from there, with FFmpeg's own lookup of a filter by name
-# (allfilters.c) over a list that adds the two to the library's. The app links them ahead of the library (iosApp/Tyba/libmpv.xcconfig), so the
+# (allfilters.c) over a list that adds the two to the library's. The app links them ahead of the library (app/iosApp/Tyba/libmpv.xcconfig), so the
 # linker finds both functions of the library's allfilters.o there and leaves that object out.
 ffmpeg=74e4393595cf2b5857f0da925c4e0dd74ea306e5
 library=$out/libLibavfilter.a

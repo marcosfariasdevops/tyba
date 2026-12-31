@@ -32,7 +32,7 @@ local.properties
 .DS_Store
 
 # Generated artifacts, profiling, and fuzzing/crash outputs
-androidApp/src/release/generated/
+app/androidApp/src/release/generated/
 .cifuzz-corpus/
 crash-*
 *.jfr

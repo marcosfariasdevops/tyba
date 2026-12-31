@@ -41,6 +41,6 @@ dependencyResolutionManagement {
 }
 rootProject.name = "tyba"
 enableFeaturePreview("TYPESAFE_PROJECT_ACCESSORS")
-include(":extension-api", ":sharedLogic", ":testing", ":architecture", ":ui-core", ":feature-reader", ":feature-player", ":feature-subscriptions", ":feature-settings", ":sharedUI", ":androidApp", ":desktop-webview", ":desktopApp", ":harness", ":baselineprofile")
+include(":extension-api", ":core:sharedLogic", ":testing", ":architecture", ":app:ui-core", ":app:feature:reader", ":app:feature:player", ":app:feature:subscriptions", ":app:feature:settings", ":app:sharedUI", ":app:androidApp", ":app:desktop-webview", ":app:desktopApp", ":harness", ":baselineprofile")
 // why: only -Pios adds the iOS app, so no other build downloads the Kotlin/Native compiler; a build without -Pios never sees the module, and scripts/ci/affected.sh, which reads the line above, gives it to the ios job
-if (providers.gradleProperty("ios").isPresent) include(":iosApp")
+if (providers.gradleProperty("ios").isPresent) include(":app:iosApp")

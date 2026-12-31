@@ -1,6 +1,6 @@
 #!/bin/sh
-# Builds the WireGuard client the iOS app links (iosApp/tunnel, docs/network.md) as a static library for one Apple SDK: libtybatunnel.a and
-# its header, tybatunnel.h. A build phase of iosApp/Tyba.xcodeproj runs it. Does nothing when <out dir> already holds this version.
+# Builds the WireGuard client the iOS app links (app/iosApp/tunnel, docs/network.md) as a static library for one Apple SDK: libtybatunnel.a and
+# its header, tybatunnel.h. A build phase of app/iosApp/Tyba.xcodeproj runs it. Does nothing when <out dir> already holds this version.
 # With "test" it checks the format, vets and tests the module instead, on any system; the checks job of ci.yml runs that.
 # Needs Go 1.21 or later, which fetches the exact version go.mod names and checks it and the modules against go.sum and Go's checksum
 # database; a build needs Xcode as well.
@@ -8,7 +8,7 @@
 #        sh scripts/ios/tunnel.sh test
 set -eu
 usage="usage: tunnel.sh iphoneos|iphonesimulator <out dir> | test"
-module=$(cd "$(dirname "$0")/../../iosApp/tunnel" && pwd)
+module=$(cd "$(dirname "$0")/../../app/iosApp/tunnel" && pwd)
 script=$(cd "$(dirname "$0")" && pwd)/tunnel.sh
 # why: Xcode gives its build phases a PATH without the places Go is installed in
 PATH=$PATH:/usr/local/go/bin:/opt/homebrew/bin:/usr/local/bin

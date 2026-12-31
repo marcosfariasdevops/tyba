@@ -7,7 +7,7 @@ Translating titles and descriptions on the device sends no text to a provider an
 
 ## Decision
 - The app sees an interface of its own (`DeviceTranslator`); one adapter knows the library ([ADR 0027](0027-outside-tools-behind-adapters.md)).
-- A small crate of ours, `sharedLogic/translation`, wraps it for JNI and for Swift. It catches panics, since upstream's build ends the process on one.
+- A small crate of ours, `core/sharedLogic/translation`, wraps it for JNI and for Swift. It catches panics, since upstream's build ends the process on one.
 - The source is fetched at build time by its commit hash, without the model files, and compiled by the build that packages each app: Gradle for the APK and the desktop packages, Xcode for iOS. Nothing of it is in our tree.
 - Only packaging needs Rust and the Android NDK. A platform without the library says that translation is unavailable.
 - The compiler version is pinned beside the crate, except in the Flatpak's Fedora image, which has its own.

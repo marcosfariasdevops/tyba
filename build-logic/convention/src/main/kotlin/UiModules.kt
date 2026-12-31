@@ -56,7 +56,7 @@ fun KotlinMultiplatformExtension.skiaSourceSet() {
 }
 
 /**
- * The Compose resources of the UI [modules] (type-safe accessors of `tyba.ui.library` modules, `projects.uiCore`) for the shell's Android host test classpath: a
+ * The Compose resources of the UI [modules] (type-safe accessors of `tyba.ui.library` modules, `projects.app.uiCore`) for the shell's Android host test classpath: a
  * resolvable configuration carries their asset copies and build dependencies across projects without reaching into their tasks.
  */
 fun Project.hostTestComposeResourcesOf(vararg modules: ProjectDependency): FileCollection {

@@ -4,7 +4,7 @@ import fs from "node:fs";
 import { createRequire } from "node:module";
 import sharp from "sharp";
 const { chromium } = createRequire(import.meta.url)("playwright");
-const OUT = new URL("../sharedUI/src/jvmTest/captures/covers/", import.meta.url).pathname;
+const OUT = new URL("../app/sharedUI/src/jvmTest/captures/covers/", import.meta.url).pathname;
 const S = new URL('node_modules/@fontsource/lexend/files/', import.meta.url).pathname;
 const css=[600,700].map(w=>`@font-face{font-family:Lexend;font-weight:${w};src:url(data:font/woff2;base64,${fs.readFileSync(S+`lexend-latin-${w}-normal.woff2`).toString('base64')})}`).join('');
 const t=(x,y,s,c,lines,a='start')=>lines.map((l,i)=>`<text x="${x}" y="${y+i*s*1.08}" font-family="Lexend, Noto Sans CJK SC" font-weight="700" font-size="${s}" fill="${c}" text-anchor="${a}">${l}</text>`).join('');
